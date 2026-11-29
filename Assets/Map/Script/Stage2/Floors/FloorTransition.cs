@@ -244,7 +244,7 @@ public sealed class FloorTransition : NetworkBehaviour
     }
 
     // ------------------------------------------------------------------ F (준비) — 내 화면
-    TMP_Text _prompt;
+    VoidLast.Player.HudPrompt _prompt;
     int _myZone = -1;
     bool _myReady;
     readonly NetworkVariable<int> _readyInfo = new NetworkVariable<int>();   // 구역마다 준비 인원(4비트씩) + 살아 있는 인원(16번째 비트부터)
@@ -267,15 +267,9 @@ public sealed class FloorTransition : NetworkBehaviour
         return _me;
     }
 
-    UnityEngine.UI.Image _promptBack;
-
     void SetPrompt(string text)
     {
-        if (_prompt == null || _prompt.text == text) return;
-        _prompt.text = text;
-        if (_promptBack == null) return;
-        _promptBack.enabled = text.Length > 0;
-        if (text.Length > 0) _promptBack.rectTransform.sizeDelta = new Vector2(_prompt.GetPreferredValues(text).x + 40f, 42f);
+        if (_prompt != null) _prompt.Set(text, 0f);
     }
 
     void LocalStairInput()
@@ -298,13 +292,13 @@ public sealed class FloorTransition : NetworkBehaviour
         bool allowed = ZoneAllowed(zone);
         int ready = ReadyCount(zone), living = Mathf.Max(1, LivingCount);
         if (!exit.up && !AllowsSide(exit.side))
-            SetPrompt("<color=#FCA5A5>막힘</color> · 이 계단으로는 내려갈 수 없어요. " + (exit.side == 'A' ? "B" : "A") + " 계단으로 가세요");
+            SetPrompt("<color=#E0533F>막힘</color> · 이 계단으로는 내려갈 수 없어요. " + (exit.side == 'A' ? "B" : "A") + " 계단으로 가세요");
         else if (!allowed)
-            SetPrompt("<color=#FCA5A5>아직 내려갈 수 없어요</color> · 이 층의 임무를 먼저 끝내세요");
+            SetPrompt("<color=#E0533F>아직 내려갈 수 없어요</color> · 이 층의 임무를 먼저 끝내세요");
         else if (_myReady)
-            SetPrompt("<color=#86EFAC>준비 완료</color> · 살아 있는 동료가 모두 " + exit.side + " 계단 이곳에 모이길 기다리는 중 " + ready + "/" + living + "   <color=#94A3B8>" + key + "취소</color>");
+            SetPrompt("<color=#F3F1EC>준비 완료</color> · 살아 있는 동료가 모두 " + exit.side + " 계단 이곳에 모이길 기다리는 중 " + ready + "/" + living + "   <color=#E9E6DF80>" + key + "취소</color>");
         else
-            SetPrompt(key + target + (exit.up ? "으로 올라가기" : "으로 내려가기") + (living > 1 ? "   <color=#94A3B8>준비 " + ready + "/" + living + " · 모두 " + exit.side + " 계단 이곳에 모여 F를 눌러야 이동</color>" : ""));
+            SetPrompt(key + target + (exit.up ? "으로 올라가기" : "으로 내려가기") + (living > 1 ? "   <color=#E9E6DF80>준비 " + ready + "/" + living + " · 모두 " + exit.side + " 계단 이곳에 모여 F를 눌러야 이동</color>" : ""));
 
         if (!allowed || Cursor.lockState != CursorLockMode.Locked || !GameKeys.Down(GameAction.Interact)) return;
         if (!IsSpawned) { BeginMove(exit.side, exit.up); return; }   // 오프라인: 혼자이므로 바로 이동
@@ -536,32 +530,9 @@ public sealed class FloorTransition : NetworkBehaviour
 
     void BuildPrompt()
     {
-        var canvasGo = new GameObject("Stair Exit Prompt", typeof(RectTransform));
-        canvasGo.transform.SetParent(transform, false);
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 36;
-        var scaler = canvasGo.AddComponent<UnityEngine.UI.CanvasScaler>();
-        scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
-        // 손전등 불빛 위에서도 읽히도록 글자 뒤에 어두운 판
-        var bg = new GameObject("Back", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image));
-        bg.transform.SetParent(canvasGo.transform, false);
-        _promptBack = bg.GetComponent<UnityEngine.UI.Image>();
-        _promptBack.color = new Color(0f, 0f, 0f, 0.6f); _promptBack.raycastTarget = false; _promptBack.enabled = false;
-        var br = _promptBack.rectTransform;
-        br.anchorMin = br.anchorMax = new Vector2(0.5f, 0.5f); br.pivot = new Vector2(0.5f, 0.5f); br.anchoredPosition = new Vector2(0, -90);
-        var go = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer));
-        go.transform.SetParent(canvasGo.transform, false);
-        var t = go.AddComponent<TextMeshProUGUI>();
-        if (font != null) t.font = font;
-        t.fontSize = 22; t.color = Color.white; t.alignment = TextAlignmentOptions.Center; t.raycastTarget = false;
-        t.textWrappingMode = TextWrappingModes.NoWrap; t.richText = true;
-        var r = t.rectTransform;
-        r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f); r.pivot = new Vector2(0.5f, 0.5f);
-        r.anchoredPosition = new Vector2(0, -90); r.sizeDelta = new Vector2(1100, 34);
-        _prompt = t;
+        // 최소 표시 스타일 안내 (키 동그라미 + 글자, 상자 없음) — HudStyle
+        var canvas = VoidLast.Player.HudStyle.Canvas(transform, "Stair Exit Prompt", 36);
+        _prompt = new VoidLast.Player.HudPrompt(canvas.transform, -100f, font);
     }
 
     /// <summary>내 대원 (온라인: 내 네트워크 대원 / 오프라인: 씬에 놓인 대원)</summary>

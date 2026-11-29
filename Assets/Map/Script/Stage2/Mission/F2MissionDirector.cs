@@ -508,12 +508,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
         }
         else _hold = 0f;
 
-        if (_prompt != null)
-        {
-            _prompt.text = prompt;
-            _promptBarBg.gameObject.SetActive(progress > 0f);
-            _promptBar.rectTransform.sizeDelta = new Vector2(260f * Mathf.Clamp01(progress), 6f);
-        }
+        if (_hud != null) _hud.SetPrompt(prompt, progress);
     }
 
     // ================================================================== 장치 표시등 / 알림
@@ -639,168 +634,69 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
         _shown = s;
     }
 
-    // ================================================================== HUD
-    TMP_Text _objectives, _prompt, _toast, _bannerTitle, _bannerSub, _log;
-    Image _promptBar, _promptBarBg, _logPanel;
-    CanvasGroup _bannerGroup, _toastGroup;
-    float _toastUntil, _bannerUntil, _logUntil;
+    // ================================================================== HUD (MissionHud — 1~5층 공통 "최소 표시" 스타일)
+    MissionHud _hud;
     bool _logShownOnce;
 
     void BuildHud()
     {
-        var canvasGo = new GameObject("F2 Mission HUD", typeof(RectTransform));
-        canvasGo.transform.SetParent(transform, false);
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 35;
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
-        var root = canvasGo.transform;
-        BuildScenarioGuide(root);
-
-        // 목표 (왼쪽, HP 막대 아래)
-        var card = Img(root, "Objectives", new Color(0.063f, 0.07f, 0.1f, 0.78f));
-        Anchor(card.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -112), new Vector2(560, 190));
-        var title = Txt(card.transform, "Title", "2층 · 화물 및 검역 구역", 20, new Color(1, 1, 1, 0.9f), TextAlignmentOptions.TopLeft);
-        title.fontStyle = FontStyles.Bold;
-        Anchor(title.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -12), new Vector2(520, 30));
-        _objectives = Txt(card.transform, "List", "", 17, new Color(1, 1, 1, 0.85f), TextAlignmentOptions.TopLeft);
-        _objectives.lineSpacing = 12f;
-        Anchor(_objectives.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -48), new Vector2(530, 140));
-
-        // 상호작용 안내 (화면 가운데 아래)
-        _prompt = Txt(root, "Prompt", "", 22, Color.white, TextAlignmentOptions.Center);
-        Anchor(_prompt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(900, 34));
-        _promptBarBg = Img(root, "PromptBarBg", new Color(1, 1, 1, 0.15f));
-        Anchor(_promptBarBg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(260, 6));
-        _promptBar = Img(_promptBarBg.transform, "Fill", Amber);
-        _promptBar.rectTransform.anchorMin = _promptBar.rectTransform.anchorMax = new Vector2(0, 0.5f);
-        _promptBar.rectTransform.pivot = new Vector2(0, 0.5f);
-        _promptBar.rectTransform.anchoredPosition = Vector2.zero;
-        _promptBarBg.gameObject.SetActive(false);
-
-        // 알림 (위쪽 가운데)
-        var toastBg = Img(root, "Toast", new Color(0.05f, 0.06f, 0.08f, 0.82f));
-        Anchor(toastBg.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -110), new Vector2(1000, 52));
-        _toastGroup = toastBg.gameObject.AddComponent<CanvasGroup>(); _toastGroup.alpha = 0;
-        _toast = Txt(toastBg.transform, "Text", "", 21, Color.white, TextAlignmentOptions.Center);
-        Stretch(_toast.rectTransform);
-
-        // 클리어/실패 배너 (가운데)
-        var banner = Img(root, "Banner", new Color(0, 0, 0, 0.6f));
-        Anchor(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(1920, 190));
-        _bannerGroup = banner.gameObject.AddComponent<CanvasGroup>(); _bannerGroup.alpha = 0;
-        _bannerTitle = Txt(banner.transform, "Title", "", 64, Green, TextAlignmentOptions.Center);
-        _bannerTitle.fontStyle = FontStyles.Bold; _bannerTitle.characterSpacing = 10;
-        Anchor(_bannerTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 26), new Vector2(1600, 90));
-        _bannerSub = Txt(banner.transform, "Sub", "", 24, new Color(1, 1, 1, 0.8f), TextAlignmentOptions.Center);
-        Anchor(_bannerSub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -42), new Vector2(1600, 40));
-
-        // 승무원 기록
-        _logPanel = Img(root, "Log", new Color(0.03f, 0.05f, 0.07f, 0.9f));
-        Anchor(_logPanel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(860, 300));
-        _log = Txt(_logPanel.transform, "Text", "", 21, new Color(0.8f, 0.92f, 1f), TextAlignmentOptions.TopLeft);
-        _log.textWrappingMode = TextWrappingModes.Normal;
-        Stretch(_log.rectTransform); _log.rectTransform.offsetMin = new Vector2(32, 24); _log.rectTransform.offsetMax = new Vector2(-32, -24);
-        _logPanel.gameObject.SetActive(false);
+        _hud = new MissionHud(transform, font, "2층 · 화물 및 검역 구역");
+        BuildScenarioGuide(_hud.Root);
     }
 
     void UpdateHud(MissionState s)
     {
-        if (_objectives == null) return;
+        if (_hud == null) return;
         // 앞 단계를 끝내야 다음 단계가 목록에 나타난다
-        var sb = new System.Text.StringBuilder();
-        int lines = 0;
-        void Line(bool done, string label)
-        {
-            if (lines > 0) sb.Append('\n');
-            sb.Append(done ? "<color=#6EE7B7>■</color> <color=#8A96A3>" + label + "</color>" : "<color=#FCD34D>□</color> " + label);
-            lines++;
-        }
+        _hud.BeginObjectives();
         bool cutterDone = s.module != 0 || TeamHas(FarmingItemKind.Cutter);
         bool couplerDone = s.fuel != 0 || TeamHas(FarmingItemKind.FuelCoupler);
-        Line(s.lockdownLifted, TeamHas(FarmingItemKind.QuarantineCard) || s.lockdownLifted ? "검역 관제실에서 검역 봉쇄 해제" : "화물 분류실에서 검역 카드 찾기");
-        if (s.lockdownLifted) Line(cutterDone, "장비 작업실에서 절단기 확보");
-        if (cutterDone) Line(s.module != 0, "정비 보관실에서 전력 모듈 꺼내기");
-        if (s.module != 0) Line(s.module == 2, "중앙 화물창 리프트로 전력 모듈 내려보내기");
-        if (s.module == 2) Line(couplerDone, "연료 커플러 찾기  <color=#9FB3C2>(위치는 판마다 달라요)</color>");
+        _hud.Line(s.lockdownLifted, TeamHas(FarmingItemKind.QuarantineCard) || s.lockdownLifted ? "검역 관제실에서 검역 봉쇄 해제" : "화물 분류실에서 검역 카드 찾기");
+        if (s.lockdownLifted) _hud.Line(cutterDone, "장비 작업실에서 절단기 확보");
+        if (cutterDone) _hud.Line(s.module != 0, "정비 보관실에서 전력 모듈 꺼내기");
+        if (s.module != 0) _hud.Line(s.module == 2, "중앙 화물창 리프트로 전력 모듈 내려보내기");
+        if (s.module == 2) _hud.Line(couplerDone, "연료 커플러 찾기");
+        if (s.module == 2 && !couplerDone) _hud.Raw("위치는 판마다 달라요");
         if (couplerDone)
         {
-            if (s.fuel == 0) Line(false, "연료 공급실에 커플러를 끼우고 충전 시작");
+            if (s.fuel == 0) _hud.Line(false, "연료 공급실에 커플러를 끼우고 충전 시작");
             else if (s.fuel == 1)
             {
-                string note = s.valveBroken ? "  <color=#FCA5A5>컨테이너 보관실 밸브 수리 필요</color>"
-                    : s.fuelPaused ? "  <color=#FCA5A5>연료 공급실에 대원 필요</color>"
-                    : "  <color=#FCA5A5>소음 주의</color>";
-                Line(false, "연료 충전 중  <b>" + Mathf.RoundToInt(s.fuelProgress * 100) + "%</b>" + note);
+                _hud.Line(false, "연료 충전 중  " + Mathf.RoundToInt(s.fuelProgress * 100) + "%");
+                _hud.Raw(s.valveBroken ? "<color=#E0533F>컨테이너 보관실 밸브 수리 필요</color>"
+                    : s.fuelPaused ? "<color=#E0533F>연료 공급실에 대원 필요</color>"
+                    : "소음 주의 · 연료 공급실을 지키세요");
             }
-            else Line(true, "연료 충전 완료");
+            else _hud.Line(true, "연료 충전 완료");
         }
-        if (lines > 0) sb.Append('\n');
-        sb.Append(s.trace ? "<color=#6EE7B7>■</color> <color=#8A96A3>" : "<color=#7FA7B8>□</color> <color=#9FB3C2>").Append("(선택) 검역 보관실의 기록 조사</color>");
-        lines++;
         if (s.phase == (byte)Phase.Rally)
-        {
-            sb.Append(FloorTransition.Instance != null ? "\n<color=#FCD34D>▶</color> <b>A 계단 안에서 1층으로 내려가기</b>" : "\n<color=#FCD34D>▶</color> <b>1층으로 내려가는 계단으로 이동</b>  " + s.rallyIn + " / " + s.rallyNeed + "명");
-            lines++;
-        }
-        else if (s.phase == (byte)Phase.Cleared) { sb.Append("\n<color=#6EE7B7>■ 2층 클리어</color>"); lines++; }
-        else if (s.phase == (byte)Phase.Failed) { sb.Append("\n<color=#FCA5A5>■ 임무 실패</color>"); lines++; }
-        _objectives.text = sb.ToString();
-        var size = _objectives.rectTransform.parent as RectTransform;
-        if (size != null) size.sizeDelta = new Vector2(560, 58 + lines * 32);
-
-        float t = Time.unscaledTime;
-        _toastGroup.alpha = Mathf.MoveTowards(_toastGroup.alpha, t < _toastUntil ? 1 : 0, Time.unscaledDeltaTime * 3f);
-        _bannerGroup.alpha = Mathf.MoveTowards(_bannerGroup.alpha, t < _bannerUntil ? 1 : 0, Time.unscaledDeltaTime * 1.5f);
-        if (_logPanel.gameObject.activeSelf && t > _logUntil) _logPanel.gameObject.SetActive(false);
+            _hud.Line(false, FloorTransition.Instance != null ? "A 계단 안에서 1층으로 내려가기" : "1층으로 내려가는 계단으로 이동  " + s.rallyIn + " / " + s.rallyNeed + "명");
+        else if (s.phase == (byte)Phase.Cleared) _hud.Raw("2층 클리어");
+        else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#E0533F>임무 실패</color>");
+        if (s.trace) _hud.Line(true, "(선택) 기록 조사");
+        else _hud.Raw("(선택) 검역 보관실의 기록 조사");
+        _hud.EndObjectives();
+        _hud.Tick();
     }
 
-    void Toast(string message) { if (_toast == null) return; _toast.text = message; _toastUntil = Time.unscaledTime + 6f; }
+    void Toast(string message) { if (_hud != null) _hud.Toast(message); }
 
-    void Banner(string title, string sub, Color color)
-    {
-        if (_bannerTitle == null) return;
-        _bannerTitle.text = title; _bannerTitle.color = color; _bannerSub.text = sub;
-        _bannerUntil = Time.unscaledTime + 7f;
-    }
+    void Banner(string title, string sub, Color color) { if (_hud != null) _hud.Banner(title, sub, color); }
 
     void ShowLog()
     {
         _logShownOnce = true;
-        if (_log == null) return;
-        _log.text = intrusionLogText;
-        _logPanel.gameObject.SetActive(true);
-        _logUntil = Time.unscaledTime + 12f;
+        if (_hud != null) _hud.ShowNote(intrusionLogText, 12f);
     }
 
-    Image Img(Transform parent, string name, Color c)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        go.transform.SetParent(parent, false);
-        var img = go.GetComponent<Image>(); img.color = c; img.raycastTarget = false;
-        return img;
-    }
+    Image Img(Transform parent, string name, Color c) => HudStyle.Img(parent, name, c);
 
     TMP_Text Txt(Transform parent, string name, string text, float size, Color c, TextAlignmentOptions align)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));
-        go.transform.SetParent(parent, false);
-        var t = go.AddComponent<TextMeshProUGUI>();
-        if (font != null) t.font = font;
-        t.text = text; t.fontSize = size; t.color = c; t.alignment = align; t.raycastTarget = false;
-        t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow; t.richText = true;
-        return t;
-    }
+        => HudStyle.Text(parent, name, text, size, c, align, font);
 
-    static void Anchor(RectTransform r, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
-    {
-        r.anchorMin = r.anchorMax = anchor; r.pivot = pivot; r.anchoredPosition = pos; r.sizeDelta = size;
-    }
+    static void Anchor(RectTransform r, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size) => HudStyle.Place(r, anchor, pivot, pos, size);
 
-    static void Stretch(RectTransform r) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; }
+    static void Stretch(RectTransform r) => HudStyle.Stretch(r);
 
     // ================================================================== 소리 (코드로 만든 효과음)
     /// <summary>금속음: 짧고 높은 쇳소리 몇 개가 겹친 소리</summary>

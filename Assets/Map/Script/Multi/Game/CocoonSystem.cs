@@ -339,7 +339,7 @@ public sealed class CocoonSystem : NetworkBehaviour
         var bg = new GameObject("Toast", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         bg.transform.SetParent(canvasGo.transform, false);
         var image = bg.GetComponent<Image>();
-        image.color = new Color(0.05f, 0.06f, 0.08f, 0.82f);
+        image.color = new Color(0f, 0f, 0f, 0f);   // 최소 표시 스타일: 판 없이 글자만
         image.raycastTarget = false;
         Place((RectTransform)bg.transform, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1000, 52));
         _toastGroup = bg.AddComponent<CanvasGroup>();
@@ -354,8 +354,8 @@ public sealed class CocoonSystem : NetworkBehaviour
         go.transform.SetParent(parent, false);
         var t = go.AddComponent<TextMeshProUGUI>();
         if (font != null) t.font = font;
-        t.fontSize = fontSize; t.color = Color.white; t.alignment = TextAlignmentOptions.Center;
-        t.raycastTarget = false; t.richText = true; t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
+        VoidLast.Player.HudStyle.ApplyText(t, font);
+        t.fontSize = fontSize; t.color = VoidLast.Player.HudStyle.Ink; t.alignment = TextAlignmentOptions.Center;
         return t;
     }
 

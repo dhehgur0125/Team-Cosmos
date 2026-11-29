@@ -58,9 +58,13 @@ public sealed partial class F2MissionDirector
 
     void BuildScenarioGuide(Transform root)
     {
-        dialogueCard = Img(root, "Scenario Radio", new Color(0.03f,0.045f,0.06f,0.92f));
-        Anchor(dialogueCard.rectTransform,new Vector2(1,1),new Vector2(1,1),new Vector2(-24,-300),new Vector2(490,220));
-        dialogueText = Txt(dialogueCard.transform,"Dialogue","",20,new Color(0.84f,0.93f,1f),TextAlignmentOptions.TopLeft);
+        // 최소 표시 스타일: 옅은 어두운 판 + 왼쪽 가는 선 (긴 글이라 판은 남김)
+        dialogueCard = Img(root, "Scenario Radio", new Color(0f,0f,0f,0.5f));
+        Anchor(dialogueCard.rectTransform,new Vector2(1,1),new Vector2(1,1),new Vector2(-HudStyle.Margin,-110),new Vector2(470,200));
+        var edge = Img(dialogueCard.transform, "Edge", new Color(HudStyle.Ink.r,HudStyle.Ink.g,HudStyle.Ink.b,0.45f));
+        edge.rectTransform.anchorMin=new Vector2(0,0); edge.rectTransform.anchorMax=new Vector2(0,1); edge.rectTransform.pivot=new Vector2(0,0.5f);
+        edge.rectTransform.anchoredPosition=Vector2.zero; edge.rectTransform.sizeDelta=new Vector2(2,0);
+        dialogueText = Txt(dialogueCard.transform,"Dialogue","",19,HudStyle.Soft,TextAlignmentOptions.TopLeft);
         Stretch(dialogueText.rectTransform);
         dialogueText.rectTransform.offsetMin=new Vector2(20,16); dialogueText.rectTransform.offsetMax=new Vector2(-20,-16);
         dialogueText.textWrappingMode=TextWrappingModes.Normal;
@@ -81,7 +85,7 @@ public sealed partial class F2MissionDirector
             if (scenarioLines != null && step < scenarioLines.Length && scenarioLines[step] != null && currentGuide != step)
             {
                 currentGuide = step;
-                dialogueText.text = "<color=#75E3DB><b>대원 · 무전</b></color>  <size=16>J · 다시 보기</size>\n" + scenarioLines[step].dialogue;
+                dialogueText.text = "<color=#F3F1EC><b>대원 · 무전</b></color>  <size=14><color=#E9E6DF80>J · 다시 보기</color></size>\n" + scenarioLines[step].dialogue;
                 dialogueRemaining = dialogueSeconds;
             }
         }

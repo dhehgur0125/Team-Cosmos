@@ -98,7 +98,7 @@ namespace VoidLast.Player
                 var position = chargeGauge.rectTransform.anchoredPosition;
                 position.x = -gaugeWidth * 0.5f; chargeGauge.rectTransform.anchoredPosition = position;
                 chargeGauge.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, gaugeWidth * progress);
-                chargeGauge.color = progress >= 1 ? new Color(0.85f, 1, 1) : new Color(0.3f, 0.75f, 0.9f);
+                chargeGauge.color = progress >= 1 ? HudStyle.Ink : HudStyle.Dim;
             }
             float flash = flashFrame == Time.frameCount ? 1 : Mathf.Clamp01((flashEnds - Time.time) / Mathf.Max(0.01f, flashDuration));
             float glow = 1 + (charging ? 3 * progress : 0) + 8 * flash;

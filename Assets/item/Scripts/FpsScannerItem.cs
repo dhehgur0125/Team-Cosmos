@@ -45,7 +45,7 @@ public sealed class FpsScannerItem : MonoBehaviour
     bool wasHeld;
 
     GameObject hudRoot;
-    Text hudText;
+    TMPro.TMP_Text hudText;
     Image hudFill;
 
     public bool IsHeld { get; private set; }
@@ -197,17 +197,17 @@ public sealed class FpsScannerItem : MonoBehaviour
         float remaining = detector.CooldownRemaining;
         if (remaining > 0f)
         {
-            hudText.text = "SCAN  " + Mathf.CeilToInt(remaining) + "s";
-            hudText.color = new Color(1f, 1f, 1f, 0.7f);
+            hudText.text = "스캔 준비 중  " + Mathf.CeilToInt(remaining) + "초";
+            hudText.color = HudStyle.Dim;
             hudFill.fillAmount = 1f - Mathf.Clamp01(remaining / Mathf.Max(0.01f, detector.LastCooldownDuration));
-            hudFill.color = new Color(1f, 1f, 1f, 0.35f);
+            hudFill.color = HudStyle.Dim;
         }
         else
         {
-            hudText.text = "SCAN " + detector.ScannerUsesRemaining + "/" + detector.scannerMaxUses + (detector.ScannerUsesRemaining>0 ? "  [LMB]" : "  NEED BATTERY");
-            hudText.color = new Color(0.55f, 0.95f, 1f, 1f);
+            hudText.text = "스캔 " + detector.ScannerUsesRemaining + "/" + detector.scannerMaxUses + (detector.ScannerUsesRemaining>0 ? "   좌클릭" : "   <color=" + HudStyle.DangerHex + ">배터리 필요</color>");
+            hudText.color = HudStyle.Soft;
             hudFill.fillAmount = 1f;
-            hudFill.color = new Color(0.3f, 0.85f, 1f, 0.9f);
+            hudFill.color = HudStyle.Ink;
         }
     }
 
@@ -229,23 +229,22 @@ public sealed class FpsScannerItem : MonoBehaviour
         panel.anchoredPosition = new Vector2(0f, 190f);
         panel.sizeDelta = new Vector2(260f, 34f);
 
-        var back = NewImage(panel, "Back", new Color(0.04f, 0.05f, 0.08f, 0.7f));
-        Stretch(back.rectTransform, 0, 0, 0, 0);
+        // 최소 표시 스타일: 판 없이 글자 + 아래 얇은 선
+        var back = NewImage(panel, "Back", HudStyle.Faint);
+        Stretch(back.rectTransform, 30, 30, 32, 0);
         hudFill = NewImage(panel, "Fill", Color.white);
-        Stretch(hudFill.rectTransform, 0, 0, 0, 30);
+        Stretch(hudFill.rectTransform, 30, 30, 32, 0);
         hudFill.type = Image.Type.Filled;
         hudFill.fillMethod = Image.FillMethod.Horizontal;
         hudFill.sprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
 
         var textGo = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer));
         textGo.transform.SetParent(panel, false);
-        hudText = textGo.AddComponent<Text>();
-        hudText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        hudText.fontSize = 18;
-        hudText.fontStyle = FontStyle.Bold;
-        hudText.alignment = TextAnchor.MiddleCenter;
-        hudText.raycastTarget = false;
-        Stretch(hudText.rectTransform, 0, 0, 0, 4);
+        hudText = textGo.AddComponent<TMPro.TextMeshProUGUI>();
+        HudStyle.ApplyText(hudText);
+        hudText.fontSize = 16;
+        hudText.alignment = TMPro.TextAlignmentOptions.Center;
+        Stretch(hudText.rectTransform, 0, 0, 0, 6);
         hudRoot.SetActive(false);
     }
 

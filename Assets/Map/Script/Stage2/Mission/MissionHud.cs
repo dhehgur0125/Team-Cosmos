@@ -1,11 +1,14 @@
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using VoidLast.Player;
 
 /// <summary>
-/// 층 임무 화면 표시 (실행 중 코드로 만든다): 왼쪽 목표 목록, 가운데 아래 상호작용 안내와 누르기 막대,
-/// 위쪽 알림, 가운데 배너, 읽을거리 창. 2층(F2MissionDirector)과 같은 모양·위치.
+/// 층 임무 화면 표시 (실행 중 코드로 만든다) — "시안 C · 최소 표시" 스타일(HudStyle).
+/// 왼쪽 위: 층 이름 · 지금 할 일(크게) · 보조 안내 · 끝낸 일(한 줄로 흐리게). 상자 없이 글자만.
+/// 가운데 아래 상호작용 안내(키 동그라미가 차오름), 위쪽 알림, 가운데 배너, 읽을거리 창. 1~5층 공통.
 /// </summary>
 public sealed class MissionHud
 {
@@ -15,113 +18,109 @@ public sealed class MissionHud
     public Transform Root { get; }
 
     readonly TMP_FontAsset _font;
-    readonly TMP_Text _objectives, _prompt, _toast, _bannerTitle, _bannerSub, _note;
-    readonly Image _promptBar, _promptBarBg, _notePanel;
-    readonly RectTransform _card;
+    readonly TMP_Text _title, _objectives, _toast, _bannerTitle, _bannerSub, _note;
+    readonly Image _notePanel;
     readonly CanvasGroup _bannerGroup, _toastGroup;
+    readonly HudPrompt _prompt;
     readonly StringBuilder _lines = new StringBuilder();
-    int _lineCount;
+    readonly List<string> _done = new List<string>();
+    int _lineCount, _undone;
+    string _lastObjectives;
     float _toastUntil, _bannerUntil, _noteUntil;
 
     public MissionHud(Transform parent, TMP_FontAsset font, string title)
     {
         _font = font;
-        var canvasGo = new GameObject("Mission HUD", typeof(RectTransform));
-        canvasGo.transform.SetParent(parent, false);
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 35;
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
-        Root = canvasGo.transform;
+        var canvas = HudStyle.Canvas(parent, "Mission HUD", 35);
+        Root = canvas.transform;
 
-        // 목표 (왼쪽, HP 막대 아래)
-        var card = Img(Root, "Objectives", new Color(0.063f, 0.07f, 0.1f, 0.78f));
-        _card = card.rectTransform;
-        Anchor(_card, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -112), new Vector2(560, 190));
-        var titleText = Txt(card.transform, "Title", title, 20, new Color(1, 1, 1, 0.9f), TextAlignmentOptions.TopLeft);
-        titleText.fontStyle = FontStyles.Bold;
-        Anchor(titleText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -12), new Vector2(520, 30));
-        _objectives = Txt(card.transform, "List", "", 17, new Color(1, 1, 1, 0.85f), TextAlignmentOptions.TopLeft);
-        _objectives.lineSpacing = 12f;
-        Anchor(_objectives.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -48), new Vector2(530, 140));
+        // 목표 (왼쪽 위)
+        _title = Txt(Root, "Floor", title, 15, HudStyle.Dim, TextAlignmentOptions.TopLeft);
+        _title.characterSpacing = 6;
+        Anchor(_title.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(HudStyle.Margin, -48), new Vector2(700, 24));
+        _objectives = Txt(Root, "Objectives", "", 19, HudStyle.Soft, TextAlignmentOptions.TopLeft);
+        _objectives.textWrappingMode = TextWrappingModes.Normal;
+        _objectives.lineSpacing = 14f;
+        Anchor(_objectives.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(HudStyle.Margin, -78), new Vector2(640, 400));
 
         // 상호작용 안내 (화면 가운데 아래)
-        _prompt = Txt(Root, "Prompt", "", 22, Color.white, TextAlignmentOptions.Center);
-        Anchor(_prompt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(900, 34));
-        _promptBarBg = Img(Root, "PromptBarBg", new Color(1, 1, 1, 0.15f));
-        Anchor(_promptBarBg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -118), new Vector2(260, 6));
-        _promptBar = Img(_promptBarBg.transform, "Fill", Amber);
-        _promptBar.rectTransform.anchorMin = _promptBar.rectTransform.anchorMax = new Vector2(0, 0.5f);
-        _promptBar.rectTransform.pivot = new Vector2(0, 0.5f);
-        _promptBar.rectTransform.anchoredPosition = Vector2.zero;
-        _promptBarBg.gameObject.SetActive(false);
+        _prompt = new HudPrompt(Root, -100f, font);
 
-        // 알림 (위쪽 가운데)
-        var toastBg = Img(Root, "Toast", new Color(0.05f, 0.06f, 0.08f, 0.82f));
-        Anchor(toastBg.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -110), new Vector2(1100, 52));
-        _toastGroup = toastBg.gameObject.AddComponent<CanvasGroup>(); _toastGroup.alpha = 0;
-        _toast = Txt(toastBg.transform, "Text", "", 21, Color.white, TextAlignmentOptions.Center);
+        // 알림 (위쪽 가운데, 글자만)
+        var toast = HudStyle.Group(Root, "Toast");
+        Anchor(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(1500, 40));
+        _toastGroup = toast.gameObject.AddComponent<CanvasGroup>(); _toastGroup.alpha = 0;
+        _toast = Txt(toast, "Text", "", 22, HudStyle.Ink, TextAlignmentOptions.Center);
         Stretch(_toast.rectTransform);
 
         // 클리어/실패 배너 (가운데)
-        var banner = Img(Root, "Banner", new Color(0, 0, 0, 0.6f));
-        Anchor(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(1920, 190));
+        var banner = HudStyle.Group(Root, "Banner");
+        Anchor(banner, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(1920, 160));
         _bannerGroup = banner.gameObject.AddComponent<CanvasGroup>(); _bannerGroup.alpha = 0;
-        _bannerTitle = Txt(banner.transform, "Title", "", 64, Green, TextAlignmentOptions.Center);
-        _bannerTitle.fontStyle = FontStyles.Bold; _bannerTitle.characterSpacing = 10;
-        Anchor(_bannerTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 26), new Vector2(1600, 90));
-        _bannerSub = Txt(banner.transform, "Sub", "", 24, new Color(1, 1, 1, 0.8f), TextAlignmentOptions.Center);
-        Anchor(_bannerSub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -42), new Vector2(1600, 40));
+        _bannerTitle = Txt(banner, "Title", "", 56, HudStyle.Ink, TextAlignmentOptions.Center);
+        _bannerTitle.characterSpacing = 14;
+        Anchor(_bannerTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 24), new Vector2(1600, 80));
+        _bannerSub = Txt(banner, "Sub", "", 22, HudStyle.Soft, TextAlignmentOptions.Center);
+        Anchor(_bannerSub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -36), new Vector2(1600, 36));
 
-        // 읽을거리 (기록, 상태 보고 등)
-        _notePanel = Img(Root, "Note", new Color(0.03f, 0.05f, 0.07f, 0.9f));
+        // 읽을거리 (기록, 상태 보고 등): 긴 글이라 옅은 어두운 판 위에
+        _notePanel = Img(Root, "Note", new Color(0f, 0f, 0f, 0.62f));
         Anchor(_notePanel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(860, 320));
-        _note = Txt(_notePanel.transform, "Text", "", 21, new Color(0.8f, 0.92f, 1f), TextAlignmentOptions.TopLeft);
+        var line = Img(_notePanel.transform, "Line", new Color(HudStyle.Ink.r, HudStyle.Ink.g, HudStyle.Ink.b, 0.35f));
+        Anchor(line.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(860, 1));
+        _note = Txt(_notePanel.transform, "Text", "", 20, HudStyle.Soft, TextAlignmentOptions.TopLeft);
         _note.textWrappingMode = TextWrappingModes.Normal;
-        Stretch(_note.rectTransform); _note.rectTransform.offsetMin = new Vector2(32, 24); _note.rectTransform.offsetMax = new Vector2(-32, -24);
+        _note.lineSpacing = 8f;
+        Stretch(_note.rectTransform); _note.rectTransform.offsetMin = new Vector2(36, 26); _note.rectTransform.offsetMax = new Vector2(-36, -28);
         _notePanel.gameObject.SetActive(false);
     }
 
     // ------------------------------------------------------------------ 목표 목록 (매 프레임: Begin → Line… → End)
-    public void BeginObjectives() { _lines.Clear(); _lineCount = 0; }
+    public void BeginObjectives() { _lines.Clear(); _done.Clear(); _lineCount = 0; _undone = 0; }
 
-    /// <summary>체크 표시가 있는 목표 한 줄</summary>
+    /// <summary>체크 표시가 있는 목표 한 줄. 끝낸 일은 맨 아래 "완료 — …" 한 줄로 모이고, 처음 나오는 남은 일이 가장 크게 보인다.</summary>
     public void Line(bool done, string label)
     {
-        Raw(done ? "<color=#6EE7B7>■</color> <color=#8A96A3>" + label + "</color>" : "<color=#FCD34D>□</color> " + label);
+        if (done) { _done.Add(label); return; }
+        Append(_undone == 0 ? "<size=24><color=#F3F1EC>" + label + "</color></size>" : "<size=19>" + label + "</size>");
+        _undone++;
     }
 
-    /// <summary>꾸밈 없이 그대로 넣는 한 줄 (안내, 다음 행동 등)</summary>
+    /// <summary>꾸밈 없이 그대로 넣는 한 줄 (안내, 다음 행동 등) — 작게</summary>
     public void Raw(string richText)
     {
+        Append("<size=15><color=#E9E6DFB0>" + richText + "</color></size>");
+    }
+
+    void Append(string s)
+    {
         if (_lineCount > 0) _lines.Append('\n');
-        _lines.Append(richText);
+        _lines.Append(s);
         _lineCount++;
     }
 
     public void EndObjectives()
     {
-        _objectives.text = _lines.ToString();
-        _card.sizeDelta = new Vector2(560, 58 + _lineCount * 32);
+        if (_done.Count > 0)
+        {
+            if (_lineCount > 0) _lines.Append('\n');
+            _lines.Append("<size=14><color=" + HudStyle.DimHex + ">완료 — ").Append(string.Join(" · ", _done)).Append("</color></size>");
+        }
+        string text = _lines.ToString();
+        if (text != _lastObjectives) { _lastObjectives = text; _objectives.text = text; }
     }
 
     // ------------------------------------------------------------------ 안내 / 알림
-    /// <summary>화면 가운데 아래 안내. progress가 0보다 크면 누르기 막대를 보여 준다</summary>
-    public void SetPrompt(string text, float progress)
-    {
-        _prompt.text = text ?? "";
-        _promptBarBg.gameObject.SetActive(progress > 0f);
-        _promptBar.rectTransform.sizeDelta = new Vector2(260f * Mathf.Clamp01(progress), 6f);
-    }
+    /// <summary>화면 가운데 아래 안내. progress가 0보다 크면 키 동그라미 둘레가 차오른다</summary>
+    public void SetPrompt(string text, float progress) => _prompt.Set(text, progress);
 
     public void Toast(string message) { _toast.text = message; _toastUntil = Time.unscaledTime + 6f; }
 
+    /// <summary>가운데 큰 글자. 빨강(실패·위험)이 아니면 기본 흰색으로 보여 준다.</summary>
     public void Banner(string title, string sub, Color color)
     {
-        _bannerTitle.text = title; _bannerTitle.color = color; _bannerSub.text = sub;
+        bool danger = color.r > 0.8f && color.g < 0.4f;
+        _bannerTitle.text = title; _bannerTitle.color = danger ? HudStyle.Danger : HudStyle.Ink; _bannerSub.text = sub;
         _bannerUntil = Time.unscaledTime + 7f;
     }
 
@@ -142,29 +141,12 @@ public sealed class MissionHud
     }
 
     // ------------------------------------------------------------------ 만들기 도우미
-    public Image Img(Transform parent, string name, Color c)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        go.transform.SetParent(parent, false);
-        var img = go.GetComponent<Image>(); img.color = c; img.raycastTarget = false;
-        return img;
-    }
+    public Image Img(Transform parent, string name, Color c) => HudStyle.Img(parent, name, c);
 
     public TMP_Text Txt(Transform parent, string name, string text, float size, Color c, TextAlignmentOptions align)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));
-        go.transform.SetParent(parent, false);
-        var t = go.AddComponent<TextMeshProUGUI>();
-        if (_font != null) t.font = _font;
-        t.text = text; t.fontSize = size; t.color = c; t.alignment = align; t.raycastTarget = false;
-        t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow; t.richText = true;
-        return t;
-    }
+        => HudStyle.Text(parent, name, text, size, c, align, _font);
 
-    public static void Anchor(RectTransform r, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
-    {
-        r.anchorMin = r.anchorMax = anchor; r.pivot = pivot; r.anchoredPosition = pos; r.sizeDelta = size;
-    }
+    public static void Anchor(RectTransform r, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size) => HudStyle.Place(r, anchor, pivot, pos, size);
 
-    public static void Stretch(RectTransform r) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; }
+    public static void Stretch(RectTransform r) => HudStyle.Stretch(r);
 }

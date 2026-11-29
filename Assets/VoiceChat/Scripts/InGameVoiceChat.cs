@@ -371,51 +371,31 @@ public sealed class InGameVoiceChat : MonoBehaviour
     // ------------------------------------------------------------------ HUD
     void BuildHud()
     {
-        var canvasGo = new GameObject("VoiceHUD", typeof(RectTransform));
-        canvasGo.transform.SetParent(transform, false);
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 40;
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
+        // "시안 C · 최소 표시": 오른쪽 위에 상자 없이 상태 글자 + 작은 마이크 막대 + 마이크 그림
+        var canvas = HudStyle.Canvas(transform, "VoiceHUD", 40);
+        var root = HudStyle.Group(canvas.transform, "Voice");
+        HudStyle.Place(root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-HudStyle.Margin, -48), new Vector2(560, 130));
 
-        var card = NewImage(canvasGo.transform, "Card", new Color(0.063f, 0.07f, 0.1f, 0.84f));
-        var cr = card.rectTransform;
-        cr.anchorMin = cr.anchorMax = new Vector2(1, 1); cr.pivot = new Vector2(1, 1);
-        cr.anchoredPosition = new Vector2(-28, -28); cr.sizeDelta = new Vector2(380, 206);
-
-        _dot = NewImage(card.transform, "Dot", new Color(0.98f, 0.8f, 0.08f));
-        Place(_dot.rectTransform, 20, 20, 10, 10);
-        var title = NewText(card.transform, "Title", "VOICE", 13, new Color(1, 1, 1, 0.55f), TextAlignmentOptions.Left);
-        title.characterSpacing = 8; title.fontStyle = FontStyles.Bold;
-        Place(title.rectTransform, 38, 13, 120, 20);
-        _mic = NewText(card.transform, "Mic", "MIC ON", 12, new Color(1, 1, 1, 0.85f), TextAlignmentOptions.Right);
-        Place(_mic.rectTransform, 220, 13, 140, 20);
-
-        _mode = NewText(card.transform, "Mode", "", 26, Color.white, TextAlignmentOptions.Left);
-        _mode.fontStyle = FontStyles.Bold;
-        Place(_mode.rectTransform, 20, 34, 340, 42);
-        _sub = NewText(card.transform, "Sub", "", 13, new Color(1, 1, 1, 0.55f), TextAlignmentOptions.TopLeft);
-        _sub.textWrappingMode = TextWrappingModes.Normal;
-        Place(_sub.rectTransform, 20, 76, 340, 42);
-
-        var meterLabel = NewText(card.transform, "MeterLabel", "MIC", 11, new Color(1, 1, 1, 0.5f), TextAlignmentOptions.Left);
-        meterLabel.fontStyle = FontStyles.Bold;
-        Place(meterLabel.rectTransform, 20, 122, 40, 16);
-        _meterSegs = new Image[16];
+        _dot = HudStyle.Img(root, "Mic Icon", HudStyle.Ink, HudStyle.Glyph(HudGlyph.Mic));
+        HudStyle.Place(_dot.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, 0), new Vector2(22, 22));
+        _meterSegs = new Image[5];
         for (int i = 0; i < _meterSegs.Length; i++)
         {
-            _meterSegs[i] = NewImage(card.transform, "Seg" + i, new Color(1, 1, 1, 0.1f));
-            Place(_meterSegs[i].rectTransform, 60 + i * 18.75f, 124, 15, 12);
+            _meterSegs[i] = HudStyle.Img(root, "Seg" + i, HudStyle.Faint);
+            float h = new[] { 5f, 10f, 15f, 11f, 7f }[i];
+            HudStyle.Place(_meterSegs[i].rectTransform, new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-34 - (4 - i) * 5f, -11), new Vector2(2, h));
         }
-
-        _speakingText = NewText(card.transform, "Speaking", "", 14, new Color(0.43f, 0.91f, 0.72f), TextAlignmentOptions.TopLeft);
-        _speakingText.textWrappingMode = TextWrappingModes.Normal;
-        Place(_speakingText.rectTransform, 20, 146, 340, 24);
-        _hint = NewText(card.transform, "Hint", "", 12, new Color(1, 1, 1, 0.6f), TextAlignmentOptions.Left);
-        Place(_hint.rectTransform, 20, 178, 340, 20);
+        _mode = NewText(root, "Mode", "", 15, HudStyle.Soft, TextAlignmentOptions.Right);
+        HudStyle.Place(_mode.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-66, 0), new Vector2(400, 22));
+        _mic = NewText(root, "Mic", "", 13, HudStyle.Danger, TextAlignmentOptions.Right);
+        HudStyle.Place(_mic.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -26), new Vector2(300, 18));
+        _sub = NewText(root, "Sub", "", 13, HudStyle.Dim, TextAlignmentOptions.TopRight);
+        _sub.textWrappingMode = TextWrappingModes.Normal;
+        HudStyle.Place(_sub.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -26), new Vector2(420, 40));
+        _speakingText = NewText(root, "Speaking", "", 14, HudStyle.Soft, TextAlignmentOptions.TopRight);
+        HudStyle.Place(_speakingText.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -68), new Vector2(520, 22));
+        _hint = NewText(root, "Hint", "", 13, HudStyle.Dim, TextAlignmentOptions.Right);
+        HudStyle.Place(_hint.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -92), new Vector2(520, 20));
     }
 
     Image NewImage(Transform parent, string name, Color color)
@@ -432,9 +412,8 @@ public sealed class InGameVoiceChat : MonoBehaviour
         var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));
         go.transform.SetParent(parent, false);
         var t = go.AddComponent<TextMeshProUGUI>();
-        if (font != null) t.font = font;
+        HudStyle.ApplyText(t, font);
         t.text = text; t.fontSize = size; t.color = color; t.alignment = align;
-        t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
         return t;
     }
 
@@ -447,9 +426,12 @@ public sealed class InGameVoiceChat : MonoBehaviour
     void SetHud(string mode, string sub, Color color)
     {
         if (_mode == null) return;
-        _mode.text = mode; _mode.color = color;
-        _sub.text = sub;
-        _dot.color = color;
+        // 평소(근거리 대화)엔 설명을 숨기고, 연결 중·오류·무전·사망 때만 한 줄 설명을 보여 준다
+        bool danger = color.r > 0.9f && color.g < 0.4f, waiting = color.r > 0.9f && color.g > 0.8f && color.b < 0.4f;
+        var c = danger ? HudStyle.Danger : waiting ? HudStyle.Warn : HudStyle.Ink;
+        _mode.text = mode; _mode.color = danger || waiting ? c : HudStyle.Soft;
+        _sub.text = mode == "근거리 대화" ? "" : sub;
+        _dot.color = c;
     }
 
     void UpdateHud()
@@ -462,13 +444,14 @@ public sealed class InGameVoiceChat : MonoBehaviour
         for (int i = 0; i < _meterSegs.Length; i++)
         {
             bool on = i < lit;
-            _meterSegs[i].color = !on ? new Color(1, 1, 1, 0.1f) : i < 10 ? new Color(0.2f, 0.83f, 0.6f) : i < 13 ? new Color(0.98f, 0.8f, 0.08f) : new Color(0.97f, 0.44f, 0.44f);
+            _meterSegs[i].color = on ? HudStyle.Ink : HudStyle.Faint;
         }
 
         if (Time.unscaledTime < _nextHud) return;
         _nextHud = Time.unscaledTime + 0.15f;
 
-        _mic.text = _voice.MicMuted ? "<color=#F87171>MIC OFF</color>" : "MIC ON";
+        _mic.text = _voice.MicMuted ? "마이크 꺼짐" : "";
+        _sub.rectTransform.anchoredPosition = new Vector2(0, _voice.MicMuted ? -46 : -26);
         var inv = _player != null ? _player.Inventory : null;
         var unique = _player != null ? _player.UniqueItem : null;
         bool hasRadio = inv != null && (inv.HasItem(FarmingItemKind.Radio) || unique != null && unique.Has(UniqueItemKind.Radio));

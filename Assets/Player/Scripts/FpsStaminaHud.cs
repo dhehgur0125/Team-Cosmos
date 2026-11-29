@@ -1,4 +1,4 @@
-/* [ 코드 설명 ] 지구력 막대 (HP 막대 바로 아래 얇은 줄)와 숨소리. FpsHud.Awake가 자동으로 붙입니다(프리팹 수정 없음).
+/* [ 코드 설명 ] 지구력 막대 (HP 막대 바로 아래 얇은 줄)와 숨소리. FpsHud가 자동으로 붙입니다(프리팹 수정 없음).
    지구력이 가득 차 있으면 막대가 서서히 사라지고, 쓰기 시작하면 나타납니다. 다 써서 못 달리는 동안은 막대가 주황색이 되고 거친 숨소리가 납니다.
    숨소리는 코드로 만든 임시 소리(내 귀에만 들림)입니다. */
 using UnityEngine;
@@ -9,8 +9,8 @@ namespace VoidLast.Player
     [DisallowMultipleComponent]
     public sealed class FpsStaminaHud : MonoBehaviour
     {
-        static readonly Color Normal = new Color(0.85f, 0.9f, 0.95f, 0.85f);
-        static readonly Color Tired = new Color(1f, 0.55f, 0.2f, 0.95f);
+        static readonly Color Normal = new Color(0.914f, 0.902f, 0.875f, 0.6f);   // HudStyle 보조 색
+        static readonly Color Tired = HudStyle.Warn;
         static AudioClip _breath;
 
         FpsMotor _motor;
@@ -21,19 +21,20 @@ namespace VoidLast.Player
         AudioSource _audio;
         float _width, _shownUntil, _nextBreath;
 
-        public void Init(RectTransform healthFill, float width)
+        /// <summary>parent 안 왼쪽 아래 기준 pos에 너비 width, 두께 2px 막대를 만든다 (FpsHud가 HP 막대 아래에 둠)</summary>
+        public void Init(RectTransform parent, Vector2 pos, float width)
         {
             _width = width;
             var root = new GameObject("Stamina", typeof(RectTransform), typeof(CanvasGroup));
             var rt = (RectTransform)root.transform;
-            rt.SetParent(healthFill.parent, false);
-            rt.anchorMin = rt.anchorMax = healthFill.anchorMin;
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
             rt.pivot = new Vector2(0, 0.5f);
-            rt.anchoredPosition = healthFill.anchoredPosition + new Vector2(0, -healthFill.sizeDelta.y * 0.5f - 8f);
-            rt.sizeDelta = new Vector2(width, 5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(width, 2f);
             _group = root.GetComponent<CanvasGroup>();
             _group.alpha = 0f; _group.interactable = false; _group.blocksRaycasts = false;
-            _back = MakeImage(rt, "Background", new Color(0, 0, 0, 0.45f));
+            _back = MakeImage(rt, "Background", HudStyle.Faint);
             _fillImage = MakeImage(rt, "Fill", Normal);
             _fill = _fillImage.rectTransform;
         }

@@ -26,7 +26,7 @@ namespace VoidLast.Player
                 var canvas = root.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 75;
                 var scaler = root.AddComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920,1080);
                 var label = new GameObject("Message",typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-                label.transform.SetParent(root.transform,false); label.font=KoreanFont(); label.fontSize=25; label.alignment=TextAlignmentOptions.Center; label.raycastTarget=false;
+                label.transform.SetParent(root.transform,false); HudStyle.ApplyText(label,KoreanFont()); label.fontSize=22; label.color=HudStyle.Soft; label.alignment=TextAlignmentOptions.Center; label.raycastTarget=false;
                 label.rectTransform.anchorMin=label.rectTransform.anchorMax=new Vector2(0.5f,0.25f); label.rectTransform.sizeDelta=new Vector2(1100,80);
                 instance.text=label;
             }

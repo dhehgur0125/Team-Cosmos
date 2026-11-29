@@ -213,7 +213,7 @@ public sealed class SpectatorSystem : MonoBehaviour
         _panel = new GameObject("Spectating", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         _panel.transform.SetParent(parent, false);
         var bg = _panel.GetComponent<Image>();
-        bg.color = new Color(0.07f, 0.085f, 0.105f, 0.82f);   // 로비 패널 색
+        bg.color = new Color(0f, 0f, 0f, 0f);   // 최소 표시 스타일: 판 없이 글자만
         bg.raycastTarget = false;
         _panelRect = (RectTransform)_panel.transform;
         _panelRect.sizeDelta = new Vector2(460, 86);
@@ -234,14 +234,14 @@ public sealed class SpectatorSystem : MonoBehaviour
 
         var stripe = new GameObject("Stripe", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         stripe.transform.SetParent(_panel.transform, false);
-        var si = stripe.GetComponent<Image>(); si.color = LobbyStyle.Accent; si.raycastTarget = false;
+        var si = stripe.GetComponent<Image>(); si.color = new Color(0f, 0f, 0f, 0f); si.raycastTarget = false;
         var sr = (RectTransform)stripe.transform;
         sr.anchorMin = new Vector2(0, 0); sr.anchorMax = new Vector2(0, 1); sr.pivot = new Vector2(0, 0.5f); sr.sizeDelta = new Vector2(5, 0); sr.anchoredPosition = Vector2.zero;
 
         _name = Text(_panel.transform, "Name", 28, Color.white, FontStyles.Normal);
         var nr = _name.rectTransform; nr.anchorMin = new Vector2(0, 1); nr.anchorMax = new Vector2(1, 1); nr.pivot = new Vector2(0.5f, 1);
         nr.offsetMin = new Vector2(22, -52); nr.offsetMax = new Vector2(-16, -6);
-        _hint = Text(_panel.transform, "Hint", 16, LobbyStyle.TextDim, FontStyles.Normal);
+        _hint = Text(_panel.transform, "Hint", 15, VoidLast.Player.HudStyle.Dim, FontStyles.Normal);
         var hr = _hint.rectTransform; hr.anchorMin = new Vector2(0, 0); hr.anchorMax = new Vector2(1, 0); hr.pivot = new Vector2(0.5f, 0);
         hr.offsetMin = new Vector2(22, 6); hr.offsetMax = new Vector2(-16, 32);
     }
@@ -252,9 +252,8 @@ public sealed class SpectatorSystem : MonoBehaviour
         go.transform.SetParent(parent, false);
         var t = go.AddComponent<TextMeshProUGUI>();
         if (font != null) t.font = font;
-        t.fontSize = size; t.color = c; t.fontStyle = style; t.alignment = TextAlignmentOptions.Left;
-        t.raycastTarget = false; t.richText = true;
-        t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
+        VoidLast.Player.HudStyle.ApplyText(t, font);
+        t.fontSize = size; t.color = c; t.fontStyle = style; t.alignment = TextAlignmentOptions.Center;
         return t;
     }
 
@@ -262,7 +261,7 @@ public sealed class SpectatorSystem : MonoBehaviour
     {
         if (_name == null) return;
         string nick = _target != null && !string.IsNullOrEmpty(_target.Nickname) ? _target.Nickname : "대원";
-        _name.text = "<size=70%><color=#E0443A>관전 중</color></size>   <b>" + Escape(nick) + "</b>";
+        _name.text = "<size=60%><color=#E9E6DF80>관전 중</color></size>   " + Escape(nick);
         _hint.text = nobodyAlive ? "살아있는 대원이 없어요"
             : _alive.Count > 1 ? "좌클릭 다음 대원 · 우클릭 이전 대원 · " + (_alive.IndexOf(_target) + 1) + " / " + _alive.Count
             : "살아있는 대원 1명 · 마우스로 둘러보기";
