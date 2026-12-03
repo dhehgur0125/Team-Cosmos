@@ -1,4 +1,7 @@
-/* [ 코드 설명 ] 권총 총열 아래에 단 손전등입니다. 권총을 들고 있을 때만 E로 켜고 끌 수 있고, 권총을 들고 있을 때만 빛이 나갑니다(다른 장비로 바꾸면 꺼졌다가 다시 들면 켜짐).
+/* [ 코드 설명 ] 개편(2026-12-03): 손전등은 모든 대원의 기본 장비이고 머리에 달려 있습니다. 어느 칸을 들고 있든 E로 켜고 끕니다.
+   빛은 머리(카메라)에 고정한 headBeam 하나만 씁니다. 칸을 바꾸거나 무기가 흔들려도 빛이 흔들리지 않습니다.
+   헬멧 오른쪽에 손전등 모델("Head Lamp", head 뼈 아래)이 달려 있어, 켜면 렌즈가 빛나고 다른 대원 화면에서는 빛이 그 렌즈에서 나갑니다(내 화면은 카메라 쪽 그대로).
+   예전 설명: 권총 총열 아래에 단 손전등입니다. 권총을 들고 있을 때만 E로 켜고 끌 수 있고, 권총을 들고 있을 때만 빛이 나갑니다(다른 장비로 바꾸면 꺼졌다가 다시 들면 켜짐).
    빛은 1인칭 총에 붙은 스포트라이트(원형 쿠키 텍스처)로 화면 가운데에 또렷한 원을 만들고, 켜져 있는 동안 내 화면 가장자리를 어둡게 해서 시야를 좁힙니다.
    멀티플레이에서는 켜짐 상태만 받아 다른 대원의 손전등도 보이게 하며, 다른 대원 손전등은 그림자를 계산하지 않습니다. */
 using System;
@@ -35,6 +38,11 @@ namespace VoidLast.Player
         CanvasGroup vignette;
         float flicker = 1f, flickerUntil;
         bool lit;
+        Light headBeam;   // 머리 손전등 빛 (카메라에 고정)
+        // 헬멧 오른쪽에 달린 손전등 모델 (전신 head 뼈 아래 "Head Lamp", 2026-12-03). 다른 대원 화면에서 렌즈가 빛나고 빛이 여기서 나간다
+        MeshRenderer headLamp;
+        int headLampLens = -1;
+        static readonly Vector3 HeadLampLensForward = new Vector3(0f, 0f, 0.012f);
 
         /// <summary>스위치가 켜져 있는지 (권총을 넣으면 빛은 꺼지지만 스위치 상태는 유지)</summary>
         public bool On { get; private set; }
@@ -54,6 +62,8 @@ namespace VoidLast.Player
             if (visibility != null) visibility.AddRenderers(Concat(worldModel, worldLens), Concat(firstPersonModel, firstPersonLens));
             if (beam != null) beam.enabled = false;
             LightCookieKeeper.Ensure(beam);   // 처음 켤 때 하늘색 화면·멈칫 방지
+            BuildHeadBeam();
+            FindHeadLamp();
             ApplyLens(0f);
         }
 
@@ -69,6 +79,54 @@ namespace VoidLast.Player
         {
             IsNetworkProxy = proxy;
             if (beam != null) beam.shadows = proxy ? LightShadows.None : LightShadows.Soft;   // 다른 대원 손전등은 그림자 생략 (성능)
+            if (headBeam != null) headBeam.shadows = proxy ? LightShadows.None : LightShadows.Soft;
+        }
+
+        void FindHeadLamp()
+        {
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name != "Head Lamp") continue;
+                headLamp = t.GetComponentInChildren<MeshRenderer>(true);
+                if (headLamp == null) return;
+                var mats = headLamp.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) if (mats[i] != null && mats[i].name.Contains("Lens")) headLampLens = i;
+                return;
+            }
+        }
+
+        /// <summary>총 빛 설정을 복제해 카메라(머리)에 붙인다. 손전등 빛은 언제나 이것</summary>
+        void BuildHeadBeam()
+        {
+            if (beam == null || headBeam != null) return;
+            var cam = GetComponentInChildren<Camera>(true);
+            if (cam == null) return;
+            // 프리팹에서 빛이 이미 카메라에 달려 있으면(메뉴 Attach Pistol Flashlight, 2026-12-03~) 그 빛을 그대로 쓴다
+            if (beam.transform.parent == cam.transform) { headBeam = beam; return; }
+            var go = new GameObject("Head Flashlight Beam");
+            go.transform.SetParent(cam.transform, false);
+            go.transform.localPosition = new Vector3(0.06f, 0.05f, 0.05f);   // 이마 쪽 (머리 손전등)
+            go.transform.localRotation = Quaternion.identity;
+            go.layer = beam.gameObject.layer;
+            headBeam = go.AddComponent<Light>();
+            headBeam.type = beam.type;
+            headBeam.color = beam.color;
+            headBeam.range = beam.range;
+            headBeam.spotAngle = beam.spotAngle;
+            headBeam.innerSpotAngle = beam.innerSpotAngle;
+            headBeam.cookie = beam.cookie;
+            headBeam.cookieSize = beam.cookieSize;
+            headBeam.shadows = beam.shadows;
+            headBeam.shadowStrength = beam.shadowStrength;
+            headBeam.shadowBias = beam.shadowBias;
+            headBeam.shadowNormalBias = beam.shadowNormalBias;
+            headBeam.shadowNearPlane = beam.shadowNearPlane;
+            headBeam.shadowResolution = beam.shadowResolution;
+            headBeam.cullingMask = beam.cullingMask;
+            headBeam.renderingLayerMask = beam.renderingLayerMask;
+            headBeam.renderMode = beam.renderMode;
+            headBeam.intensity = beam.intensity;
+            headBeam.enabled = false;
         }
 
         /// <summary>복제본 전용: 주인의 손전등 스위치 상태</summary>
@@ -89,11 +147,9 @@ namespace VoidLast.Player
 
         void Update()
         {
-            bool pistol = equipment != null && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Pistol;
-            // E는 권총을 들고 있을 때만 켜고 끈다 (다른 것을 들었거나 맨손이면 무시)
-            if (!IsNetworkProxy && pistol && input != null && input.isActiveAndEnabled && input.Flashlight && (motor == null || !motor.IsDead)) Toggle();
-
-            lit = On && pistol && (motor == null || !motor.IsDead) && beam != null && beam.transform.gameObject.activeInHierarchy;
+            bool alive = motor == null || !motor.IsDead;
+            // E: 어느 칸을 들고 있든 켜고 끈다 (개편)
+            if (!IsNetworkProxy && input != null && input.isActiveAndEnabled && input.Flashlight && alive) Toggle();
 
             // 켤 때 잠깐 지직거림
             if (Time.time < flickerUntil)
@@ -103,16 +159,38 @@ namespace VoidLast.Player
             }
             else flicker = 1f;
 
-            if (beam != null)
+            // 손전등은 머리에 달린 것: 칸을 바꿔도 같은 빛 하나(headBeam, 카메라에 고정)만 쓴다 → 무기 흔들림·칸 바꿀 때 빛이 흔들리지 않음
+            lit = On && alive && headBeam != null;
+            if (headBeam != null)
             {
-                if (beam.enabled != lit) beam.enabled = lit;
-                beam.intensity = intensity * flicker;
+                if (headBeam.enabled != lit) headBeam.enabled = lit;
+                headBeam.intensity = intensity * flicker;
             }
-            ApplyLens(lit ? flicker : 0f);
+            if (beam != null && beam != headBeam && beam.enabled) beam.enabled = false;   // 총에 달린 예전 빛은 쓰지 않음
+            ApplyLens(0f);
+            ApplyHeadLamp(lit ? flicker : 0f);
             UpdateVignette();
         }
 
         void StartFlicker() => flickerUntil = Time.time + 0.16f;
+
+        float shownLamp = -1f;
+        /// <summary>헬멧 손전등 렌즈 빛남 (렌즈 재질 칸만)</summary>
+        void ApplyHeadLamp(float k)
+        {
+            if (headLamp == null || headLampLens < 0 || Mathf.Approximately(k, shownLamp)) return;
+            shownLamp = k;
+            headLamp.GetPropertyBlock(block, headLampLens);
+            block.SetColor(EmissionId, lensOn * k);
+            headLamp.SetPropertyBlock(block, headLampLens);
+        }
+
+        void LateUpdate()
+        {
+            // 다른 대원: 빛이 헬멧 손전등 렌즈에서 나가 보이게 위치만 옮긴다 (방향은 그 대원이 보는 쪽 = 카메라)
+            if (!IsNetworkProxy || headBeam == null || headLamp == null || !headBeam.enabled) return;
+            headBeam.transform.position = headLamp.transform.TransformPoint(HeadLampLensForward);
+        }
 
         void ApplyLens(float k)
         {

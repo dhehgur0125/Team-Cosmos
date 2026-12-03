@@ -123,7 +123,8 @@ public sealed class FpsRadioView : MonoBehaviour
     void LateUpdate()
     {
         // 4~6번 칸의 무전기 또는 3번 칸의 고유 아이템 무전
-        bool held = inventory != null && inventory.IsAlive && (inventory.ItemAt(inventory.SelectedIndex) == FarmingItemKind.Radio || unique != null && unique.InHand(UniqueItemKind.Radio));
+        // 개편(2026-12-03): 무전기 아이템이 없어져 손에 드는 무전기는 보이지 않는다
+        bool held = false;
         if (held != IsHeld) { IsHeld = held; equip = 0; }
         if (fpRoot != null && fpRoot.gameObject.activeSelf != held) fpRoot.gameObject.SetActive(held);
         if (worldRoot != null && worldRoot.gameObject.activeSelf != held) worldRoot.gameObject.SetActive(held);

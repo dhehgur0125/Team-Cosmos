@@ -25,6 +25,8 @@ public static class FloorCarryOver
     public static readonly FarmingItemKind[] Items = new FarmingItemKind[FpsInventory.Capacity];
     public static int Magazine, Reserve;
     public static bool Flashlight;
+    /// <summary>개편: 스캐너 남은 횟수, 구급상자 남은 횟수(혼자 실행만. 온라인은 방장이 Rejoin 명단으로). 배터리는 Items에 함께 담김</summary>
+    public static int ScanUses = -1, HealUses = -1;
     /// <summary>죽은 채로 다음 층에 도착함 (관전 모드로 바로 넘어가기)</summary>
     public static bool ArrivedDead;
     /// <summary>한 번 깬 층 (다시 와도 바로 내려갈 수 있음)</summary>
@@ -44,6 +46,7 @@ public static class FloorCarryOver
         HasPlayerState = false; Health = 0; Dead = false; ArrivedDead = false;
         for (int i = 0; i < Items.Length; i++) Items[i] = FarmingItemKind.None;
         Magazine = Reserve = 0; Flashlight = false;
+        ScanUses = HealUses = -1;
         ClearedFloors.Clear(); FarmingLeft.Clear();
     }
 
@@ -66,6 +69,10 @@ public static class FloorCarryOver
         }
         if (pistol != null) { Magazine = pistol.Magazine; Reserve = pistol.Reserve; }
         Flashlight = light != null && light.On;
+        var detector = player.GetComponent<ItemDetector>();
+        ScanUses = detector != null ? detector.ScannerUsesRemaining : -1;
+        var kit = player.GetComponent<FpsMedicalKit>();
+        HealUses = kit != null ? kit.RemainingUses : -1;
     }
 
     public static void ApplyPlayer(GameObject player)
@@ -78,6 +85,10 @@ public static class FloorCarryOver
         var light = player.GetComponent<FpsWeaponFlashlight>();
         if (inv != null) inv.RestoreItems(Items);
         if (pistol != null) pistol.RestoreAmmo(Magazine, Reserve);
+        var detector = player.GetComponent<ItemDetector>();
+        if (detector != null && ScanUses >= 0) detector.RestoreScannerUses(ScanUses);
+        var kit = player.GetComponent<FpsMedicalKit>();
+        if (kit != null && HealUses >= 0) kit.RestoreUsesOffline(HealUses);   // 온라인이면 무시 (방장이 되돌림)
         if (light != null && light.On != Flashlight && !Dead) light.Toggle();
         if (health != null)
         {

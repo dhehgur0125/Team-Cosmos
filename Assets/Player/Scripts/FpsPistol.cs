@@ -1,4 +1,6 @@
-/* [ 코드 설명 ] 권총의 반자동 히트스캔·탄약·취소 가능한 재장전을 관리합니다. 실제 명중한 피해 수신 대상에만 피해와 공격자를 전달하며 네트워크 처리는 하지 않습니다. */
+/* [ 코드 설명 ] 권총의 반자동 히트스캔·탄약을 관리합니다. 실제 명중한 피해 수신 대상에만 피해와 공격자를 전달하며 네트워크 처리는 하지 않습니다.
+   개편(2026-12-03): 전투 직업의 스턴 총. 탄은 GameBalance(시작 6·최대 12, 배터리 1개 +6), 재장전 없음(R = 배터리 충전, FpsBatteryCharge),
+   발사 간격 0.6초·사거리 25m·조준하면 퍼짐 없음, 동료(대원)는 맞지 않고 통과. 몬스터는 맞으면 스턴(MonsterHealth). */
 using System;
 using UnityEngine;
 
@@ -34,6 +36,8 @@ namespace VoidLast.Player
         public int Magazine { get; private set; }
         public int Reserve { get; private set; }
         public bool IsReloading { get; private set; }
+        /// <summary>스턴 총 최대 탄 수</summary>
+        public int Capacity => magazineCapacity;
         public float ReloadProgress => IsReloading ? Mathf.Clamp01(reloadElapsed / reloadDuration) : 0;
         public float ReloadDuration => reloadDuration;
         public float ShotInterval => shotInterval;
@@ -57,15 +61,18 @@ namespace VoidLast.Player
         void Awake()
         {
             input = GetComponent<FpsInput>(); equipment = GetComponent<FpsEquipment>(); motor = GetComponent<FpsMotor>(); view = GetComponent<FpsWeaponView>();
-            magazineCapacity = Mathf.Max(1, magazineCapacity); reloadDuration = Mathf.Max(0.1f, reloadDuration);
-            Magazine = Mathf.Clamp(startingMagazine, 0, magazineCapacity); Reserve = Mathf.Max(0, startingReserve);
+            // 스턴 총 수치 (프리팹 값 대신 GameBalance)
+            var b = GameBalance.Current;
+            magazineCapacity = Mathf.Max(1, b.stunMax); startingMagazine = b.stunStart; startingReserve = 0;
+            shotInterval = b.stunShotInterval; range = b.stunRange; aimSpreadMultiplier = 0;
+            reloadDuration = Mathf.Max(0.1f, reloadDuration);
+            Magazine = Mathf.Clamp(startingMagazine, 0, magazineCapacity); Reserve = 0;
         }
         void OnEnable() => equipment.SlotChanged += CancelReload;
         void OnDisable() { equipment.SlotChanged -= CancelReload; CancelReload(); }
         void Update()
         {
             TickReload(Time.deltaTime);
-            if (input.Reload) TryReload();
             if (input.Attack) TryFire(); // Press edge only; AttackHeld never fires the pistol.
         }
         /// <summary>멀티플레이 복제본: 주인이 쏜 순간 총구 화염만 재생한다 (판정은 주인 클라이언트에서).</summary>
@@ -89,6 +96,7 @@ namespace VoidLast.Player
             {
                 if (hit.collider.GetComponent<FpsDroppedMagazine>() != null) continue; // Cosmetic debris cannot intercept a gameplay shot.
                 if (hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest) continue;
+                if (hit.collider.GetComponentInParent<FpsHealth>() != null) continue;   // 동료는 맞지 않고 통과
                 LastHit = hit; nearest = hit.distance; HasLastHit = true;
             }
             if (HasLastHit)
@@ -109,6 +117,12 @@ namespace VoidLast.Player
             Magazine = Mathf.Clamp(magazine, 0, magazineCapacity); Reserve = Mathf.Max(0, reserve);
             IsReloading = false; reloadElapsed = 0; Changed?.Invoke();
         }
+        /// <summary>배터리 충전: 탄을 더한다 (최대까지)</summary>
+        public bool AddCharge(int rounds)
+        {
+            if (rounds <= 0 || Magazine >= magazineCapacity) return false;
+            Magazine = Mathf.Min(magazineCapacity, Magazine + rounds); Changed?.Invoke(); return true;
+        }
         /// <summary>탄약 팩: 예비 탄약을 늘린다</summary>
         public void AddReserve(int rounds)
         {
@@ -117,6 +131,7 @@ namespace VoidLast.Player
         }
         public bool TryReload()
         {
+            // 스턴 총은 예비 탄이 없어(Reserve 0) 재장전하지 않는다 (배터리로 충전)
             if (!Equipped || IsReloading || !view.IsEquipped || Magazine >= magazineCapacity || Reserve <= 0) return false;
             IsReloading = true; reloadElapsed = 0; equipment.Process(0, false, false); Changed?.Invoke(); return true;
         }

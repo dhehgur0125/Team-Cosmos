@@ -85,6 +85,22 @@ MonoBehaviour:
   holdoutNoiseInterval: 35
   holdoutFinalSeconds: 30
   holdoutFinalInterval: 10
+  stunStart: 6
+  stunMax: 12
+  stunPerBattery: 6
+  stunShotInterval: 0.6
+  stunRange: 25
+  scanStart: 2
+  scanMax: 4
+  scanPerBattery: 2
+  scanCooldown: 20
+  scanMonsterRadius: 30
+  scanMonsterSeconds: 6
+  healStart: 2
+  healMax: 4
+  healPerBattery: 1
+  chargeSeconds: 2
+  batteriesByPlayers: 03000000030000000400000005000000
   monsterHealthByPlayers:
   - 0.4
   - 0.7

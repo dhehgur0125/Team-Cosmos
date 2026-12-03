@@ -162,10 +162,7 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
         var unique = UniqueItems.LocalChoice;
         _uniqueItem.Value = (byte)unique;
         _unique.Assign(unique);
-        // 무전을 고르면 4번 칸에 동료에게 줄 무전기 하나를 더 들고 시작한다 (게임 첫 층에서만. 아래층에는 핫바가 그대로 이어짐)
-        // 다시 참가한 대원은 받지 않는다 (예전 무전기는 나간 자리에 떨어져 있음)
-        if (unique == UniqueItemKind.Radio && !FloorCarryOver.HasPlayerState && !Rejoin.IsRejoining)
-            _inventory.GiveStartingItem(0, FarmingItemKind.Radio);
+        // 개편(2026-12-03): 무전은 모든 대원의 기본 기능 → 무전기 아이템을 주지 않는다
         // 다시 참가: 표에 적어 둔 탄약·손전등을 되돌린다 (HP는 방장이 RestoreRejoinRpc로)
         if (Rejoin.IsRejoining) Rejoin.ApplyPendingCarry(gameObject);
 

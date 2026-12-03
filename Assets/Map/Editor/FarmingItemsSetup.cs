@@ -1,4 +1,7 @@
-/* [ 코드 설명 ] 층마다 파밍 아이템(최대 탄알집 6개, 주사기 4개)을 정해진 자리에 놓는 에디터 메뉴입니다.
+/* [ 코드 설명 ] 개편(2026-12-03, 기획서 "학습형 추격 AI" > 배터리): 맵에서 주울 수 있는 파밍 아이템은 배터리 하나뿐.
+   층마다 배터리 최대 5개를 예전 탄알집 자리(A)에 놓고, 인원별로 PlayerCountGate(Rule.Battery)가 뺀다 (2인 3 · 3인 4 · 4인 5, 1인 시험 3 — GameBalance.batteriesByPlayers).
+   예전 주사기 자리(H)는 쓰지 않고, 탄알집·주사기는 더 이상 놓지 않는다.
+   예전 설명: 층마다 파밍 아이템(최대 탄알집 6개, 주사기 4개)을 정해진 자리에 놓는 에디터 메뉴입니다.
    인원별 보정: 아이템마다 PlayerCountGate(몇 번째 아이템인지)를 붙여, 시작 인원이 모자라면 층에 들어올 때 뺀다 (1인 3·2, 2인 4·3, 3인 5·3, 4인 6·4 — GameBalance 표).
    6번째 탄알집·4번째 주사기(4인 전용)는 기획 배치도에 없어서, 그 층 첫 주사기·첫 탄알집 자리 옆(약 0.8m)에 놓습니다.
    자리는 "VOID LAST 파밍 배치도"(claude.ai/artifact/TnoeG6sUjtQyMvCLz9BRxi)와 같은 표(Spots)이며, 높이는 놓을 때 아래로 광선을 쏴서
@@ -16,8 +19,7 @@ namespace VoidLast.MapTools
     public static class FarmingItemsSetup
     {
         const string RootName = "Farming Items";
-        const string AmmoPrefabPath = "Assets/Resources/FarmingItems/AmmoPack.prefab";
-        const string SyringePrefabPath = "Assets/Player/Prefabs/Item/VOID_LAST_SyringePickup.prefab";
+        const string BatteryPrefabPath = "Assets/Resources/FarmingItems/Battery.prefab";
 
         // 층, 종류(A = 탄알집, H = 주사기), 방, x, z
         static readonly (int floor, char kind, string room, float x, float z)[] Spots =
@@ -57,44 +59,36 @@ namespace VoidLast.MapTools
         /// <summary>지금 열려 있는 층 씬에 파밍 아이템을 (다시) 놓는다. 저장은 하지 않음</summary>
         public static string BuildInOpenScene(int floor)
         {
-            var ammo = AssetDatabase.LoadAssetAtPath<GameObject>(AmmoPrefabPath);
-            var syringe = AssetDatabase.LoadAssetAtPath<GameObject>(SyringePrefabPath);
-            if (ammo == null || syringe == null) return "파밍 아이템 프리팹을 찾지 못함";
+            var battery = AssetDatabase.LoadAssetAtPath<GameObject>(BatteryPrefabPath);
+            if (battery == null) return "배터리 프리팹을 찾지 못함";
             float floorY = (floor - 1) * 8f;
             Physics.SyncTransforms();
-
             // 예전 묶음과, 묶음 밖에 놓여 있던 시험용 주사기 지우기
             var old = GameObject.Find(RootName);
             if (old != null) Object.DestroyImmediate(old);
             int removed = 0;
             foreach (var p in Object.FindObjectsByType<FpsWorldPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (p.Item != FarmingItemKind.Syringe || PrefabUtility.IsPartOfPrefabAsset(p)) continue;
-                // 주사기 프리팹 하나로 놓인 것만 지운다 (다른 프리팹 안에 들어 있는 것은 건드리지 않음)
+                if ((p.Item != FarmingItemKind.Syringe && p.Item != FarmingItemKind.AmmoPack) || PrefabUtility.IsPartOfPrefabAsset(p)) continue;
+                if (p.storedInContainer) continue;   // 상자 안 물건은 ContainerLootSetup이 맡는다
+                // 프리팹 하나로 놓인 것만 지운다 (다른 프리팹 안에 들어 있는 것은 건드리지 않음)
                 var instanceRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(p.gameObject);
                 if (instanceRoot != null && instanceRoot != p.gameObject) continue;
                 Object.DestroyImmediate(p.gameObject); removed++;
             }
-
             var root = new GameObject(RootName).transform;
-            int placed = 0, ammoCount = 0, healCount = 0;
+            int placed = 0, batteryCount = 0;
             var missing = new List<string>();
-            var spots = Spots.Where(s => s.floor == floor).ToList();
-            // 4인 전용 추가 자리: 첫 주사기 옆에 탄알집, 첫 탄알집 옆에 주사기
-            var firstHeal = spots.FirstOrDefault(s => s.kind == 'H');
-            var firstAmmo = spots.FirstOrDefault(s => s.kind == 'A');
-            if (firstHeal.room != null) spots.Add((floor, 'A', firstHeal.room + " 추가", firstHeal.x + 0.8f, firstHeal.z + 0.4f));
-            if (firstAmmo.room != null) spots.Add((floor, 'H', firstAmmo.room + " 추가", firstAmmo.x + 0.8f, firstAmmo.z + 0.4f));
+            var spots = Spots.Where(s => s.floor == floor && s.kind == 'A').Take(GameBalance.MaxBatteriesPerFloor).ToList();
             foreach (var s in spots)
             {
                 if (!Physics.Raycast(new Vector3(s.x, floorY + 2.6f, s.z), Vector3.down, out var hit, 3.4f, ~0, QueryTriggerInteraction.Ignore))
                 { missing.Add(s.room); continue; }
-                bool isAmmo = s.kind == 'A';
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(isAmmo ? ammo : syringe, root);
-                int n = isAmmo ? ++ammoCount : ++healCount;
-                go.name = (isAmmo ? "AmmoPack " : "Syringe ") + n + " (" + s.room + ")";
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(battery, root);
+                int n = ++batteryCount;
+                go.name = "Battery " + n + " (" + s.room + ")";
                 var gate = go.AddComponent<PlayerCountGate>();
-                gate.rule = isAmmo ? PlayerCountGate.Rule.AmmoPack : PlayerCountGate.Rule.Syringe;
+                gate.rule = PlayerCountGate.Rule.Battery;
                 gate.index = n;
                 // 같은 자리라도 조금씩 다른 방향 (자리 좌표로 정해서 다시 실행해도 같음)
                 float yaw = Mathf.Repeat(s.x * 37.1f + s.z * 53.7f, 360f);
@@ -108,10 +102,52 @@ namespace VoidLast.MapTools
                 }
                 placed++;
             }
-            string result = "탄알집 " + ammoCount + " · 주사기 " + healCount + " 배치";
-            if (removed > 0) result += ", 예전 주사기 " + removed + "개 지움";
+            string crates = StashInCrates(root);
+            string result = "배터리 " + batteryCount + " 배치" + crates;
+            if (removed > 0) result += ", 예전 탄알집·주사기 " + removed + "개 지움";
             if (missing.Count > 0) result += ", 바닥을 못 찾음: " + string.Join(", ", missing);
             return result;
+        }
+
+        /// <summary>
+        /// 상자(LootContainer)가 있는 층(지금은 2층): 예전 탄알집·주사기·무작위 보상(탄알집·주사기·배터리)을 상자에서 빼고,
+        /// 새로 놓은 배터리 중 가까운 상자(6m 안)가 있는 것은 그 상자 안에 넣는다 (방과 상자에 흩어 두기, 개수는 인원별 표 그대로).
+        /// </summary>
+        static string StashInCrates(Transform batteryRoot)
+        {
+            var crates = Object.FindObjectsByType<LootContainer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (crates.Length == 0) return "";
+            int removed = 0, stashed = 0;
+            foreach (var c in crates)
+            {
+                for (int i = c.rewards.Count - 1; i >= 0; i--)
+                {
+                    var p = c.rewards[i];
+                    if (p != null && p.Item != FarmingItemKind.AmmoPack && p.Item != FarmingItemKind.Syringe && p.Item != FarmingItemKind.Battery) continue;
+                    if (p != null && (p.transform.parent == null || p.transform.parent != batteryRoot)) { Object.DestroyImmediate(p.gameObject); removed++; }
+                    c.rewards.RemoveAt(i);
+                }
+                var r = c.randomReward;
+                if (r != null && (r.Item == FarmingItemKind.AmmoPack || r.Item == FarmingItemKind.Syringe || r.Item == FarmingItemKind.Battery))
+                { Object.DestroyImmediate(r.gameObject); c.randomReward = null; removed++; }
+                EditorUtility.SetDirty(c);
+            }
+            foreach (Transform battery in batteryRoot)
+            {
+                var pickup = battery.GetComponent<FpsWorldPickup>();
+                if (pickup == null) continue;
+                var crate = crates.Where(c => Mathf.Abs(c.transform.position.y - battery.position.y) < 3f)
+                    .OrderBy(c => (c.transform.position - battery.position).sqrMagnitude).FirstOrDefault();
+                if (crate == null || Vector3.Distance(crate.transform.position, battery.position) > 6f) continue;
+                crate.rewards.Add(pickup);
+                pickup.storedInContainer = true; EditorUtility.SetDirty(pickup);
+                battery.position = crate.transform.position;
+                foreach (var rr in battery.GetComponentsInChildren<Renderer>(true)) { rr.enabled = false; EditorUtility.SetDirty(rr); }
+                foreach (var cc in battery.GetComponentsInChildren<Collider>(true)) { cc.enabled = false; EditorUtility.SetDirty(cc); }
+                foreach (var d in battery.GetComponentsInChildren<DetectableItem>(true)) { d.enabled = false; EditorUtility.SetDirty(d); }
+                EditorUtility.SetDirty(crate); stashed++;
+            }
+            return ", 상자 안 배터리 " + stashed + " · 상자에서 뺀 예전 물건 " + removed;
         }
     }
 }

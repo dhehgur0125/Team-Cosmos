@@ -116,7 +116,30 @@ public sealed class GameBalance : ScriptableObject
     [Min(0)] public float holdoutFinalSeconds = 30;
     [Min(3)] public float holdoutFinalInterval = 10;
 
+    [Header("직업 장비 (개편: 전투 스턴 총·스캔 스캐너·힐러 구급상자, 배터리로 충전)")]
+    [Min(0)] public int stunStart = 6;
+    [Min(1)] public int stunMax = 12;
+    [Min(1)] public int stunPerBattery = 6;
+    [Min(0.05f)] public float stunShotInterval = 0.6f;
+    [Min(1)] public float stunRange = 25;
+    [Min(0)] public int scanStart = 2;
+    [Min(1)] public int scanMax = 4;
+    [Min(1)] public int scanPerBattery = 2;
+    [Tooltip("스캐너를 다시 쓰기까지 (초)")]
+    [Min(0)] public float scanCooldown = 20;
+    [Tooltip("스캔 한 번에 몬스터를 보여 주는 반경 (m, 벽 너머도)")]
+    [Min(1)] public float scanMonsterRadius = 30;
+    [Tooltip("몬스터를 보여 주는 시간 (초)")]
+    [Min(0.5f)] public float scanMonsterSeconds = 6;
+    [Min(0)] public int healStart = 2;
+    [Min(1)] public int healMax = 4;
+    [Min(1)] public int healPerBattery = 1;
+    [Tooltip("장비를 든 채 R을 이만큼 누르면 배터리 1개로 충전 (초)")]
+    [Min(0.1f)] public float chargeSeconds = 2;
+
     [Header("인원별 보정 (1인, 2인, 3인, 4인)")]
+    [Tooltip("층마다 놓이는 배터리 개수 (1인 값은 에디터 혼자 시험용)")]
+    public int[] batteriesByPlayers = { 3, 3, 4, 5 };
     public float[] monsterHealthByPlayers = { 0.4f, 0.7f, 1f, 1.3f };
     public int[] ammoPacksByPlayers = { 2, 3, 4, 5 };
     public int[] syringesByPlayers = { 2, 3, 3, 4 };
@@ -164,6 +187,10 @@ public sealed class GameBalance : ScriptableObject
     /// <summary>n번째(1부터) 탄알집이 놓이려면 필요한 최소 인원 (5 = 놓이지 않음)</summary>
     public static int MinPlayersForAmmo(int n) => MinPlayers(Current.ammoPacksByPlayers, n);
     public static int MinPlayersForSyringe(int n) => MinPlayers(Current.syringesByPlayers, n);
+    /// <summary>n번째(1부터) 배터리가 놓이려면 필요한 최소 인원 (5 = 놓이지 않음)</summary>
+    public static int MinPlayersForBattery(int n) => MinPlayers(Current.batteriesByPlayers, n);
+    /// <summary>4인 기준 층마다 배터리 최대 개수 (자리 수)</summary>
+    public static int MaxBatteriesPerFloor => Current.batteriesByPlayers != null && Current.batteriesByPlayers.Length > 0 ? Mathf.Max(Current.batteriesByPlayers) : 5;
 
     static int MinPlayers(int[] table, int n)
     {

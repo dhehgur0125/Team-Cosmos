@@ -220,10 +220,21 @@ public class ItemDetector : MonoBehaviour
     private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
 
     private readonly List<Wave> waves = new List<Wave>();
-    [Min(1)] public int scannerMaxUses = 3;
-    int scannerSpent;
-    public int ScannerUsesRemaining => Mathf.Max(0, scannerMaxUses-scannerSpent);
-    public void RechargeScanner() { scannerSpent=0; }
+    // 개편(2026-12-03): 스캔 직업의 스캐너. 시작 2회·최대 4회, 배터리 1개 +2회, 다시 쓰기까지 20초 (GameBalance)
+    int scannerUses = -1;
+    public int ScannerMaxUses => Mathf.Max(1, GameBalance.Current.scanMax);
+    public int ScannerUsesRemaining { get { if (scannerUses < 0) scannerUses = Mathf.Clamp(GameBalance.Current.scanStart, 0, ScannerMaxUses); return scannerUses; } }
+    /// <summary>예전 이름 (검사 도구용)</summary>
+    public int scannerMaxUses => ScannerMaxUses;
+    public void RechargeScanner() { scannerUses = ScannerMaxUses; }
+    /// <summary>배터리 충전: 횟수를 더한다 (최대까지)</summary>
+    public bool AddScannerUses(int count)
+    {
+        if (count <= 0 || ScannerUsesRemaining >= ScannerMaxUses) return false;
+        scannerUses = Mathf.Min(ScannerMaxUses, ScannerUsesRemaining + count); return true;
+    }
+    /// <summary>층 이동·다시 참가: 남은 횟수 되돌리기</summary>
+    public void RestoreScannerUses(int count) { if (count >= 0) scannerUses = Mathf.Clamp(count, 0, ScannerMaxUses); }
     private float nextReadyTime;
     private FpsInventory inventory;
 
@@ -293,8 +304,9 @@ private void Update()
     {
         if (!isActiveAndEnabled || !IsReady || ScannerUsesRemaining<=0) return false;
         if (inventory != null && (!inventory.IsAlive || !(inventory.HasItem(FarmingItemKind.Scanner) || FpsUniqueItem.For(gameObject).Has(UniqueItemKind.Scanner)))) return false;
-        scannerSpent++;
-        Scan(scannerCooldown, 50f);
+        scannerUses = ScannerUsesRemaining - 1;
+        Scan(GameBalance.Current.scanCooldown, 50f);
+        RevealMonsters(transform.position);
         return true;
     }
 
@@ -321,6 +333,7 @@ private void Update()
             if (item == null || !item.isActiveAndEnabled) continue;
 
             if (item.gameObject.scene != gameObject.scene) continue;
+            if (item.GetComponent<MonsterHealth>() != null) continue;   // 몬스터는 RevealMonsters가 따로 (스캐너 대원만)
             var pickup = item.GetComponentInParent<FpsWorldPickup>();
             if (pickup != null && (pickup.storedInContainer || pickup.IsClaimed || !pickup.isActiveAndEnabled)) continue;
             var container=item.GetComponent<LootContainer>();
@@ -347,6 +360,36 @@ private void Update()
         }
 
         Debug.Log($"<color=cyan>[탐지기 작동] 일반 {radius}m / 임무 {missionScanRadius}m: 아이템 {found}개를 감지했습니다.</color>");
+    }
+
+    // ------------------------------------------------------------------ 몬스터 표시 (개편: 스캐너)
+
+    [Header("스캐너: 몬스터 표시 (반경·시간은 GameBalance)")]
+    [ColorUsage(true, true)] public Color monsterGlowColor = new Color(1.6f, 0.18f, 0.12f, 1f);
+
+    /// <summary>반경(GameBalance.scanMonsterRadius) 안 몬스터를 벽 너머로 몇 초 보여 준다 (내 화면만)</summary>
+    public int RevealMonsters(Vector3 origin)
+    {
+        var b = GameBalance.Current;
+        float radius = b.scanMonsterRadius;
+        int n = 0;
+        foreach (var monster in FindObjectsByType<MonsterHealth>(FindObjectsSortMode.None))
+        {
+            if (monster == null || !monster.isActiveAndEnabled || monster.gameObject.scene != gameObject.scene) continue;
+            float dist = Vector3.Distance(monster.transform.position, origin);
+            if (dist > radius) continue;
+            var glow = monster.GetComponent<DetectableItem>();
+            if (glow == null)
+            {
+                glow = monster.gameObject.AddComponent<DetectableItem>();
+                glow.echoPing = false; glow.throughWalls = true; glow.seeThroughAlpha = 0.6f;
+            }
+            glow.glowColor = monsterGlowColor;
+            glow.StartGlow(b.scanMonsterSeconds, waveSpeed > 0f ? dist / waveSpeed : 0f);
+            n++;
+        }
+        Debug.Log($"<color=cyan>[탐지기] 몬스터 {n}마리 표시 ({radius}m, {b.scanMonsterSeconds}초)</color>");
+        return n;
     }
 
     // ------------------------------------------------------------------ 음파(소나) 파동

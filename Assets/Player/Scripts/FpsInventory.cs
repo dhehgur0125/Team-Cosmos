@@ -42,6 +42,21 @@ namespace VoidLast.Player
         public bool IsNetworkProxy { get; set; }
         bool networkUsingOnOther;
         public bool HasItem(FarmingItemKind kind) => Array.IndexOf(items, kind) >= 0;
+        /// <summary>개편(2026-12-03): 배터리도 다른 물건처럼 칸(2~4번 키) 하나에 1개씩 든다 (겹치지 않음). 들고 있는 배터리 수</summary>
+        public int Batteries { get { int n = 0; foreach (var item in items) if (item == FarmingItemKind.Battery) n++; return n; } }
+        /// <summary>손에 든 물건</summary>
+        public FarmingItemKind HeldKind => ItemAt(SelectedIndex);
+        /// <summary>배터리 1개 쓰기 (충전). 손에 든 칸이 아닌 배터리부터 쓴다</summary>
+        public bool ConsumeBattery()
+        {
+            if (IsNetworkProxy) return false;
+            int index = -1;
+            for (int i = Capacity - 1; i >= 0; i--)
+                if (items[i] == FarmingItemKind.Battery && (index < 0 || index == SelectedIndex)) index = i;
+            if (index < 0) return false;
+            if (usingIndex == index) CancelUse();
+            items[index] = FarmingItemKind.None; Changed?.Invoke(); ShowHotbar(); return true;
+        }
         public bool IsAlive => health != null && !health.IsDead && !motor.IsDead;
         public float UseProgress => BatteryRequestPending ? 1f : IsUsing ? Mathf.Clamp01(elapsed / DurationFor(ItemAt(usingIndex))) : 0;
         /// <summary>지금 사용 중인(없으면 선택된) 아이템의 사용 시간</summary>
@@ -49,7 +64,7 @@ namespace VoidLast.Player
         /// <summary>사용 중인 아이템 종류 (사용 중이 아니면 None)</summary>
         public FarmingItemKind UsingItem => BatteryRequestPending ? FarmingItemKind.Battery : IsUsing ? ItemAt(usingIndex) : FarmingItemKind.None;
         float DurationFor(FarmingItemKind kind) => kind == FarmingItemKind.AmmoPack ? ammoPackUseDuration : useDuration;
-        static bool IsUsable(FarmingItemKind kind) => kind == FarmingItemKind.Syringe || kind == FarmingItemKind.AmmoPack || kind == FarmingItemKind.Battery;
+        static bool IsUsable(FarmingItemKind kind) => kind == FarmingItemKind.Syringe || kind == FarmingItemKind.AmmoPack;
         public bool IsFull => Array.IndexOf(items, FarmingItemKind.None) < 0;
         public FarmingItemKind ItemAt(int index) => index >= 0 && index < Capacity ? items[index] : FarmingItemKind.None;
 
@@ -67,7 +82,7 @@ namespace VoidLast.Player
         void Update()
         {
             if (IsNetworkProxy) return;
-            if (input.Slot >= 4 && input.Slot <= 6) ShowHotbar();
+            if (input.Slot >= 2 && input.Slot <= 4) ShowHotbar();
             if (input.Attack) TryStartUse();
             else if (input.AimPressed)
             {
@@ -151,12 +166,8 @@ namespace VoidLast.Player
         {
             target = target == null ? health : target;
             var kind = ItemAt(SelectedIndex);
-            if (kind == FarmingItemKind.Battery)
-            {
-                if (!IsAlive || IsUsing || target != health || equipment.IsSwitching) return false;
-                if (!FpsBattery.CanRecharge(gameObject)) { LootFeedback.Show("고유 아이템이 이미 충전됐거나 배터리 대상이 아닙니다. 무전기는 충전하지 않습니다."); return false; }
-                recipient=health; usingIndex=SelectedIndex; elapsed=0; Changed?.Invoke(); ShowHotbar(); return true;
-            }
+            // 배터리는 손에 들고 쓰지 않는다: 직업 장비(1번)를 든 채 R 길게 (FpsBatteryCharge)
+            if (kind == FarmingItemKind.Battery) return false;
             if (kind == FarmingItemKind.AmmoPack)
             {
                 // Ammo goes into the user's own pistol only; it is held up and pressed to the body like the syringe.

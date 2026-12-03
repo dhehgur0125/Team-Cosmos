@@ -22,6 +22,8 @@ namespace VoidLast.Player
         public bool InteractHeld { get; private set; }
         public bool Drop { get; private set; }
         public bool Reload { get; private set; }
+        /// <summary>장전 키(R)를 누르고 있음 — 개편: 직업 장비를 든 채 길게 눌러 배터리로 충전</summary>
+        public bool ReloadHeld { get; private set; }
         public bool HalveHealth { get; private set; }
         /// <summary>E: 권총 손전등 켜기/끄기</summary>
         public bool Flashlight { get; private set; }
@@ -84,9 +86,10 @@ namespace VoidLast.Player
                 InteractHeld = GameKeys.Held(GameAction.Interact);
                 Drop = GameKeys.Down(GameAction.Drop);
                 Reload = GameKeys.Down(GameAction.Reload);
+                ReloadHeld = GameKeys.Held(GameAction.Reload);
                 HalveHealth = keyboard.hKey.wasPressedThisFrame;
                 Flashlight = GameKeys.Down(GameAction.Flashlight);
-                Slot = (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) ? 1 : (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) ? 2 : (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) ? 3 : (keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame) ? 4 : (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame) ? 5 : (keyboard.digit6Key.wasPressedThisFrame || keyboard.numpad6Key.wasPressedThisFrame) ? 6 : 0;
+                Slot = (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) ? 1 : (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) ? 2 : (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) ? 3 : (keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame) ? 4 : 0;   // 5번 이후 키는 쓰지 않음
             }
             if (mouse != null)
             {
@@ -113,9 +116,10 @@ namespace VoidLast.Player
             InteractHeld = Input.GetKey(KeyCode.F);
             Drop = Input.GetKeyDown(KeyCode.Q);
             Reload = Input.GetKeyDown(KeyCode.R);
+            ReloadHeld = Input.GetKey(KeyCode.R);
             HalveHealth = Input.GetKeyDown(KeyCode.H);
             Flashlight = Input.GetKeyDown(KeyCode.E);
-            Slot = (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ? 1 : (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) ? 2 : (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) ? 3 : (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) ? 4 : (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) ? 5 : (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) ? 6 : 0;
+            Slot = (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ? 1 : (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) ? 2 : (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) ? 3 : (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) ? 4 : 0;
 #endif
         }
 
@@ -124,7 +128,7 @@ namespace VoidLast.Player
         {
             Move = Look = Vector2.zero;
             Sprint = Crouch = Aim = Attack = Jump = ReleaseCursor = CaptureCursor = false;
-            InteractHeld = Interact = Drop = Reload = HalveHealth = Flashlight = false;
+            InteractHeld = Interact = Drop = Reload = ReloadHeld = HalveHealth = Flashlight = false;
             AttackHeld = AimPressed = false;
             Slot = 0;
         }

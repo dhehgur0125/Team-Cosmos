@@ -107,6 +107,7 @@ public static class Rejoin
         public bool hasCarry;
         public int magazine, reserve;
         public bool flashlight;
+        public int scanUses = -1;   // 개편: 스캐너 남은 횟수 (배터리는 다른 물건처럼 나간 자리에 떨어짐)
     }
 
     static Ticket _pendingCarry;
@@ -165,10 +166,14 @@ public static class Rejoin
         bool changed = !t.hasCarry;
         if (pistol != null && (pistol.Magazine != t.magazine || pistol.Reserve != t.reserve)) changed = true;
         if (light != null && light.On != t.flashlight) changed = true;
+        var detector = player.GetComponent<ItemDetector>();
+        int scanUses = detector != null ? detector.ScannerUsesRemaining : -1;
+        if (scanUses != t.scanUses) changed = true;
         if (!changed && (DateTime.UtcNow - new DateTime(t.savedUtcTicks, DateTimeKind.Utc)).TotalMinutes < 10) return;
         t.hasCarry = true;
         if (pistol != null) { t.magazine = pistol.Magazine; t.reserve = pistol.Reserve; }
         t.flashlight = light != null && light.On;
+        t.scanUses = scanUses;
         t.savedUtcTicks = DateTime.UtcNow.Ticks;
         Write(t);
     }
@@ -202,6 +207,8 @@ public static class Rejoin
         if (pistol != null) pistol.RestoreAmmo(t.magazine, t.reserve);
         var light = player.GetComponent<FpsWeaponFlashlight>();
         if (light != null && light.On != t.flashlight) light.Toggle();
+        var detector = player.GetComponent<ItemDetector>();
+        if (detector != null && t.scanUses >= 0) detector.RestoreScannerUses(t.scanUses);
     }
 
     /// <summary>로비로 돌아왔을 때 (게임 밖)</summary>

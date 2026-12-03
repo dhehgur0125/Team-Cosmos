@@ -1,4 +1,6 @@
-/* [ 코드 설명 ] 1~3번 기존 장비와 4~6번 파밍 슬롯 선택·권총 조준 상태를 관리합니다. 파밍 아이템 내용과 효과는 별도 인벤토리에 맡깁니다. */
+/* [ 코드 설명 ] 장비 칸 선택·권총 조준 상태를 관리합니다. 파밍 아이템 내용과 효과는 별도 인벤토리에 맡깁니다.
+   개편(2026-12-03): 키 1 = 직업 장비(전투 = 권총 칸 / 스캔·힐러 = Item 칸), 키 2~4 = 인벤토리 3칸(배터리·임무 물건 한 칸에 1개, 파밍 4~6번 칸), 5번 이후 키 없음. 맨손 근접 공격은 없앰.
+   칸 번호(enum 값)는 네트워크·애니메이션이 쓰므로 그대로 두고, 키 → 칸 연결만 바꿨다. */
 using System;
 using UnityEngine;
 
@@ -10,7 +12,7 @@ namespace VoidLast.Player
     [DefaultExecutionOrder(-150)]
     public sealed class FpsEquipment : MonoBehaviour
     {
-        public enum EquipmentSlot { Pistol = 1, Melee = 2, Item = 3, FarmingItem = 4, FarmingItem2 = 5, FarmingItem3 = 6 }
+        public enum EquipmentSlot { Pistol = 1, Battery = 2, Item = 3, FarmingItem = 4, FarmingItem2 = 5, FarmingItem3 = 6 }
         [SerializeField] EquipmentSlot selectedSlot = EquipmentSlot.Pistol;
         [Tooltip("3번 고유 아이템·4~6번 파밍 아이템을 내린 뒤 다음 장비로 바꾸기까지의 시간(초)")]
         [SerializeField, Range(0.05f, 0.5f)] float itemLowerDuration = 0.2f;
@@ -32,12 +34,23 @@ namespace VoidLast.Player
         public event Action MeleeRequested;
         public event Action SlotChanged;
         public event Action<int> SlotSelected;
-        void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); pistol = GetComponent<FpsPistol>(); pistolRig = GetComponent<FpsPackPistolRig>(); lowerings = GetComponents<IFpsEquipLowering>(); }
+        FpsUniqueItem unique;
+        void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); pistol = GetComponent<FpsPistol>(); pistolRig = GetComponent<FpsPackPistolRig>(); lowerings = GetComponents<IFpsEquipLowering>(); unique = FpsUniqueItem.For(gameObject); }
         void Update()
         {
             if (pendingSlot != 0 && (Time.time >= pendingUntil || motor != null && motor.IsDead)) Select(pendingSlot);
-            if (!IsNetworkProxy) Process(input.Slot, input.Aim, input.Attack);
+            if (IsNetworkProxy) return;
+            // 직업에 맞지 않는 칸(전투가 아닌데 권총 칸, 전투인데 Item 칸)이면 바로 직업 장비 칸으로
+            var job = JobSlot;
+            if (pendingSlot == 0 && (selectedSlot == EquipmentSlot.Pistol || selectedSlot == EquipmentSlot.Item || selectedSlot == EquipmentSlot.Battery) && selectedSlot != job) Select((int)job);   // Battery(2)는 이제 쓰지 않는 칸
+            Process(KeyToSlot(input.Slot), input.Aim, input.Attack);
         }
+        /// <summary>1번 키로 꺼내는 직업 장비 칸</summary>
+        public EquipmentSlot JobSlot => unique != null ? unique.JobSlot : EquipmentSlot.Pistol;
+        /// <summary>누른 숫자 키 → 칸 (1 직업 장비, 2~4 인벤토리 3칸: 배터리·임무 물건. 5번 이후는 없음)</summary>
+        public int KeyToSlot(int key) => key == 1 ? (int)JobSlot : key >= 2 && key <= 4 ? key + 2 : 0;
+        /// <summary>칸 → 화면에 보이는 키 번호 (1~4, 없으면 0)</summary>
+        public static int SlotToKey(EquipmentSlot slot) => slot == EquipmentSlot.Pistol || slot == EquipmentSlot.Item ? 1 : (int)slot >= 4 ? (int)slot - 2 : 0;
         bool ShowingItem()
         {
             if (lowerings != null) foreach (var lowering in lowerings) if (lowering != null && ((Behaviour)lowering).isActiveAndEnabled && lowering.IsShowingEquipment) return true;
@@ -79,7 +92,6 @@ namespace VoidLast.Player
             }
             if (slot >= 1 && slot <= 6) SlotSelected?.Invoke(slot);
             IsAiming = selectedSlot == EquipmentSlot.Pistol && pendingSlot == 0 && aim && (pistol == null || !pistol.IsReloading);
-            if (selectedSlot == EquipmentSlot.Melee && attack) MeleeRequested?.Invoke();
         }
         void OnDisable() { IsAiming = false; if (pendingSlot != 0) Select(pendingSlot); }
     }

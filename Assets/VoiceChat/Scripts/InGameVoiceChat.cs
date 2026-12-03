@@ -177,10 +177,9 @@ public sealed class InGameVoiceChat : MonoBehaviour
         {
             var inv = _player.Inventory;
             bool alive = inv != null && inv.IsAlive;
-            // 무전기: 4~6번 칸에 주웠거나 받은 무전기, 또는 3번 칸의 고유 아이템 무전
-            var unique = _player.UniqueItem;
-            bool hasRadio = inv != null && (inv.HasItem(FarmingItemKind.Radio) || unique != null && unique.Has(UniqueItemKind.Radio));
-            bool radioInHand = alive && (inv.ItemAt(inv.SelectedIndex) == FarmingItemKind.Radio || unique != null && unique.InHand(UniqueItemKind.Radio));
+            // 개편(2026-12-03): 무전은 모든 대원의 기본 기능 (무전기 아이템 없음, V를 누르는 동안 송신)
+            bool hasRadio = inv != null;
+            bool radioInHand = false;
 
             // 층에 막 도착해 아이템을 되돌리는 중에는 무전기가 잠깐 없는 것처럼 보이므로 채널을 건드리지 않는다
             if (!FloorCarryOver.Pending) UpdateRadioChannel(hasRadio);
@@ -454,7 +453,7 @@ public sealed class InGameVoiceChat : MonoBehaviour
         _sub.rectTransform.anchoredPosition = new Vector2(0, _voice.MicMuted ? -46 : -26);
         var inv = _player != null ? _player.Inventory : null;
         var unique = _player != null ? _player.UniqueItem : null;
-        bool hasRadio = inv != null && (inv.HasItem(FarmingItemKind.Radio) || unique != null && unique.Has(UniqueItemKind.Radio));
+        bool hasRadio = inv != null;   // 모든 대원 기본 기능
 
         if (_dead)
         {

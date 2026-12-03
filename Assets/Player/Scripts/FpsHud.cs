@@ -129,13 +129,13 @@ namespace VoidLast.Player
             // 핫바 (가운데 아래): 상자 없이 아이템 그림 + 번호
             const float step = 90f;
             barRect = HudStyle.Group(root, "Hotbar (Minimal)");
-            HudStyle.Place(barRect, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(6 * step, 92));
+            HudStyle.Place(barRect, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(BarCount * step, 92));
             barGroup = barRect.gameObject.AddComponent<CanvasGroup>();
             barGroup.interactable = false; barGroup.blocksRaycasts = false;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < BarCount; i++)
             {
                 var slot = HudStyle.Group(barRect, "Slot " + (i + 1));
-                HudStyle.Place(slot, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2((i - 2.5f) * step, 0), new Vector2(86, 92));
+                HudStyle.Place(slot, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2((i - (BarCount - 1) * 0.5f) * step, 0), new Vector2(86, 92));
                 barSlots[i] = slot.gameObject.AddComponent<CanvasGroup>();
                 barIcons[i] = HudStyle.Img(slot, "Icon", Color.white);
                 barIcons[i].preserveAspect = true;
@@ -159,9 +159,15 @@ namespace VoidLast.Player
 
             string context = "";
             float progress = 0f;
+            if (charge == null) charge = FpsBatteryCharge.For(gameObject);
             if (inventory.IsAlive)
             {
-                if (inventory.IsUsing)
+                if (charge != null && charge.IsCharging)
+                {
+                    context = "배터리로 충전 중   " + (charge.Progress * FpsBatteryCharge.Seconds).ToString("F1") + " / " + FpsBatteryCharge.Seconds.ToString("F1") + "초";
+                    progress = charge.Progress;
+                }
+                else if (inventory.IsUsing)
                 {
                     var k = inventory.UsingItem;
                     string what = k == FarmingItemKind.Battery ? "배터리 충전 중" : k == FarmingItemKind.AmmoPack ? "탄약 채우는 중" : inventory.IsUsingOnOther ? "동료 치료 중" : "치료 중";
@@ -169,8 +175,10 @@ namespace VoidLast.Player
                     progress = inventory.UseProgress;
                 }
                 else if (interactor.ContainerTarget == null && interactor.Target != null)
-                    context = inventory.IsFull ? "핫바가 가득 찼어요   4~6번 칸을 비우고 다시 주우세요"
+                    context = inventory.IsFull ? "인벤토리가 가득 찼어요   2~4번 칸을 비우고 다시 주우세요"
                         : "[" + GameKeys.Label(GameAction.Interact) + "] 줍기 · " + KoreanName(interactor.Target.Item);
+                else if (inventory.HeldKind == FarmingItemKind.Battery)
+                    context = "1번 장비를 들고 [" + GameKeys.Label(GameAction.Reload) + "] 길게 = 배터리로 충전";
             }
             contextLabel.text = context;
             if (prompt != null) prompt.Set(context, progress);
@@ -185,7 +193,7 @@ namespace VoidLast.Player
             var size = healthFill.rectTransform.sizeDelta; size.x = healthBarWidth * health.Current / health.Maximum; healthFill.rectTransform.sizeDelta = size;
             for (int i = 0; i < FpsInventory.Capacity; i++)
             {
-                slotLabels[i].text = (i + 4).ToString();
+                slotLabels[i].text = (i + 3).ToString();
                 if (slotIcons != null && i < slotIcons.Length)
                 {
                     var kind = inventory.ItemAt(i);
@@ -210,13 +218,13 @@ namespace VoidLast.Player
             float w = hpNumber.GetPreferredValues(hpNumber.text).x;
             HudStyle.Place(hpUnit.rectTransform, Vector2.zero, Vector2.zero, new Vector2(w + 8, 20), new Vector2(40, 22));
 
-            int selected = (int)equipment.SelectedSlot;
-            for (int i = 0; i < 6; i++)
+            int selectedKey = FpsEquipment.SlotToKey(equipment.SelectedSlot);
+            for (int i = 0; i < BarCount; i++)
             {
                 var icon = barIcons[i];
                 bool empty;
                 SetSlotIcon(icon, i + 1, out empty);
-                bool on = selected == i + 1;
+                bool on = selectedKey == i + 1;
                 barMarks[i].enabled = on;
                 barSlots[i].alpha = on ? 1f : empty ? 0.3f : 0.5f;
                 icon.rectTransform.sizeDelta = empty ? new Vector2(30, 30) : on ? new Vector2(62, 62) : new Vector2(54, 54);
@@ -224,25 +232,26 @@ namespace VoidLast.Player
             RefreshUniqueCount();
         }
 
-        /// <summary>칸에 아이템 그림(실제 모델을 찍은 사진)을 넣는다. 빈 칸은 작은 점.</summary>
-        void SetSlotIcon(Image icon, int slot, out bool empty)
+        /// <summary>핫바 칸 수: 1 직업 장비, 2~4 인벤토리(배터리·임무 물건, 한 칸에 1개) (개편 2026-12-03)</summary>
+        const int BarCount = 4;
+        FpsBatteryCharge charge;
+
+        /// <summary>칸에 아이템 그림(실제 모델을 찍은 사진)을 넣는다. 빈 칸은 작은 점. key = 화면 번호(1~4)</summary>
+        void SetSlotIcon(Image icon, int key, out bool empty)
         {
             empty = false;
             Sprite picture = null;
-            if (slot == 1) picture = ItemPicture("Pistol");
-            else if (slot == 2) picture = ItemPicture("Melee");
-            else if (slot == 3)
+            if (key == 1)
             {
                 var kind = unique != null ? unique.Kind : UniqueItemKind.None;
                 if (kind == UniqueItemKind.Healer) picture = ItemPicture("Medkit");
-                else if (kind == UniqueItemKind.Stun) picture = ItemPicture("Stun");
-                else if (kind == UniqueItemKind.Radio) picture = radioIcon;
+                else if (kind == UniqueItemKind.Stun) picture = ItemPicture("Pistol");
                 else if (kind == UniqueItemKind.Scanner) picture = FarmingItems.Icon(FarmingItemKind.Scanner);
                 else empty = true;
             }
             else
             {
-                var kind = inventory.ItemAt(slot - 4);
+                var kind = inventory.ItemAt(key - 2);
                 if (kind == FarmingItemKind.None) empty = true;
                 else if (kind == FarmingItemKind.Radio) picture = radioIcon;
                 else if (FarmingItems.IsCatalogItem(kind)) picture = FarmingItems.Icon(kind);
@@ -261,13 +270,21 @@ namespace VoidLast.Player
             return s;
         }
 
+        /// <summary>직업 장비 남은 양과 최대 (없으면 false)</summary>
+        bool JobCharge(out int left, out int max)
+        {
+            left = max = 0;
+            var kind = unique != null ? unique.Kind : UniqueItemKind.None;
+            if (kind == UniqueItemKind.Stun && pistol != null) { left = pistol.Magazine; max = pistol.Capacity; return true; }
+            if (kind == UniqueItemKind.Healer && medicalKit != null) { left = medicalKit.RemainingUses; max = medicalKit.MaximumUses; return true; }
+            if (kind == UniqueItemKind.Scanner) { var d = GetComponent<ItemDetector>(); if (d != null) { left = d.ScannerUsesRemaining; max = d.ScannerMaxUses; return true; } }
+            return false;
+        }
+
         void RefreshUniqueCount()
         {
-            var kind = unique != null ? unique.Kind : UniqueItemKind.None;
-            int left = kind == UniqueItemKind.Healer && medicalKit != null ? medicalKit.RemainingUses
-                : kind == UniqueItemKind.Stun && flashEmitter != null ? flashEmitter.RemainingUses : -1;
-            string text = left >= 0 ? "3 · ×" + left : "3";
-            if (barNumbers[2].text != text) barNumbers[2].text = text;
+            string job = JobCharge(out int left, out int max) ? "1 · " + left + "/" + max : "1";
+            if (barNumbers[0].text != job) barNumbers[0].text = job;
         }
 
         public void ShowHotbar() { lastActivity = Time.unscaledTime; hotbar.alpha = 1; if (barGroup != null) barGroup.alpha = 1; }
@@ -277,16 +294,27 @@ namespace VoidLast.Player
             if (pistol == null) return;
             if (ammoLabel != null) ammoLabel.text = pistol.Magazine + " / " + pistol.Reserve;
             if (ammoNow == null) return;
-            bool show = !health.IsDead && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Pistol;
+            // 직업 장비를 들고 있으면 남은 양 / 최대 (스턴 총 탄·스캐너·구급상자 횟수)
+            bool show = !health.IsDead && equipment.SelectedSlot == equipment.JobSlot && JobCharge(out _, out _);
             ammoNow.enabled = ammoReserve.enabled = show;
-            ammoNow.text = pistol.Magazine.ToString();
-            ammoNow.color = pistol.Magazine == 0 ? HudStyle.Danger : HudStyle.Ink;
-            ammoReserve.text = "/ " + pistol.Reserve;
+            if (!show) return;
+            JobCharge(out int left, out int max);
+            ammoNow.text = left.ToString();
+            ammoNow.color = left == 0 ? HudStyle.Danger : HudStyle.Ink;
+            ammoReserve.text = "/ " + max;
             float w = ammoReserve.GetPreferredValues(ammoReserve.text).x;
             ammoNow.rectTransform.anchoredPosition = new Vector2(-(w + 8f), -2);
         }
 
         void OnSlotSelected(int slot) { Refresh(); if (slot >= 1 && slot <= 6) ShowHotbar(); }
+        float nextJobRefresh;
+        void LateUpdate()
+        {
+            // 스캐너·구급상자 횟수는 이벤트가 없어서 가끔 다시 그린다
+            if (Time.unscaledTime < nextJobRefresh || ammoNow == null) return;
+            nextJobRefresh = Time.unscaledTime + 0.25f;
+            RefreshAmmo();
+        }
 
         static string KoreanName(FarmingItemKind kind)
         {

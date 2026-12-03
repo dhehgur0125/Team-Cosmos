@@ -33,7 +33,9 @@ namespace VoidLast.Player
         FpsUniqueItem unique;
         FpsUniqueItem Unique => unique != null ? unique : unique = FpsUniqueItem.For(gameObject);
         // 고유 아이템으로 스턴을 고른 대원만 3번 칸에서 꺼낸다 (혼자 시험: 구급상자가 꺼져 있으면 스턴)
-        public bool IsSelected => isActiveAndEnabled && health != null && !health.IsDead && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Item && Unique.Has(UniqueItemKind.Stun);
+        /// <summary>개편(2026-12-03): 빛 방출기는 없앰 (전투 직업은 스턴 총). 다시 쓰려면 true</summary>
+        public static bool Available = false;
+        public bool IsSelected => Available && isActiveAndEnabled && health != null && !health.IsDead && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Item && Unique.Has(UniqueItemKind.Stun);
         public bool CanOperate => IsSelected && !FpsInput.Blocked && view != null && view.isActiveAndEnabled && view.IsEquipped;
         public bool IsCharging => Online ? network.IsCharging : charging;
         public float ChargeProgress => Online ? network.ChargeProgress : charging ? Mathf.Clamp01((Time.time - started) / Mathf.Max(0.01f, chargeDuration)) : 0;

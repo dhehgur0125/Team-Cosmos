@@ -1,4 +1,6 @@
-/* [ 코드 설명 ] 대원마다 하나씩 고르는 고유 아이템(스캔·무전·힐러·스턴)을 기억하고, 3번 키(3번 칸)에서 무엇을 꺼낼지 알려 줍니다.
+/* [ 코드 설명 ] 대원의 직업(전투·스캔·힐러)을 기억하고, 1번 키(직업 장비 칸)에서 무엇을 꺼낼지 알려 줍니다.
+   - 개편(2026-12-03, 기획서 "학습형 추격 AI"): 고유 아이템 → 직업. 전투 = 스턴 총(권총 칸), 스캔 = 스캐너, 힐러 = 구급상자(3번 칸 = Item 슬롯).
+     정원: 전투 2 · 스캔 1 · 힐러 1. 무전·빛 방출기는 고를 수 없음(무전은 모든 대원 기본 기능). 번호는 예전 그대로(Stun = 전투).
    - 멀티플레이: 대기실에서 고른 값(UniqueItems.LocalChoice)을 내 대원이 네트워크로 알리고(FpsNetworkPlayer), 다른 대원 화면의 복제본도 같은 값을 받습니다.
    - 혼자 시험(층 씬 바로 Play): 고른 값이 없으면 예전처럼 구급상자가 켜져 있으면 힐러, 꺼져 있으면 스턴. Inspector의 kind로 바꿔 시험할 수 있습니다.
    - 아이템 효과는 각 컴포넌트(FpsMedicalKit, FpsFlashEmitter, FpsScannerItem, FpsRadioView, InGameVoiceChat)가 이 값을 보고 켜고 끕니다. */
@@ -13,7 +15,10 @@ namespace VoidLast.Player
     /// <summary>고유 아이템 이름·대기실 선택값</summary>
     public static class UniqueItems
     {
-        public static readonly UniqueItemKind[] Selectable = { UniqueItemKind.Scanner, UniqueItemKind.Radio, UniqueItemKind.Healer, UniqueItemKind.Stun };
+        public static readonly UniqueItemKind[] Selectable = { UniqueItemKind.Stun, UniqueItemKind.Scanner, UniqueItemKind.Healer };
+
+        /// <summary>직업 정원 (전투 2, 나머지 1)</summary>
+        public static int Capacity(UniqueItemKind kind) => kind == UniqueItemKind.Stun ? 2 : kind == UniqueItemKind.Scanner || kind == UniqueItemKind.Healer ? 1 : 0;
 
         /// <summary>대기실에서 내가 고른 고유 아이템 (씬이 바뀌어도 남음)</summary>
         public static UniqueItemKind LocalChoice;
@@ -28,7 +33,7 @@ namespace VoidLast.Player
                 case UniqueItemKind.Scanner: return "스캔";
                 case UniqueItemKind.Radio: return "무전";
                 case UniqueItemKind.Healer: return "힐러";
-                case UniqueItemKind.Stun: return "스턴";
+                case UniqueItemKind.Stun: return "전투";
                 default: return "없음";
             }
         }
@@ -37,10 +42,10 @@ namespace VoidLast.Player
         {
             switch (kind)
             {
-                case UniqueItemKind.Scanner: return "임무 물건·목표·고치 위치를 알려 줌 (눈 없는 몬스터가 몰려옴)";
-                case UniqueItemKind.Radio: return "무전기 2개로 시작 · 하나는 동료에게 줄 수 있음";
-                case UniqueItemKind.Healer: return "나와 동료의 체력 회복 · 3회";
-                case UniqueItemKind.Stun: return "몬스터를 5초간 멈춤 · 3회";
+                case UniqueItemKind.Scanner: return "스캐너: 근처 몬스터·임무 물건 표시 (스캔 소리에 몬스터가 몰려옴)";
+                case UniqueItemKind.Radio: return "";
+                case UniqueItemKind.Healer: return "구급상자: 나와 동료 체력 회복 (유일한 회복 수단)";
+                case UniqueItemKind.Stun: return "스턴 총: 맞은 몬스터가 잠깐 멈춤 (총소리에 몬스터가 몰려옴)";
                 default: return "";
             }
         }
@@ -68,7 +73,7 @@ namespace VoidLast.Player
     [DisallowMultipleComponent]
     public sealed class FpsUniqueItem : MonoBehaviour
     {
-        [Tooltip("혼자 시험할 때 쓸 고유 아이템. None이면 자동 (구급상자가 켜져 있으면 힐러, 아니면 스턴). 멀티플레이에서는 대기실에서 고른 값으로 바뀝니다.")]
+        [Tooltip("혼자 시험할 때 쓸 직업 (Stun = 전투). None이면 전투. 멀티플레이에서는 대기실에서 고른 값으로 바뀝니다.")]
         [SerializeField] UniqueItemKind kind = UniqueItemKind.None;
         bool assigned;
         FpsEquipment equipment;
@@ -85,10 +90,7 @@ namespace VoidLast.Player
             get
             {
                 if (assigned || kind != UniqueItemKind.None) return kind;
-                Cache();
-                if (medicalKit != null && medicalKit.enabled) return UniqueItemKind.Healer;
-                if (flashEmitter != null && flashEmitter.enabled) return UniqueItemKind.Stun;
-                return UniqueItemKind.None;
+                return UniqueItemKind.Stun;   // 혼자 시험: 고른 값이 없으면 전투
             }
         }
 
@@ -111,8 +113,12 @@ namespace VoidLast.Player
         }
 
         public bool Has(UniqueItemKind value) => value != UniqueItemKind.None && Kind == value;
+        /// <summary>전투 직업 (스턴 총)</summary>
+        public bool IsCombat => Kind == UniqueItemKind.Stun;
+        /// <summary>1번 키로 꺼내는 직업 장비 칸: 전투 = 권총 칸, 스캔·힐러 = Item 칸</summary>
+        public FpsEquipment.EquipmentSlot JobSlot => IsCombat ? FpsEquipment.EquipmentSlot.Pistol : FpsEquipment.EquipmentSlot.Item;
         /// <summary>3번 칸에서 이 고유 아이템을 손에 들고 있는지</summary>
-        public bool InHand(UniqueItemKind value) => Has(value) && SlotSelected;
+        public bool InHand(UniqueItemKind value) => Has(value) && SlotSelected && value != UniqueItemKind.Stun;
 
         void Cache()
         {
@@ -127,7 +133,7 @@ namespace VoidLast.Player
         {
             if (inventory == null) return false;
             var unique = inventory.GetComponent<FpsUniqueItem>();
-            return unique != null && (unique.InHand(UniqueItemKind.Radio) || unique.InHand(UniqueItemKind.Scanner));
+            return unique != null && unique.InHand(UniqueItemKind.Scanner);
         }
 
         /// <summary>대원에게서 찾고, 없으면 붙인다 (프리팹을 고치지 않아도 되도록)</summary>

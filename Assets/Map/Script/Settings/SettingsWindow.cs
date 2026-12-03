@@ -177,7 +177,7 @@ public sealed class SettingsWindow : MonoBehaviour
         var right = VerticalList(UiKit.NewRect(grid, "Right"), 6, false);
         int half = (GameKeys.All.Length + 1) / 2;
         for (int i = 0; i < GameKeys.All.Length; i++) KeyRow(i < half ? left : right, GameKeys.All[i]);
-        SetMessage("키 버튼을 누른 뒤 바꿀 키를 누르세요. 마우스 버튼·1~6·ESC는 바꿀 수 없어요.");
+        SetMessage("키 버튼을 누른 뒤 바꿀 키를 누르세요. 마우스 버튼·1~4·ESC는 바꿀 수 없어요.");
     }
 
     void KeyRow(RectTransform parent, GameAction action)

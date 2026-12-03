@@ -93,7 +93,7 @@ public static class GameKeys
     public static bool IsAllowed(Key k)
     {
         if (k == Key.None || k == Key.Escape || k == Key.H) return false;
-        if (k >= Key.Digit1 && k <= Key.Digit6) return false;
+        if (k >= Key.Digit1 && k <= Key.Digit4) return false;
         if (k >= Key.Numpad1 && k <= Key.Numpad6) return false;
         return k != Key.LeftWindows && k != Key.RightWindows && k != Key.ContextMenu && k != Key.PrintScreen;
     }
@@ -160,8 +160,8 @@ public static class GameKeys
             case GameAction.Crouch: return "앉기";
             case GameAction.Jump: return "점프";
             case GameAction.Interact: return "상호작용 (줍기·장치·문)";
-            case GameAction.Drop: return "버리기";
-            case GameAction.Reload: return "장전";
+            case GameAction.Drop: return "버리기·건네주기";
+            case GameAction.Reload: return "배터리 충전 (길게)";
             case GameAction.Flashlight: return "손전등";
             case GameAction.Radio: return "무전 (누르는 동안)";
             default: return "마이크 끄기·켜기";

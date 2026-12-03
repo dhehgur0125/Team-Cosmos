@@ -118,7 +118,7 @@ namespace VoidLast.Player
         }
         public bool TryDrop()
         {
-            var heldKind = inventory.ItemAt(inventory.SelectedIndex);
+            var heldKind = inventory.HeldKind;
             var dropPrefab = PickupPrefabFor(heldKind);
             if (!inventory.IsAlive || inventory.IsUsing || heldKind == FarmingItemKind.None || dropPrefab == null) return false;
             Vector3 direction = Vector3.ProjectOnPlane(viewCamera.transform.forward, Vector3.up).normalized;

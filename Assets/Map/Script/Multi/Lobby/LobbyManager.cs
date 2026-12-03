@@ -102,7 +102,12 @@ public class LobbyManager : MonoBehaviour
     // 고유 아이템 고르기 (대기방 오른쪽 아래 카드에 코드로 만든다)
     Button[] _uniqueButtons;
     TMP_Text[] _uniqueLabels;
-    readonly Dictionary<UniqueItemKind, string> _uniqueOwners = new Dictionary<UniqueItemKind, string>();
+    readonly Dictionary<UniqueItemKind, List<string>> _uniqueOwners = new Dictionary<UniqueItemKind, List<string>>();   // 직업 → 고른 대원 (먼저 차지한 순서)
+    /// <summary>직업 자리를 차지한 대원들 (정원 안의 사람만)</summary>
+    List<string> JobOwners(UniqueItemKind kind) => _uniqueOwners.TryGetValue(kind, out var l) ? l : null;
+    bool JobFullFor(UniqueItemKind kind, string myId) { var l = JobOwners(kind); return l != null && !l.Contains(myId) && l.Count >= UniqueItems.Capacity(kind); }
+    /// <summary>게임을 시작할 수 있는 최소 인원 (개편: 2~4인)</summary>
+    const int MinPlayersToStart = 2;
     bool _savingUnique;
     UniqueItemKind _pendingUnique;
     int _uniqueRevision;
@@ -637,7 +642,9 @@ public class LobbyManager : MonoBehaviour
         foreach (var p in players)
         {
             var kind = PlayerUnique(p);
-            if (kind != UniqueItemKind.None && !_uniqueOwners.ContainsKey(kind)) _uniqueOwners[kind] = p.Id;
+            if (kind == UniqueItemKind.None || UniqueItems.Capacity(kind) <= 0) continue;
+            if (!_uniqueOwners.TryGetValue(kind, out var list)) _uniqueOwners[kind] = list = new List<string>();
+            if (list.Count < UniqueItems.Capacity(kind)) list.Add(p.Id);   // 정원이 넘치면 방장 → 먼저 들어온 대원 순서로 자리를 가진다
         }
 
         string myId = AuthenticationService.Instance.PlayerId;
@@ -666,10 +673,9 @@ public class LobbyManager : MonoBehaviour
         if (me != null && !_savingUnique)
         {
             var mine = PlayerUnique(me);
-            if (mine != UniqueItemKind.None && _uniqueOwners.TryGetValue(mine, out var owner) && owner != myId)
+            if (mine != UniqueItemKind.None && (UniqueItems.Capacity(mine) <= 0 || JobFullFor(mine, myId)))
             {
-                string other = _knownNames.TryGetValue(owner, out var n) ? n : "다른 대원";
-                SetStatus($"{other} 님이 먼저 '{UniqueItems.DisplayName(mine)}'을(를) 골랐어요. 다른 고유 아이템을 골라 주세요.", true);
+                SetStatus($"'{UniqueItems.DisplayName(mine)}' 직업 자리가 이미 찼어요. 다른 직업을 골라 주세요.", true);
                 _ = SaveUniqueAsync(UniqueItemKind.None, true);
             }
             else UniqueItems.LocalChoice = mine;
@@ -708,8 +714,8 @@ public class LobbyManager : MonoBehaviour
             bool ready = myPlayer != null && PlayerReady(myPlayer);
             readyButtonText.text = ready ? "준비 취소" : "준비";
             readyButton.image.color = ready ? LobbyStyle.ButtonDark : LobbyStyle.Accent;
-            readyButton.interactable = !_busy && !_savingUnique && (ready || picked);   // 고유 아이템을 골라야 준비할 수 있다
-            startHintText.text = ready ? "방장이 시작하기를 기다리는 중..." : !picked ? "고유 아이템을 하나 고른 뒤 준비를 눌러 주세요." : "준비를 누르면 방장이 게임을 시작할 수 있어요.";
+            readyButton.interactable = !_busy && !_savingUnique && (ready || picked);   // 직업을 골라야 준비할 수 있다
+            startHintText.text = ready ? "방장이 시작하기를 기다리는 중..." : !picked ? "직업을 하나 고른 뒤 준비를 눌러 주세요." : "준비를 누르면 방장이 게임을 시작할 수 있어요.";
             return;
         }
 
@@ -718,23 +724,26 @@ public class LobbyManager : MonoBehaviour
         bool allReady = AllGuestsReady(out int notReady);
         bool allConnected = connected >= _session.PlayerCount;
         bool allPicked = AllPickedUniqueItems(out int notPicked);
-        startButton.interactable = !_busy && !_savingUnique && allReady && allConnected && allPicked;
-        if (!allConnected) startHintText.text = "들어오는 대원의 연결을 기다리는 중...";
-        else if (!picked) startHintText.text = "고유 아이템을 하나 골라 주세요.";
+        bool enough = _session.PlayerCount >= MinPlayersToStart;   // 개편: 혼자서는 시작할 수 없음 (2~4인)
+        startButton.interactable = !_busy && !_savingUnique && allReady && allConnected && allPicked && enough;
+        if (!enough) startHintText.text = $"대원이 {MinPlayersToStart}명 이상 있어야 시작할 수 있어요.";
+        else if (!allConnected) startHintText.text = "들어오는 대원의 연결을 기다리는 중...";
+        else if (!picked) startHintText.text = "직업을 하나 골라 주세요.";
         else if (!allReady) startHintText.text = $"준비하지 않은 대원이 {notReady}명 있어요.";
-        else if (!allPicked) startHintText.text = $"고유 아이템을 고르지 않은 대원이 {notPicked}명 있어요.";
-        else startHintText.text = _session.PlayerCount == 1 ? "혼자서도 시작할 수 있어요." : "모두 준비됐어요. 게임을 시작하세요!";
+        else if (!allPicked) startHintText.text = $"직업을 고르지 않았거나 정원이 넘친 대원이 {notPicked}명 있어요.";
+        else startHintText.text = "모두 준비됐어요. 게임을 시작하세요!";
     }
 
-    /// <summary>모든 대원이 서로 다른 고유 아이템을 골랐는지</summary>
+    /// <summary>모든 대원이 직업을 정원 안에서 골랐는지 (전투 2 · 스캔 1 · 힐러 1)</summary>
     bool AllPickedUniqueItems(out int notPicked)
     {
         notPicked = 0;
-        var used = new HashSet<UniqueItemKind>();
+        var used = new Dictionary<UniqueItemKind, int>();
         foreach (var p in _session.Players)
         {
             var kind = PlayerUnique(p);
-            if (kind == UniqueItemKind.None || !used.Add(kind)) notPicked++;
+            used.TryGetValue(kind, out int n); used[kind] = ++n;
+            if (kind == UniqueItemKind.None || n > UniqueItems.Capacity(kind)) notPicked++;
         }
         return notPicked == 0;
     }
@@ -870,7 +879,7 @@ public class LobbyManager : MonoBehaviour
         Line(title, 60);
         var kind = (UniqueItemKind)t.unique;
         string item = kind != UniqueItemKind.None ? UniqueItems.DisplayName(kind) : "없음";
-        var info = UiKit.NewText(win.transform, $"방 코드 <b>{t.code}</b>    ·    시작 인원 {Mathf.Max(1, t.players)}명\n내 고유 아이템 <b>{item}</b>", 26, LobbyStyle.Text, TextAlignmentOptions.Center);
+        var info = UiKit.NewText(win.transform, $"방 코드 <b>{t.code}</b>    ·    시작 인원 {Mathf.Max(1, t.players)}명\n내 직업 <b>{item}</b>", 26, LobbyStyle.Text, TextAlignmentOptions.Center);
         Line(info, 80);
         var desc = UiKit.NewText(win.transform, "이 방의 게임이 아직 진행 중이에요.\n다시 참가하면 대원들이 있는 층의 A 계단에서 이어서 해요.\nHP는 나올 때 그대로, 가지고 있던 물건은 나온 자리에 떨어져 있어요.", 21, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Line(desc, 96);
@@ -1161,10 +1170,14 @@ public class LobbyManager : MonoBehaviour
         var kinds = UniqueItems.Selectable;
         for (int i = 0; i < kinds.Length; i++)
         {
-            _uniqueOwners.TryGetValue(kinds[i], out var owner);
-            bool mine = _savingUnique ? kinds[i] == _pendingUnique : owner != null && owner == myId;
-            bool taken = owner != null && owner != myId;
-            string sub = mine ? (_savingUnique ? "저장 중…" : "내 선택") : taken ? (_knownNames.TryGetValue(owner, out var n) ? n : "대원") : "선택 가능";
+            var owners = JobOwners(kinds[i]);
+            int cap = UniqueItems.Capacity(kinds[i]);
+            int count = owners != null ? owners.Count : 0;
+            bool mine = _savingUnique ? kinds[i] == _pendingUnique : owners != null && myId != null && owners.Contains(myId);
+            bool taken = !mine && count >= cap;
+            string names = "";
+            if (owners != null) foreach (var id in owners) if (id != myId) names += (names.Length > 0 ? "·" : "") + (_knownNames.TryGetValue(id, out var n) ? n : "대원");
+            string sub = mine ? (_savingUnique ? "저장 중…" : "내 선택") + $" {count}/{cap}" : taken ? names : $"선택 가능 {count}/{cap}";
             _uniqueLabels[i].text = $"<b>{UniqueItems.DisplayName(kinds[i])}</b>\n<size=15><color=#{(mine ? "FFFFFF" : taken ? "8A949E" : "7FD6F0")}>{sub}</color></size>";
             _uniqueButtons[i].image.color = mine ? LobbyStyle.Accent : taken ? new Color(0.11f, 0.12f, 0.14f) : LobbyStyle.ButtonDark;
             _uniqueButtons[i].interactable = !locked && !taken;
@@ -1178,19 +1191,18 @@ public class LobbyManager : MonoBehaviour
         var me = _session.GetPlayer(myId);
         if (!_session.IsHost && me != null && PlayerReady(me))
         {
-            SetStatus("준비를 취소해야 고유 아이템을 바꿀 수 있어요.", true);
+            SetStatus("준비를 취소해야 직업을 바꿀 수 있어요.", true);
             return;
         }
         var current = _savingUnique ? _pendingUnique : me != null ? PlayerUnique(me) : UniqueItemKind.None;
         var next = current == kind ? UniqueItemKind.None : kind;   // 같은 버튼을 다시 누르면 선택 취소
-        if (next != UniqueItemKind.None && _uniqueOwners.TryGetValue(next, out var owner) && owner != myId)
+        if (next != UniqueItemKind.None && JobFullFor(next, myId))
         {
-            string other = _knownNames.TryGetValue(owner, out var n) ? n : "다른 대원";
-            SetStatus($"{other} 님이 이미 '{UniqueItems.DisplayName(next)}'을(를) 골랐어요.", true);
+            SetStatus($"'{UniqueItems.DisplayName(next)}' 직업 자리가 이미 찼어요 (정원 {UniqueItems.Capacity(next)}명).", true);
             return;
         }
-        if (next != UniqueItemKind.None) SetStatus($"고유 아이템 '{UniqueItems.DisplayName(next)}' · {UniqueItems.Description(next)} (게임에서 3번 키)");
-        else SetStatus("고유 아이템 선택을 취소했어요.");
+        if (next != UniqueItemKind.None) SetStatus($"직업 '{UniqueItems.DisplayName(next)}' · {UniqueItems.Description(next)} (게임에서 1번 키)");
+        else SetStatus("직업 선택을 취소했어요.");
         await SaveUniqueAsync(next, false);
     }
 
@@ -1262,7 +1274,7 @@ public class LobbyManager : MonoBehaviour
         bool next = !(me != null && PlayerReady(me));
         if (next && (me == null || PlayerUnique(me) == UniqueItemKind.None))
         {
-            SetStatus("먼저 고유 아이템을 하나 골라 주세요.", true);
+            SetStatus("먼저 직업을 하나 골라 주세요.", true);
             return;
         }
         readyButton.interactable = false;
@@ -1311,9 +1323,14 @@ public class LobbyManager : MonoBehaviour
             SetStatus($"'{gameSceneName}' 씬이 빌드 설정에 없어요.", true);
             return;
         }
+        if (_session.PlayerCount < MinPlayersToStart)
+        {
+            SetStatus($"대원이 {MinPlayersToStart}명 이상 있어야 시작할 수 있어요.", true);
+            return;
+        }
         if (_savingUnique || !AllPickedUniqueItems(out _))
         {
-            SetStatus("모든 대원이 서로 다른 고유 아이템을 골라야 시작할 수 있어요.", true);
+            SetStatus("모든 대원이 정원 안에서 직업을 골라야 시작할 수 있어요 (전투 2 · 스캔 1 · 힐러 1).", true);
             return;
         }
         var hostPlayer = _session.GetPlayer(AuthenticationService.Instance.PlayerId);

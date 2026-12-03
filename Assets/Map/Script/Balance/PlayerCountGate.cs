@@ -10,7 +10,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class PlayerCountGate : MonoBehaviour
 {
-    public enum Rule { MinPlayers, AmmoPack, Syringe }
+    public enum Rule { MinPlayers, AmmoPack, Syringe, Battery }
 
     public Rule rule = Rule.MinPlayers;
     [Tooltip("Rule이 MinPlayers일 때: 이 인원 이상이면 남김")]
@@ -26,6 +26,7 @@ public sealed class PlayerCountGate : MonoBehaviour
             {
                 case Rule.AmmoPack: return GameBalance.MinPlayersForAmmo(index);
                 case Rule.Syringe: return GameBalance.MinPlayersForSyringe(index);
+                case Rule.Battery: return GameBalance.MinPlayersForBattery(index);
                 default: return minPlayers;
             }
         }

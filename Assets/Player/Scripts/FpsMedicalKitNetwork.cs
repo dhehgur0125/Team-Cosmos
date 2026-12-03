@@ -37,11 +37,11 @@ namespace VoidLast.Player
             var inventory=GetComponent<FpsInventory>();
             bool valid=rpc.Receive.SenderClientId==OwnerClientId && inventory!=null && inventory.IsAlive
                 && inventory.HasItem(FarmingItemKind.Battery) && FpsUniqueItem.For(gameObject).Has(UniqueItemKind.Healer) && kit!=null && uses.Value<kit.MaximumUses;
-            if(valid) { uses.Value=kit.MaximumUses; }
+            if(valid) { uses.Value=Mathf.Min(kit.MaximumUses, uses.Value+GameBalance.Current.healPerBattery); }
             BatteryRechargeResultRpc(valid,requestId);
         }
         [Rpc(SendTo.Owner)]
-        void BatteryRechargeResultRpc(bool success,uint requestId) => GetComponent<FpsInventory>().CompleteBatteryRecharge(success,requestId);
+        void BatteryRechargeResultRpc(bool success,uint requestId) => FpsBatteryCharge.For(gameObject).Complete(success,requestId);
         public bool RequestUse(FpsHealth target)
         {
             if (!IsSpawned || !IsOwner || IsUsing || kit == null || !kit.CanTreat(target)) return false;

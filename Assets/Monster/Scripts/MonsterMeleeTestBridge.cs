@@ -22,7 +22,7 @@ namespace VoidLast.Monster
         void Update()
         {
             if (!pending) return;
-            if (health.IsDead || equipment.SelectedSlot != FpsEquipment.EquipmentSlot.Melee) { pending = false; return; }
+            if (health.IsDead || equipment.SelectedSlot != FpsEquipment.EquipmentSlot.Battery) { pending = false; return; }
             if (Time.time < strikeAt) return;
             pending = false; var ray = view.ViewportPointToRay(new Vector3(0.5f, 0.5f));
             RaycastHit nearest = default; float distance = float.PositiveInfinity;
