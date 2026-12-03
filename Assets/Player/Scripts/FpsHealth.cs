@@ -25,7 +25,12 @@ namespace VoidLast.Player
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { DamageBlocked = false; }
 
-        void Awake() => Current = Mathf.Clamp(startingHealth, 0, maximumHealth);
+        void Awake()
+        {
+            Current = Mathf.Clamp(startingHealth, 0, maximumHealth);
+            // 캐비닛 숨기 (모든 대원에게 붙음: 내 대원·복제본·혼자 시험용 대원)
+            if (GetComponent<FpsHiding>() == null) gameObject.AddComponent<FpsHiding>();
+        }
         void Start() { if (IsDead) HandleDeath(); }
         public void TakeDamage(float amount)
         {

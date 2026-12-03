@@ -77,7 +77,9 @@ namespace VoidLast.Player
         // ------------------------------------------------------------------ 만들기
         void BuildMinimal()
         {
-            var canvas = healthFill != null ? healthFill.canvas : GetComponentInChildren<Canvas>(true);
+            // 온라인 대원은 FPS HUD 캔버스가 꺼진 채 생겨서(주인만 FpsNetworkPlayer가 켬) healthFill.canvas가 비어 있다 → 꺼져 있어도 찾는다
+            var canvas = healthFill != null ? healthFill.GetComponentInParent<Canvas>(true) : null;
+            if (canvas == null) canvas = GetComponentInChildren<Canvas>(true);
             if (canvas == null) return;
             var root = canvas.transform;
 

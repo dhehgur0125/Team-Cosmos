@@ -195,7 +195,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
             if (s.generator == 1)
             {
                 bool guarded = false;
-                foreach (var p in _players) if (Alive(p) && generatorRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }
+                foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && generatorRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
                 s.genPaused = !guarded;
                 if (_genAccum < s.genProgress) _genAccum = s.genProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 // 가동 중간에 한 번 고장 난다: 공구로 고칠 때까지 멈춘다

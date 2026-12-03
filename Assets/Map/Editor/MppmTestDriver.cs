@@ -250,8 +250,18 @@ namespace VoidLast.MapTools
                 var h = p.GetComponent<FpsHealth>();
                 var m = p.GetComponent<FpsMotor>();
                 var u = p.GetComponent<FpsUniqueItem>();
-                sb.AppendLine($"player owner {p.OwnerClientId}{(p == local ? " (me)" : "")} pos {p.transform.position.ToString("F2")} rotY {p.transform.eulerAngles.y:0} hp {(h != null ? h.Current : -1)} stamina {(m != null ? m.Stamina : -1):0.00} unique {(u != null ? u.Kind.ToString() : "-")}");
+                var hide = p.GetComponent<FpsHiding>();
+                sb.AppendLine($"player owner {p.OwnerClientId}{(p == local ? " (me)" : "")} pos {p.transform.position.ToString("F2")} rotY {p.transform.eulerAngles.y:0} hp {(h != null ? h.Current : -1)} stamina {(m != null ? m.Stamina : -1):0.00} unique {(u != null ? u.Kind.ToString() : "-")} hide {(hide != null ? hide.Cabinet + (hide.Concealed ? " concealed" : "") + (hide.Busy ? " busy" : "") : "-")}");
             }
+            // 캐비닛: 문이 열려 있거나 누가 있는 것만
+            foreach (var c in HideCabinet.All)
+            {
+                if (c == null || c.door == null) continue;
+                float ang = c.door.localEulerAngles.y;
+                var occ = c.Occupant;
+                if (ang > 1f || occ != null) sb.AppendLine($"cabinet {c.id} door {ang:0} occupant {(occ != null ? occ.name : "-")}");
+            }
+            sb.AppendLine("hideLock " + FpsInput.HideLock);
             foreach (var mh in UnityEngine.Object.FindObjectsByType<MonsterHealth>(FindObjectsSortMode.None))
             {
                 var wake = mh.GetComponent<MonsterWakeWarning>();

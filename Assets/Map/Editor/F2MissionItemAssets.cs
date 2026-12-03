@@ -153,11 +153,21 @@ namespace VoidLast.MapTools
             var root = new GameObject(kind.ToString());
             var model = new GameObject("Model");
             model.transform.SetParent(root.transform, false);
-            build(model.transform);
-
+            // Blender로 만든 모델(Assets/Map/Props/MissionItems)이 있으면 그것을 쓴다
             var box = root.AddComponent<BoxCollider>();
-            box.size = colliderSize;
-            box.center = new Vector3(0, colliderSize.y * 0.5f, 0);
+            if (MissionItemModels.TryBuild(kind, model.transform, out var b))
+            {
+                var size = b.size;
+                size.y = Mathf.Max(size.y, 0.025f);
+                box.size = size;
+                box.center = new Vector3(b.center.x, size.y * 0.5f + b.min.y, b.center.z);
+            }
+            else
+            {
+                build(model.transform);
+                box.size = colliderSize;
+                box.center = new Vector3(0, colliderSize.y * 0.5f, 0);
+            }
             var body = root.AddComponent<Rigidbody>();
             body.isKinematic = true; body.useGravity = true; body.mass = mass;
             body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -218,7 +228,7 @@ namespace VoidLast.MapTools
         }
 
         /// <summary>모델을 투명 배경으로 렌더링해 핫바 아이콘을 만든다. 실패하면 단순한 사각형으로 대체.</summary>
-        static void RenderIcon(FarmingItemKind kind, GameObject model)
+        public static void RenderIcon(FarmingItemKind kind, GameObject model)
         {
             const int size = 256;
             string path = IconDir + "/" + kind + ".png";
@@ -227,7 +237,12 @@ namespace VoidLast.MapTools
             Texture2D tex = null;
             try
             {
-                var m = Object.Instantiate(model, origin, Quaternion.Euler(-25, 200, 15));
+                // 카드처럼 납작한 물건은 앞면(위)이 카메라를 보게
+                var flatCheck = model.GetComponentsInChildren<MeshFilter>();
+                var lb = flatCheck.Length > 0 && flatCheck[0].sharedMesh != null ? flatCheck[0].sharedMesh.bounds : new Bounds(Vector3.zero, Vector3.one);
+                foreach (var f in flatCheck) if (f.sharedMesh != null) lb.Encapsulate(f.sharedMesh.bounds);
+                bool flat = lb.size.y < 0.2f * Mathf.Max(lb.size.x, lb.size.z);
+                var m = Object.Instantiate(model, origin, flat ? Quaternion.Euler(-62, 0, 14) : Quaternion.Euler(-25, 20, 15));
                 temp.Add(m);
                 var renderers = m.GetComponentsInChildren<Renderer>();
                 var b = renderers[0].bounds;

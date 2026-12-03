@@ -54,8 +54,11 @@ namespace VoidLast.Monster
             return u > InnerU && u < OuterU && Mathf.Abs(position.z) < HalfZ;
         }
 
-        /// <summary>이 대원이 계단실 안에 있어 몬스터가 노리거나 다치게 할 수 없는지</summary>
-        public static bool Contains(FpsHealth player) => player != null && Contains(player.transform.position);
+        /// <summary>
+        /// 이 대원이 계단실 안에 있거나 캐비닛에 숨어 있어 몬스터가 노리거나 다치게 할 수 없는지.
+        /// (숨는 모습을 본 몬스터는 CabinetHunter가 따로 캐비닛을 열러 간다)
+        /// </summary>
+        public static bool Contains(FpsHealth player) => player != null && (Contains(player.transform.position) || FpsHiding.IsConcealed(player));
 
         public const float DoorClearRadius = 14f;
 

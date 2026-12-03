@@ -60,7 +60,7 @@ public sealed partial class F2MissionDirector
     {
         // 최소 표시 스타일: 옅은 어두운 판 + 왼쪽 가는 선 (긴 글이라 판은 남김)
         dialogueCard = Img(root, "Scenario Radio", new Color(0f,0f,0f,0.5f));
-        Anchor(dialogueCard.rectTransform,new Vector2(1,1),new Vector2(1,1),new Vector2(-HudStyle.Margin,-110),new Vector2(470,200));
+        Anchor(dialogueCard.rectTransform,new Vector2(1,1),new Vector2(1,1),new Vector2(-HudStyle.Margin,-176),new Vector2(470,200));   // 온라인 음성 표시(오른쪽 위, 안내 줄까지 약 160) 아래
         var edge = Img(dialogueCard.transform, "Edge", new Color(HudStyle.Ink.r,HudStyle.Ink.g,HudStyle.Ink.b,0.45f));
         edge.rectTransform.anchorMin=new Vector2(0,0); edge.rectTransform.anchorMax=new Vector2(0,1); edge.rectTransform.pivot=new Vector2(0,0.5f);
         edge.rectTransform.anchoredPosition=Vector2.zero; edge.rectTransform.sizeDelta=new Vector2(2,0);

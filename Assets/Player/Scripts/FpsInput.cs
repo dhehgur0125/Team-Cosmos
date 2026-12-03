@@ -31,8 +31,10 @@ namespace VoidLast.Player
 
         /// <summary>연출(층 이동 등) 중에는 모든 조작 입력을 막는다</summary>
         public static bool Blocked;
+        /// <summary>캐비닛에 숨어 있는 동안: 둘러보기(마우스)와 상호작용(F)만 남기고 나머지 조작을 지운다</summary>
+        public static bool HideLock;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Blocked = false; }
+        static void ResetStatics() { Blocked = false; HideLock = false; }
 
         FpsInventory _inventory;
 
@@ -49,6 +51,15 @@ namespace VoidLast.Player
             Clear();
             ReadInput();
             ApplyHeavyLoad();
+            if (HideLock) KeepOnlyLookAndInteract();
+        }
+
+        void KeepOnlyLookAndInteract()
+        {
+            Vector2 look = Look;
+            bool interact = Interact, interactHeld = InteractHeld, release = ReleaseCursor, capture = CaptureCursor;
+            Clear();
+            Look = look; Interact = interact; InteractHeld = interactHeld; ReleaseCursor = release; CaptureCursor = capture;
         }
 
         void ReadInput()

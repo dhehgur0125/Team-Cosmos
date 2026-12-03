@@ -18,7 +18,7 @@ using VoidLast.Player;
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-500)]
-public sealed class FpsNetworkPlayer : NetworkBehaviour
+public sealed partial class FpsNetworkPlayer : NetworkBehaviour
 {
     public struct NetState : INetworkSerializable, IEquatable<NetState>
     {

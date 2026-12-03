@@ -252,7 +252,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
             if (s.fuel == 1)
             {
                 bool guarded = false;
-                foreach (var p in _players) if (Alive(p) && fuelRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }
+                foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && fuelRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
                 s.fuelPaused = !guarded;
                 if (_fuelAccum < s.fuelProgress) _fuelAccum = s.fuelProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 // 충전 중간에 밸브가 한 번 고장 난다: 고칠 때까지 충전이 멈춘다

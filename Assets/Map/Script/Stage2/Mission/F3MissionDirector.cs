@@ -227,7 +227,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             if (s.download == 1)
             {
                 bool guarded = false;
-                foreach (var p in _players) if (Alive(p) && dataRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }
+                foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && dataRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
                 s.downloadPaused = !guarded;
                 if (_downloadAccum < s.downloadProgress) _downloadAccum = s.downloadProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 if (guarded) _downloadAccum = Mathf.Min(1f, _downloadAccum + dt / downloadSeconds);

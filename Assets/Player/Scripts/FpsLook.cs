@@ -16,6 +16,10 @@ namespace VoidLast.Player
         FpsInput input;
         FpsMotor motor;
         float pitch, heightVelocity;
+        // 캐비닛 안: 문틈 쪽으로만 조금 둘러볼 수 있게 좌우·위아래를 묶는다
+        bool limited;
+        float limitYaw, limitYawRange, limitPitchMin, limitPitchMax;
+        public float Pitch => pitch;
 
         void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); }
         void OnEnable() => SetCursor(true);
@@ -34,7 +38,29 @@ namespace VoidLast.Player
             if (cameraPivot == null) return;
             transform.Rotate(0, delta.x * mouseSensitivity, 0, Space.Self);
             pitch = Mathf.Clamp(pitch - delta.y * mouseSensitivity, minimumPitch, maximumPitch);
+            if (limited)
+            {
+                float offset = Mathf.Clamp(Mathf.DeltaAngle(limitYaw, transform.eulerAngles.y), -limitYawRange, limitYawRange);
+                transform.rotation = Quaternion.Euler(0, limitYaw + offset, 0);
+                pitch = Mathf.Clamp(pitch, limitPitchMin, limitPitchMax);
+            }
             cameraPivot.localRotation = Quaternion.Euler(pitch, 0, 0);
+        }
+
+        /// <summary>둘러보는 범위를 묶는다 (가운데 방향 yaw에서 좌우 ±yawRange도, 위아래 pitchMin~pitchMax)</summary>
+        public void SetLimit(float yaw, float yawRange, float pitchMin, float pitchMax)
+        {
+            limited = true; limitYaw = yaw; limitYawRange = yawRange; limitPitchMin = pitchMin; limitPitchMax = pitchMax;
+        }
+
+        public void ClearLimit() => limited = false;
+
+        /// <summary>보는 방향을 바로 정한다 (좌우 yaw, 위아래 pitch)</summary>
+        public void SetView(float yaw, float newPitch)
+        {
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            pitch = Mathf.Clamp(newPitch, minimumPitch, maximumPitch);
+            if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0, 0);
         }
 
         void LateUpdate()
