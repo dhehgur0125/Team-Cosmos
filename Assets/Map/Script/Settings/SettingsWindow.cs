@@ -29,6 +29,10 @@ public sealed class SettingsWindow : MonoBehaviour
     TextMeshProUGUI _message;
     float _messageUntil;
 
+    // Sound 탭: 마이크 시험 (음성 어그로)
+    TextMeshProUGUI _micTest;
+    float _micMeter, _nextMicTest;
+
     // 키 탭
     GameAction? _listening;
     readonly Dictionary<GameAction, TextMeshProUGUI> _keyLabels = new Dictionary<GameAction, TextMeshProUGUI>();
@@ -123,6 +127,7 @@ public sealed class SettingsWindow : MonoBehaviour
         for (int i = 0; i < 3; i++) UiKit.SetColor(_tabButtons[i], i == (int)tab ? LobbyStyle.Accent : LobbyStyle.ButtonDark);
         for (int i = _content.childCount - 1; i >= 0; i--) Destroy(_content.GetChild(i).gameObject);
         _keyLabels.Clear(); _keyButtons.Clear();
+        _micTest = null;
         SetMessage("");
         if (tab == Tab.Sound) BuildSound();
         else if (tab == Tab.Key) BuildKeys();
@@ -148,7 +153,7 @@ public sealed class SettingsWindow : MonoBehaviour
     // ------------------------------------------------------------------ Sound
     void BuildSound()
     {
-        var list = VerticalList(_content, 18);
+        var list = VerticalList(_content, 4);   // 마이크 시험 두 줄까지 7줄이 창(464px)에 들어가도록
         foreach (GameSettings.Volume v in Enum.GetValues(typeof(GameSettings.Volume)))
         {
             var vol = v;
@@ -156,6 +161,59 @@ public sealed class SettingsWindow : MonoBehaviour
                 Mathf.Round(GameSettings.GetVolume(v) * 100f), true,
                 value => GameSettings.SetVolume(vol, value / 100f), value => Mathf.RoundToInt(value).ToString());
         }
+
+        // 마이크 시험: 내 목소리가 작게·보통·크게 중 어디로 잡히는지 보고 감도를 맞춘다 (몬스터가 듣는 거리와 같은 기준)
+        SliderRow(list, "마이크 감도 (몬스터)", "목소리가 몬스터에게 얼마나 크게 잡힐지. 보통 목소리가 '보통'이 되게 맞추세요",
+            GameSettings.MinMicSensitivity, GameSettings.MaxMicSensitivity, GameSettings.MicSensitivity, false,
+            value => GameSettings.MicSensitivity = value, value => value.ToString("0.0") + "x");
+        var row = UiKit.NewRect(list, "Mic Test");
+        row.gameObject.AddComponent<LayoutElement>().preferredHeight = 56;
+        _micTest = UiKit.NewText(row, "", 22, LobbyStyle.Text);
+        _micTest.alignment = TextAlignmentOptions.MidlineLeft;
+        _micTest.rectTransform.Fill();
+        _micMeter = 0f;
+        UpdateMicTest();
+    }
+
+    /// <summary>Sound 탭이 열려 있는 동안 내 마이크 크기와 단계를 보여 준다 (음성 채팅에 연결돼 있어야 잴 수 있음)</summary>
+    void UpdateMicTest()
+    {
+        if (_micTest == null || Time.unscaledTime < _nextMicTest) return;
+        _nextMicTest = Time.unscaledTime + 0.1f;
+        var voice = VoiceChatService.Exists ? VoiceChatService.Instance : null;
+        string channel = null;
+        if (voice != null)
+        {
+            if (voice.IsInChannel(voice.NearChannel)) channel = voice.NearChannel;
+            else if (voice.IsInChannel(voice.LobbyChannel)) channel = voice.LobbyChannel;
+        }
+        if (channel == null)
+        {
+            _micTest.text = "마이크 시험\n<size=17><color=#8A949E>대기실이나 게임 안에서 음성 채팅에 연결되면 여기서 내 목소리 크기를 볼 수 있어요</color></size>";
+            return;
+        }
+        if (voice.MicMuted)
+        {
+            _micTest.text = "마이크 시험\n<size=17><color=#FCA5A5>마이크가 꺼져 있어요 (" + GameKeys.Label(GameAction.MicMute) + ")</color></size>";
+            return;
+        }
+        float energy = voice.SelfEnergy(channel) * GameSettings.MicSensitivity;
+        bool speaking = voice.IsSpeaking(channel, voice.MyPlayerId);
+        _micMeter = Mathf.Max(energy, _micMeter - 0.08f);
+        var level = speaking ? VoidLast.Monster.VoiceNoise.Classify(energy) : VoidLast.Monster.VoiceNoise.Level.None;
+        if (speaking && level == VoidLast.Monster.VoiceNoise.Level.None) level = VoidLast.Monster.VoiceNoise.Level.Quiet;
+        var b = GameBalance.Current;
+        int segs = 20, lit = Mathf.RoundToInt(Mathf.Clamp01(_micMeter) * segs);
+        int normalAt = Mathf.RoundToInt(b.voiceNormalLevel * segs), loudAt = Mathf.RoundToInt(b.voiceLoudLevel * segs);
+        var bar = new System.Text.StringBuilder();
+        for (int i = 0; i < segs; i++)
+        {
+            string color = i >= loudAt ? "#F87171" : i >= normalAt ? "#FCD34D" : "#6EE7B7";
+            bar.Append(i < lit ? "<color=" + color + ">|</color>" : "<color=#3A424C>|</color>");
+        }
+        string now = level == VoidLast.Monster.VoiceNoise.Level.None ? "<color=#8A949E>말하지 않음</color>"
+            : "<color=#FCD34D>" + VoidLast.Monster.VoiceNoise.NameOf(level) + "</color> · 몬스터에게 " + VoidLast.Monster.VoiceNoise.RadiusOf(level, false).ToString("0") + "m까지 들림";
+        _micTest.text = "마이크 시험  " + now + "\n<size=17><mspace=0.5em>" + bar + "</mspace>  <color=#8A949E>초록 작게 · 노랑 보통 · 빨강 크게</color></size>";
     }
 
     // ------------------------------------------------------------------ Key
@@ -220,6 +278,7 @@ public sealed class SettingsWindow : MonoBehaviour
     void Update()
     {
         if (_message != null && Time.unscaledTime > _messageUntil) SetMessage("");
+        if (_tab == Tab.Sound) UpdateMicTest();
         var kb = Keyboard.current;
         if (kb == null) return;
 

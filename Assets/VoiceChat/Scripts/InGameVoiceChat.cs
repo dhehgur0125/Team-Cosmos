@@ -53,6 +53,9 @@ public sealed class InGameVoiceChat : MonoBehaviour
     bool _nearPending;      // 무전 시작 직후: 육성(근거리)은 아직 끈 상태
     float _nearOnAt;
     GameObject _listenPoint;   // 죽은 뒤 근거리 음성을 듣는 자리 (관전 대상 머리)
+    // 음성 어그로 (개편 4단계): 내 말소리 크기 단계를 재서 방장에게 보낸다
+    float _nextVoiceReport, _voiceShownUntil;
+    VoidLast.Monster.VoiceNoise.Level _voiceLevel;
     AudioSource _sfx;
     AudioClip _clickOn, _clickOff;
 
@@ -205,6 +208,18 @@ public sealed class InGameVoiceChat : MonoBehaviour
             }
 
             UpdateRadioVoiceMutes(MyHead());
+
+            // 음성 어그로: 0.5초마다 내 말소리 크기를 재서 방장에게 (방장이 내 자리에서 몬스터용 소리를 만든다)
+            if (Time.unscaledTime >= _nextVoiceReport)
+            {
+                _nextVoiceReport = Time.unscaledTime + GameBalance.Current.voiceReportInterval;
+                _voiceLevel = alive ? MeasureVoice() : VoidLast.Monster.VoiceNoise.Level.None;
+                if (_voiceLevel != VoidLast.Monster.VoiceNoise.Level.None)
+                {
+                    _player.ReportVoice(_voiceLevel);
+                    _voiceShownUntil = Time.unscaledTime + 1.2f;
+                }
+            }
         }
         else if (_player != null && _entered && _dead)
         {
@@ -221,6 +236,22 @@ public sealed class InGameVoiceChat : MonoBehaviour
         }
 
         UpdateHud();
+    }
+
+    /// <summary>
+    /// 지금 내 말소리 크기 단계. Vivox가 "말하는 중"으로 볼 때만 (키보드·숨소리 무시), 마이크를 껐으면 없음.
+    /// 근거리 대화와 무전 송신 모두 같은 크기로 잰다. 설정 창의 마이크 감도를 곱한다.
+    /// </summary>
+    VoidLast.Monster.VoiceNoise.Level MeasureVoice()
+    {
+        if (_voice.MicMuted) return VoidLast.Monster.VoiceNoise.Level.None;
+        string me = _voice.MyPlayerId;
+        if (string.IsNullOrEmpty(me)) return VoidLast.Monster.VoiceNoise.Level.None;
+        bool speaking = _voice.IsSpeaking(_voice.NearChannel, me) || (_transmitting && _voice.IsSpeaking(_voice.RadioChannel, me));
+        if (!speaking) return VoidLast.Monster.VoiceNoise.Level.None;
+        float energy = Mathf.Max(_voice.SelfEnergy(_voice.NearChannel), _transmitting ? _voice.SelfEnergy(_voice.RadioChannel) : 0f);
+        var level = VoidLast.Monster.VoiceNoise.Classify(energy * GameSettings.MicSensitivity);
+        return level == VoidLast.Monster.VoiceNoise.Level.None ? VoidLast.Monster.VoiceNoise.Level.Quiet : level;   // 말하는 중이면 최소 '작게'
     }
 
     // ------------------------------------------------------------------ radio
@@ -449,7 +480,15 @@ public sealed class InGameVoiceChat : MonoBehaviour
         if (Time.unscaledTime < _nextHud) return;
         _nextHud = Time.unscaledTime + 0.15f;
 
-        _mic.text = _voice.MicMuted ? "마이크 꺼짐" : "";
+        // 마이크 막대 옆: 지금 내 목소리가 몬스터에게 몇 m까지 들리는지
+        if (_voice.MicMuted) _mic.text = "마이크 꺼짐";
+        else if (!_dead && Time.unscaledTime < _voiceShownUntil && _voiceLevel != VoidLast.Monster.VoiceNoise.Level.None)
+        {
+            bool hidden = _player != null && _player.IsHiding;
+            float r = VoidLast.Monster.VoiceNoise.RadiusOf(_voiceLevel, hidden);
+            _mic.text = "<color=#FCD34D>목소리 " + r.ToString("0") + "m</color>" + (hidden ? " <size=80%>(캐비닛)</size>" : "");
+        }
+        else _mic.text = "";
         _sub.rectTransform.anchoredPosition = new Vector2(0, _voice.MicMuted ? -46 : -26);
         var inv = _player != null ? _player.Inventory : null;
         var unique = _player != null ? _player.UniqueItem : null;

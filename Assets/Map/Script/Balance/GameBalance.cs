@@ -109,6 +109,22 @@ public sealed class GameBalance : ScriptableObject
     [Tooltip("점프 한 번에 쓰는 양 (0~1)")]
     [Range(0, 1)] public float jumpCost = 0.1f;
 
+    [Header("음성 어그로 (개편 4단계: 말소리 → 몬스터)")]
+    [Tooltip("작게 말할 때 몬스터에게 들리는 거리 (m)")]
+    [Min(0)] public float voiceQuietRadius = 4;
+    [Tooltip("보통으로 말할 때 들리는 거리 (m)")]
+    [Min(0)] public float voiceNormalRadius = 8;
+    [Tooltip("크게 말할 때 들리는 거리 (m)")]
+    [Min(0)] public float voiceLoudRadius = 14;
+    [Tooltip("마이크 크기(0~1, 감도 적용 뒤)가 이 값 이상이면 '보통'")]
+    [Range(0, 1)] public float voiceNormalLevel = 0.4f;
+    [Tooltip("마이크 크기(0~1, 감도 적용 뒤)가 이 값 이상이면 '크게'")]
+    [Range(0, 1)] public float voiceLoudLevel = 0.7f;
+    [Tooltip("캐비닛 안에서 말하면 들리는 거리에 곱함")]
+    [Range(0, 1)] public float voiceHiddenScale = 0.5f;
+    [Tooltip("마이크 크기를 재서 방장에게 보내는 간격 (초)")]
+    [Min(0.1f)] public float voiceReportInterval = 0.5f;
+
     [Header("버티기 임무 소음 (2~4층. 1층 점화 소음은 그대로)")]
     [Min(5)] public float holdoutNoiseRadius = 30;
     [Min(3)] public float holdoutNoiseInterval = 35;

@@ -11,6 +11,8 @@ public static class GameSettings
 
     static readonly string[] VolumeKeys = { "VL_Vol_Master", "VL_Vol_Music", "VL_Vol_Effects", "VL_Vol_Voice", "VL_Vol_Mic" };
     const string SensitivityKey = "VL_MouseSensitivity";
+    const string MicSensitivityKey = "VL_MicSensitivity";
+    public const float MinMicSensitivity = 0.3f, MaxMicSensitivity = 3f;
 
     public const float MinSensitivity = 0.2f, MaxSensitivity = 3f;
 
@@ -33,9 +35,17 @@ public static class GameSettings
         set { PlayerPrefs.SetFloat(SensitivityKey, Mathf.Clamp(value, MinSensitivity, MaxSensitivity)); Changed?.Invoke(); }
     }
 
+    /// <summary>음성 어그로: 내 마이크 크기에 곱하는 배율 (기본 1). 설정 창 마이크 시험에서 맞춘다</summary>
+    public static float MicSensitivity
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(MicSensitivityKey, 1f), MinMicSensitivity, MaxMicSensitivity);
+        set { PlayerPrefs.SetFloat(MicSensitivityKey, Mathf.Clamp(value, MinMicSensitivity, MaxMicSensitivity)); Changed?.Invoke(); }
+    }
+
     public static void ResetSound()
     {
         foreach (var k in VolumeKeys) PlayerPrefs.DeleteKey(k);
+        PlayerPrefs.DeleteKey(MicSensitivityKey);
         Changed?.Invoke();
     }
 
