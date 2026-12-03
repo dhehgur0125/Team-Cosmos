@@ -15,12 +15,29 @@ namespace VoidLast.Player
     public static class LightCookieKeeper
     {
         static Light keeper;
+        const string KeeperName = "Light Cookie Keeper";
+
+        /// <summary>예전 실행에서 남은 보이지 않는 빛을 지운다 (예전 버전이 에디터에 남긴 것)</summary>
+        static void RemoveLeftovers()
+        {
+            foreach (var light in Resources.FindObjectsOfTypeAll<Light>())
+            {
+                if (light == null || light.name != KeeperName) continue;
+#if UNITY_EDITOR
+                if (UnityEditor.EditorUtility.IsPersistent(light)) continue;
+#endif
+                Object.Destroy(light.gameObject);
+            }
+        }
 
         /// <summary>손전등이 깨어날 때 부른다. 한 번 만들면 씬이 바뀌어도 남는다.</summary>
         public static void Ensure(Light source)
         {
             if (keeper != null || source == null || source.cookie == null) return;
-            var go = new GameObject("Light Cookie Keeper") { hideFlags = HideFlags.HideAndDontSave };
+            RemoveLeftovers();
+            // DontSave를 붙이면 에디터에서 실행을 끝내도 지워지지 않아 실행할 때마다 하나씩 쌓였다 (2026-12-03 고침).
+            // 쌓인 빛도 그림자 공간을 차지해 손전등 그림자가 4~8배 흐려졌음 → 숨기기만 하고 실행이 끝나면 지워지게 한다.
+            var go = new GameObject(KeeperName) { hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable };
             Object.DontDestroyOnLoad(go);
             keeper = go.AddComponent<Light>();
             keeper.type = LightType.Spot;
