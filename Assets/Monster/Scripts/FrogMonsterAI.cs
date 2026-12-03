@@ -2,6 +2,8 @@
    매복 지점(천장·벽·바닥)에 붙어 가만히 있다가, 감지 범위 안에 "서 있는" 대원이 보이면 짧게 경고음을 낸 뒤 그 자리로 뛰어내려 덮칩니다.
    앉아 있는 대원은 알아보지 못합니다(앉아서 지나가면 안전). 착지한 뒤에는 잠깐 쫓아가며 물고, 놓치면 가까운 빈 매복 지점으로 돌아가 다시 붙습니다.
    매복 중에 총에 맞으면 앉아 있어도 쏜 대원에게 바로 뛰어내립니다.
+   개편(GameBalance.monstersImmortal): 착지 후 추격은 대상을 10초 동안 못 볼 때까지 이어지고(안 보이면 마지막으로 본 곳으로),
+   덮쳐서 맞힌 뒤 2~3초 멈추며, 스턴이 풀려도 다시 쫓습니다.
    - 매복 지점(ambushPoints): 위치 = 붙는 자리, 위쪽(초록 화살표) = 표면에서 방 안쪽을 향하는 방향(천장이면 아래). 비워 두면 처음 서 있던 바닥에서 매복합니다.
    - 몬스터 본체(루트)는 항상 똑바로 서 있고, 천장에 거꾸로 붙은 모습은 visualPivot만 돌려서 만듭니다 (멀티플레이에서 위치·좌우 회전만 동기화되기 때문). */
 using System.Collections.Generic;
@@ -58,6 +60,7 @@ namespace VoidLast.Monster
         MonsterVision vision;
         MonsterMelee melee;
         MonsterStun stun;
+        MonsterChase chase;
         CapsuleCollider body;
         readonly List<Collider> downColliders = new List<Collider>();
         Vector3[] anchorPositions, anchorNormals;
@@ -66,6 +69,8 @@ namespace VoidLast.Monster
         int anchor = -1;
         bool hasGoal, stunnedAttached, falling;
         float stateStart, armedAt, warnEnds, currentWarnTime, chaseEnds, nextSense, nextPath, fallStart, attachBlend;
+        float lastSeen, pauseUntil;
+        Vector3 lastSeenPosition;
 
         public Mode State { get; private set; }
         /// <summary>멀티플레이: 방장(서버)이 아닌 화면의 복제본이면 AI를 돌리지 않고 서버가 보낸 상태로 연출만 한다.</summary>
@@ -115,6 +120,7 @@ namespace VoidLast.Monster
 
         void Start()
         {
+            chase = GetComponent<MonsterChase>();   // MonsterHealth.Awake가 붙인다
             if (NetworkProxy) return;
             // 시작하자마자 가장 가까운 매복 지점에 붙는다
             anchor = NearestFreeAnchor(transform.position);
@@ -143,6 +149,8 @@ namespace VoidLast.Monster
             {
                 if (stun != null && stun.IsStunned) return;
                 if (stunnedAttached) { Set(Mode.Ambush); armedAt = Mathf.Max(armedAt, Time.time + 0.5f); }
+                // 개편 규칙: 스턴이 풀려도 추격은 이어진다 (대상을 놓친 지 10초가 안 됐으면 다시 쫓는다)
+                else if (GameBalance.Immortal && ValidTarget(target) && Time.time - lastSeen < GameBalance.Current.chaseLoseSeconds) { nextPath = 0; Set(Mode.Chase); }
                 else BeginReturn();
             }
             switch (State)
@@ -201,6 +209,7 @@ namespace VoidLast.Monster
         void BeginWarn(FpsHealth victim, float time)
         {
             target = victim;
+            if (chase != null) chase.Contact(victim);
             currentWarnTime = time;
             warnEnds = Time.time + time;
             Set(Mode.Warn);
@@ -247,8 +256,11 @@ namespace VoidLast.Monster
                 if (Mathf.Abs(delta.y) > 2f || Vector3.ProjectOnPlane(delta, Vector3.up).magnitude > landRadius) continue;
                 player.TakeDamage(landDamage); PlayLog.MonsterHit(gameObject, landDamage);
                 LandHits++;
+                // 개편 규칙: 덮친 뒤 2~3초 멈춰 있는다 (살아남은 대원이 도망칠 틈)
+                if (GameBalance.Immortal) pauseUntil = Time.time + GameBalance.RandomAttackPause();
             }
             chaseEnds = Time.time + chaseTime;
+            lastSeen = Time.time; if (target != null) lastSeenPosition = target.transform.position;
             nextPath = 0;
             Set(Mode.Chase);
         }
@@ -260,6 +272,8 @@ namespace VoidLast.Monster
             if (melee.IsBusy) { if (State != Mode.Attack) Set(Mode.Attack); agent.updateRotation = false; return; }   // 공격 중에는 MonsterMelee가 몸을 움직인다
             agent.updateRotation = true;
             if (State == Mode.Attack) Set(Mode.Chase);
+            if (Time.time < pauseUntil) { Stop(); return; }   // 덮친 뒤 멈춰 있는 중
+            if (GameBalance.Immortal) { TickChaseBySight(); return; }
             if (!NavigationReady || target == null || target.IsDead || !target.isActiveAndEnabled || StairSafeZone.Contains(target) || Time.time >= chaseEnds
                 || FlatDistance(target.transform.position) > loseDistance) { BeginReturn(); return; }
 
@@ -268,6 +282,27 @@ namespace VoidLast.Monster
             {
                 nextPath = Time.time + 0.25f;
                 if (!MoveTo(target.transform.position, chaseSpeed, Mathf.Max(0.3f, melee.AttackDistance - 0.35f), 2f)) BeginReturn();
+            }
+        }
+
+        bool ValidTarget(FpsHealth player) => player != null && !player.IsDead && player.isActiveAndEnabled && !StairSafeZone.Contains(player);
+
+        /// <summary>
+        /// 개편 규칙의 추격: 보이는 동안은 대원 쪽으로, 안 보이면 마지막으로 본 곳으로 간다.
+        /// 대상을 chaseLoseSeconds(10초) 동안 못 보면 추격을 끝내고 매복 지점으로 돌아간다.
+        /// </summary>
+        void TickChaseBySight()
+        {
+            if (!NavigationReady || !ValidTarget(target)) { BeginReturn(); return; }
+            bool seen = vision.CanSee(target);
+            if (seen) { lastSeen = Time.time; lastSeenPosition = target.transform.position; if (chase != null) chase.Contact(target); }
+            else if (Time.time - lastSeen >= GameBalance.Current.chaseLoseSeconds) { BeginReturn(); return; }
+
+            if (seen && FlatDistance(target.transform.position) <= melee.AttackDistance && melee.TryStart(target)) { Stop(); Set(Mode.Attack); agent.updateRotation = false; return; }
+            if (Time.time >= nextPath)
+            {
+                nextPath = Time.time + 0.25f;
+                if (!MoveTo(seen ? target.transform.position : lastSeenPosition, chaseSpeed, seen ? Mathf.Max(0.3f, melee.AttackDistance - 0.35f) : 0.3f, 2f) && !seen) BeginReturn();
             }
         }
 
@@ -398,7 +433,8 @@ namespace VoidLast.Monster
             {
                 case Mode.Ambush: BeginWarn(shooter, hitWarnTime); break;   // 앉아 있어도 쏜 대원에게 바로 뛰어내린다
                 case Mode.Climb: pendingTarget = shooter; break;
-                case Mode.Return: target = shooter; chaseEnds = Time.time + chaseTime; nextPath = 0; Set(Mode.Chase); break;
+                case Mode.Return: target = shooter; chaseEnds = Time.time + chaseTime; lastSeen = Time.time; lastSeenPosition = shooter.transform.position; nextPath = 0; if (chase != null) chase.Contact(shooter); Set(Mode.Chase); break;
+                case Mode.Stunned: if (!stunnedAttached && !ValidTarget(target)) { target = shooter; lastSeen = Time.time; lastSeenPosition = shooter.transform.position; } break;
                 case Mode.Chase: if (target != shooter) { target = shooter; nextPath = 0; } break;
             }
         }

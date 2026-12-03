@@ -34,7 +34,7 @@ namespace VoidLast.Monster
         NavMeshAgent agent;
         CapsuleCollider body;
         FpsHealth victim;
-        float elapsed;
+        float elapsed, recoveryNow;
         bool ownsMovement, previousUpdatePosition, previousUpdateRotation, lungeBlocked;
         Quaternion lockedRotation;
         readonly HashSet<FpsHealth> struck = new HashSet<FpsHealth>();
@@ -64,7 +64,7 @@ namespace VoidLast.Monster
             if (GetComponent<MonsterStun>() is MonsterStun stun && stun.IsStunned) return false;
             if (IsBusy || health.IsDead || !NavigationReady || body == null || target == null || target.IsDead || !vision.CanSee(target)) return false;
             if (Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up).magnitude > attackStartDistance) return false;
-            victim = target; elapsed = 0; lungeBlocked = false; struck.Clear(); DirectionLocked = false; IsBusy = true; Phase = AttackPhase.Windup; Swings++;
+            victim = target; elapsed = 0; lungeBlocked = false; recoveryNow = attackRecoveryTime; struck.Clear(); DirectionLocked = false; IsBusy = true; Phase = AttackPhase.Windup; Swings++;
             previousUpdatePosition = agent.updatePosition; previousUpdateRotation = agent.updateRotation; ownsMovement = true;
             agent.isStopped = true; agent.ResetPath(); agent.velocity = Vector3.zero; agent.updatePosition = false; agent.updateRotation = false;
             return true;
@@ -111,7 +111,7 @@ namespace VoidLast.Monster
                 }
             }
             Phase = elapsed < attackWindupTime ? AttackPhase.Windup : elapsed < attackWindupTime + lungeDuration ? AttackPhase.Strike : AttackPhase.Recovery;
-            if (elapsed >= attackWindupTime + lungeDuration + attackRecoveryTime) Cancel();
+            if (elapsed >= attackWindupTime + lungeDuration + recoveryNow) Cancel();
         }
         void Advance(float distance)
         {
@@ -150,6 +150,8 @@ namespace VoidLast.Monster
                 if (arc && toPlayer.sqrMagnitude > 0.01f && Vector3.Angle(forward, toPlayer) > attackAngle * 0.5f) continue;
                 if (!vision.ClearLine(transform.position + Vector3.up * 1.3f, collider.bounds.center, player.transform)) continue;
                 struck.Add(player); player.TakeDamage(attackDamage); PlayLog.MonsterHit(gameObject, attackDamage); PlayersHit++;
+                // 개편 규칙: 맞힌 뒤에는 공격 모션으로 2~3초 멈춰 있는다 (맞은 대원이 도망칠 틈)
+                if (GameBalance.Immortal) recoveryNow = Mathf.Max(attackRecoveryTime, GameBalance.RandomAttackPause());
             }
         }
         public void Cancel()

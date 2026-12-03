@@ -1835,40 +1835,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 11770325}
   m_Mesh: {fileID: 4300000, guid: 34b7bfa05a3fafc4f8685cb10e47219d, type: 2}
---- !u!1 &12128998
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 12128999}
-  m_Layer: 0
-  m_Name: 2F Tentacle (4P) Wander
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &12128999
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 12128998}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 182452436}
-  - {fileID: 512435475}
-  - {fileID: 486687476}
-  m_Father: {fileID: 974526650}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &13374504
 GameObject:
   m_ObjectHideFlags: 0
@@ -2313,6 +2279,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 15178953}
   m_Mesh: {fileID: 4300000, guid: a132f1c19e8737145a8b2c7f47a177c5, type: 2}
+--- !u!1 &16394645
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 16394646}
+  m_Layer: 0
+  m_Name: 2F Tentacle (4P) Wander 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &16394646
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16394645}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 11, y: 8.066949, z: -11}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1511115716}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &16493504
 GameObject:
   m_ObjectHideFlags: 0
@@ -7787,6 +7784,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1030991012, guid: abc00000000016755460588054132508, type: 3}
   m_PrefabInstance: {fileID: 55977683}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &56283478
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 56283479}
+  m_Layer: 0
+  m_Name: 2F Tentacle (4P) Wander 1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &56283479
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 56283478}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3, y: 8.066949, z: 18}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1511115716}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &56598687
 GameObject:
   m_ObjectHideFlags: 0
@@ -18877,6 +18905,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1180627407}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &141591236
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 141591237}
+  m_Layer: 0
+  m_Name: 2F Tentacle 2 Wander 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &141591237
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 141591236}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10, y: 8.066949, z: -20}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2025808776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &142280008
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -24194,37 +24253,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 182237923}
   m_Mesh: {fileID: 4300000, guid: 873d09ba21baf2c4bb202b9b1614321a, type: 2}
---- !u!1 &182452435
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 182452436}
-  m_Layer: 0
-  m_Name: 2F Tentacle (4P) Wander 1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &182452436
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 182452435}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3, y: 8.066949, z: 18}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 12128999}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &183669536
 GameObject:
   m_ObjectHideFlags: 0
@@ -53504,6 +53532,37 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 5, y: 0.3, z: 1.5}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &408561670
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 408561671}
+  m_Layer: 0
+  m_Name: 2F Tentacle 2 Wander 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &408561671
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 408561670}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10, y: 8.066949, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2025808776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &408573022
 GameObject:
   m_ObjectHideFlags: 0
@@ -62390,37 +62449,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 486206372}
   m_Mesh: {fileID: 4300000, guid: 79c187e5c755d8c4da9dea0ed45435a3, type: 2}
---- !u!1 &486687475
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 486687476}
-  m_Layer: 0
-  m_Name: 2F Tentacle (4P) Wander 3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &486687476
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 486687475}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4, y: 8.102892, z: -42}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 12128999}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &486698835
 GameObject:
   m_ObjectHideFlags: 0
@@ -65956,37 +65984,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 512200799}
   m_Mesh: {fileID: 4300000, guid: ead3a93fe5ce73f46bcc635cd96c4dca, type: 2}
---- !u!1 &512435474
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 512435475}
-  m_Layer: 0
-  m_Name: 2F Tentacle (4P) Wander 2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &512435475
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 512435474}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 11, y: 8.066949, z: -11}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 12128999}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &513782742
 GameObject:
   m_ObjectHideFlags: 0
@@ -134425,202 +134422,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 947176139}
   m_Mesh: {fileID: 4300000, guid: b556dec1ef7c1004e8b4fae11de72be8, type: 2}
---- !u!1001 &947224921
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 974526650}
-    m_Modifications:
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 8.096949
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 18
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: -0.00000004371139
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: m_Name
-      value: VOID_LAST_BlindMonster (2F Tentacle (4P))
-      objectReference: {fileID: 0}
-    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: wanderPoints.Array.size
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: 'wanderPoints.Array.data[0]'
-      value: 
-      objectReference: {fileID: 182452436}
-    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: 'wanderPoints.Array.data[1]'
-      value: 
-      objectReference: {fileID: 512435475}
-    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      propertyPath: 'wanderPoints.Array.data[2]'
-      value: 
-      objectReference: {fileID: 486687476}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 947224924}
-    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 947224927}
-    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 947224926}
-    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 947224925}
-  m_SourcePrefab: {fileID: 100100000, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
---- !u!4 &947224922 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-  m_PrefabInstance: {fileID: 947224921}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &947224923 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
-  m_PrefabInstance: {fileID: 947224921}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &947224924
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 947224923}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 881413074
-  InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
-  DeferredDespawnTick: 0
-  Ownership: 1
-  AlwaysReplicateAsRoot: 0
-  SynchronizeTransform: 1
-  m_InScenePlaced: 1
-  ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
-  SpawnWithObservers: 1
-  DontDestroyWithOwner: 0
-  AutoObjectParentSync: 1
-  SyncOwnerTransformWhenParented: 1
-  AllowOwnerToParent: 0
---- !u!114 &947224925
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 947224923}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d907df00be3cf5f4ba573358f5e1ecb8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerCountGate
-  rule: 0
-  minPlayers: 4
-  index: 1
---- !u!114 &947224926
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 947224923}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1723aaa1444d75e4f9e6a437bd6a0c85, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonsterNetworkSync
-  ShowTopMostFoldoutHeaderGroup: 1
---- !u!114 &947224927
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 947224923}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e96cb6065543e43c4a752faaa1468eb1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkTransform
-  ShowTopMostFoldoutHeaderGroup: 1
-  NetworkTransformExpanded: 0
-  AutoOwnerAuthorityTickOffset: 1
-  PositionInterpolationType: 0
-  RotationInterpolationType: 0
-  ScaleInterpolationType: 0
-  PositionLerpSmoothing: 1
-  PositionMaxInterpolationTime: 0.1
-  RotationLerpSmoothing: 1
-  RotationMaxInterpolationTime: 0.1
-  ScaleLerpSmoothing: 1
-  ScaleMaxInterpolationTime: 0.1
-  AuthorityMode: 0
-  TickSyncChildren: 0
-  UseUnreliableDeltas: 0
-  SyncPositionX: 1
-  SyncPositionY: 1
-  SyncPositionZ: 1
-  SyncRotAngleX: 0
-  SyncRotAngleY: 1
-  SyncRotAngleZ: 0
-  SyncScaleX: 0
-  SyncScaleY: 0
-  SyncScaleZ: 0
-  PositionThreshold: 0.001
-  RotAngleThreshold: 0.01
-  ScaleThreshold: 0.01
-  UseQuaternionSynchronization: 0
-  UseQuaternionCompression: 0
-  UseHalfFloatPrecision: 0
-  InLocalSpace: 0
-  SwitchTransformSpaceWhenParented: 0
-  Interpolate: 1
-  SlerpPosition: 0
 --- !u!1 &949181406
 GameObject:
   m_ObjectHideFlags: 0
@@ -138881,39 +138682,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 974269301}
   m_Mesh: {fileID: 4300000, guid: 4e3e720e70741ee4d8d8d5b064c6c728, type: 2}
---- !u!1 &974526649
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 974526650}
-  m_Layer: 0
-  m_Name: Balance Monsters
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &974526650
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 974526649}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 12128999}
-  - {fileID: 947224922}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &975518081
 GameObject:
   m_ObjectHideFlags: 0
@@ -145417,6 +145185,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1032010877}
   m_Mesh: {fileID: 4300000, guid: 552a9070e07ea1843adbae4c56447eab, type: 2}
+--- !u!1 &1032234098
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1032234099}
+  m_Layer: 0
+  m_Name: 2F Tentacle (4P) Wander 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1032234099
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1032234098}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -4, y: 8.102892, z: -42}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1511115716}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1032847979
 GameObject:
   m_ObjectHideFlags: 0
@@ -155870,6 +155669,41 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1120197047}
   m_Mesh: {fileID: 4300000, guid: 40eaae047cf847e44980d04f309cb8b2, type: 2}
+--- !u!1 &1120525428
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1120525429}
+  m_Layer: 0
+  m_Name: Balance Monsters
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1120525429
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1120525428}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2025808776}
+  - {fileID: 2052251567}
+  - {fileID: 1511115716}
+  - {fileID: 1960163575}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1120548831
 GameObject:
   m_ObjectHideFlags: 0
@@ -202713,6 +202547,40 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 24, y: 4, z: 0.4}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1511115715
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1511115716}
+  m_Layer: 0
+  m_Name: 2F Tentacle (4P) Wander
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1511115716
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1511115715}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 56283479}
+  - {fileID: 16394646}
+  - {fileID: 1032234099}
+  m_Father: {fileID: 1120525429}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1511437157
 GameObject:
   m_ObjectHideFlags: 0
@@ -262256,6 +262124,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1947613311}
   m_Mesh: {fileID: 4300000, guid: 5a184e280cb9ad14ea39e93a52e77b77, type: 2}
+--- !u!1 &1947810572
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1947810573}
+  m_Layer: 0
+  m_Name: 2F Tentacle 2 Wander 1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1947810573
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1947810572}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10, y: 8.066949, z: 10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2025808776}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1948177938
 GameObject:
   m_ObjectHideFlags: 0
@@ -263730,6 +263629,202 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1960122959}
   m_Mesh: {fileID: 4300000, guid: f1305d5de1aaf25419fd4f1167a8db0a, type: 2}
+--- !u!1001 &1960163574
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1120525429}
+    m_Modifications:
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 8.096949
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_Name
+      value: VOID_LAST_BlindMonster (2F Tentacle (4P))
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: wanderPoints.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: 'wanderPoints.Array.data[0]'
+      value: 
+      objectReference: {fileID: 56283479}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: 'wanderPoints.Array.data[1]'
+      value: 
+      objectReference: {fileID: 16394646}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: 'wanderPoints.Array.data[2]'
+      value: 
+      objectReference: {fileID: 1032234099}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1960163577}
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1960163580}
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1960163579}
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1960163578}
+  m_SourcePrefab: {fileID: 100100000, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+--- !u!4 &1960163575 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+  m_PrefabInstance: {fileID: 1960163574}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1960163576 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+  m_PrefabInstance: {fileID: 1960163574}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1960163577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960163576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 1577973512
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1960163578
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960163576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d907df00be3cf5f4ba573358f5e1ecb8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCountGate
+  rule: 0
+  minPlayers: 4
+  index: 1
+--- !u!114 &1960163579
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960163576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1723aaa1444d75e4f9e6a437bd6a0c85, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &1960163580
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960163576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e96cb6065543e43c4a752faaa1468eb1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkTransform
+  ShowTopMostFoldoutHeaderGroup: 1
+  NetworkTransformExpanded: 0
+  AutoOwnerAuthorityTickOffset: 1
+  PositionInterpolationType: 0
+  RotationInterpolationType: 0
+  ScaleInterpolationType: 0
+  PositionLerpSmoothing: 1
+  PositionMaxInterpolationTime: 0.1
+  RotationLerpSmoothing: 1
+  RotationMaxInterpolationTime: 0.1
+  ScaleLerpSmoothing: 1
+  ScaleMaxInterpolationTime: 0.1
+  AuthorityMode: 0
+  TickSyncChildren: 0
+  UseUnreliableDeltas: 0
+  SyncPositionX: 1
+  SyncPositionY: 1
+  SyncPositionZ: 1
+  SyncRotAngleX: 0
+  SyncRotAngleY: 1
+  SyncRotAngleZ: 0
+  SyncScaleX: 0
+  SyncScaleY: 0
+  SyncScaleZ: 0
+  PositionThreshold: 0.001
+  RotAngleThreshold: 0.01
+  ScaleThreshold: 0.01
+  UseQuaternionSynchronization: 0
+  UseQuaternionCompression: 0
+  UseHalfFloatPrecision: 0
+  InLocalSpace: 0
+  SwitchTransformSpaceWhenParented: 0
+  Interpolate: 1
+  SlerpPosition: 0
 --- !u!1 &1960398773
 GameObject:
   m_ObjectHideFlags: 0
@@ -269136,6 +269231,8 @@ MonoBehaviour:
   - {x: 7.6000004, y: 8, z: 42.4}
   - {x: 12.400001, y: 8, z: 44.8}
   shotsToRescue: 5
+  rescueDistance: 1.5
+  rescueHoldSeconds: 5
   reviveHealthFraction: 0.5
   minSpacing: 3
   size: {x: 0.72, y: 2.22, z: 0.72}
@@ -273379,6 +273476,40 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1030977812, guid: abc00000000000352633496412779434, type: 3}
   m_PrefabInstance: {fileID: 2025297976}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2025808775
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2025808776}
+  m_Layer: 0
+  m_Name: 2F Tentacle 2 Wander
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2025808776
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2025808775}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1947810573}
+  - {fileID: 408561671}
+  - {fileID: 141591237}
+  m_Father: {fileID: 1120525429}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2026011909
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -277234,6 +277365,184 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2051037595}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &2052251566
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1120525429}
+    m_Modifications:
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 8.096949
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: m_Name
+      value: VOID_LAST_BlindMonster (2F Tentacle 2)
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: wanderPoints.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: 'wanderPoints.Array.data[0]'
+      value: 
+      objectReference: {fileID: 1947810573}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: 'wanderPoints.Array.data[1]'
+      value: 
+      objectReference: {fileID: 408561671}
+    - target: {fileID: 4722359393907292743, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      propertyPath: 'wanderPoints.Array.data[2]'
+      value: 
+      objectReference: {fileID: 141591237}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2052251569}
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2052251571}
+    - targetCorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2052251570}
+  m_SourcePrefab: {fileID: 100100000, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+--- !u!4 &2052251567 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2662817294794021859, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+  m_PrefabInstance: {fileID: 2052251566}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &2052251568 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3670479144692263209, guid: 4354e8be4055a794f9c8c9fa5bf91155, type: 3}
+  m_PrefabInstance: {fileID: 2052251566}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2052251569
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2052251568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 1894453094
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &2052251570
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2052251568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1723aaa1444d75e4f9e6a437bd6a0c85, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2052251571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2052251568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e96cb6065543e43c4a752faaa1468eb1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkTransform
+  ShowTopMostFoldoutHeaderGroup: 1
+  NetworkTransformExpanded: 0
+  AutoOwnerAuthorityTickOffset: 1
+  PositionInterpolationType: 0
+  RotationInterpolationType: 0
+  ScaleInterpolationType: 0
+  PositionLerpSmoothing: 1
+  PositionMaxInterpolationTime: 0.1
+  RotationLerpSmoothing: 1
+  RotationMaxInterpolationTime: 0.1
+  ScaleLerpSmoothing: 1
+  ScaleMaxInterpolationTime: 0.1
+  AuthorityMode: 0
+  TickSyncChildren: 0
+  UseUnreliableDeltas: 0
+  SyncPositionX: 1
+  SyncPositionY: 1
+  SyncPositionZ: 1
+  SyncRotAngleX: 0
+  SyncRotAngleY: 1
+  SyncRotAngleZ: 0
+  SyncScaleX: 0
+  SyncScaleY: 0
+  SyncScaleZ: 0
+  PositionThreshold: 0.001
+  RotAngleThreshold: 0.01
+  ScaleThreshold: 0.01
+  UseQuaternionSynchronization: 0
+  UseQuaternionCompression: 0
+  UseHalfFloatPrecision: 0
+  InLocalSpace: 0
+  SwitchTransformSpaceWhenParented: 0
+  Interpolate: 1
+  SlerpPosition: 0
 --- !u!1 &2052978868
 GameObject:
   m_ObjectHideFlags: 0
@@ -298261,7 +298570,6 @@ SceneRoots:
   - {fileID: 596118276}
   - {fileID: 1640893129}
   - {fileID: 1350556575}
-  - {fileID: 974526650}
   - {fileID: 1975255703}
   - {fileID: 1264820879}
   - {fileID: 1010866459}
@@ -298277,3 +298585,4 @@ SceneRoots:
   - {fileID: 1152156166}
   - {fileID: 1910716446}
   - {fileID: 1009607766}
+  - {fileID: 1120525429}

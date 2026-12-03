@@ -11,6 +11,8 @@ using VoidLast.Player;
 /// 죽은 대원의 고치. 층 씬마다 하나씩 있다.
 ///  - 대원이 죽으면 그 층의 랜덤한 위치에 고치(Cube)가 생기고, 그 대원은 구출될 때까지 관전한다.
 ///  - 고치에 총을 5발 쏘면 그 자리에서 최대 체력의 절반으로 되살아난다. 여러 대원이 나눠 쏴도 된다.
+///    개편 규칙(GameBalance.monstersImmortal): 총으로는 구출할 수 없고, 고치 바로 앞(rescueDistance 1.5m 안)에서 F를 5초 길게 눌러야 한다.
+///    누르는 중에 멀어지거나 손을 떼면 처음부터. 판정은 누른 대원 화면에서 하고 방장이 거리를 다시 확인한다.
 ///  - 스캔에 표시된다 (DetectableItem). 사격 소리는 FpsPistol이 몬스터에게 알린다.
 ///  - 그 층에서 못 살리고 내려가면, 죽은 채로 도착한 다음 층에서 다시 고치가 생긴다 (따로 저장하지 않고 죽어 있는 대원을 보고 만든다).
 ///  - 위치 후보(spawnSpots)는 CocoonSetup이 층마다 문에서 걸어갈 수 있는 자리만 골라 저장한다. 잠긴 구역은 실행 중에 뺀다.
@@ -42,6 +44,10 @@ public sealed class CocoonSystem : NetworkBehaviour
 
     [Header("규칙")]
     [Min(1)] public int shotsToRescue = 5;
+    [Tooltip("개편 규칙: 이 거리(m) 안에서 F를 길게 눌러 구출")]
+    [Min(0.5f)] public float rescueDistance = 1.5f;
+    [Tooltip("개편 규칙: F를 누르고 있어야 하는 시간(초)")]
+    [Min(0.5f)] public float rescueHoldSeconds = 5f;
     [Range(0.05f, 1f)] public float reviveHealthFraction = 0.5f;
     [Tooltip("고치끼리 이만큼은 떨어져서 생긴다 (m)")]
     [Min(0f)] public float minSpacing = 3f;
@@ -64,6 +70,12 @@ public sealed class CocoonSystem : NetworkBehaviour
     readonly HashSet<ulong> _seen = new HashSet<ulong>();
     MaterialPropertyBlock _block;
     TMP_Text _prompt, _toast;
+    VoidLast.Player.HudPrompt _holdPrompt;
+    ulong _holdingId = ulong.MaxValue;
+    float _held;
+
+    /// <summary>개편 규칙: 총 대신 F 길게 누르기로 구출</summary>
+    static bool HoldToRescue => GameBalance.Immortal;
     CanvasGroup _toastGroup;
     float _toastUntil;
 
@@ -156,12 +168,13 @@ public sealed class CocoonSystem : NetworkBehaviour
     /// <summary>내 총이 고치를 맞혔을 때 (쏜 대원 화면에서 호출)</summary>
     public void ReportHit(ulong playerId)
     {
-        if (IsSpawned) HitRpc(playerId);
+        if (IsSpawned && !HoldToRescue) HitRpc(playerId);
     }
 
     [Rpc(SendTo.Server)]
     void HitRpc(ulong playerId, RpcParams rpcParams = default)
     {
+        if (HoldToRescue) return;
         var shooter = FpsNetworkPlayer.FindByClient(rpcParams.Receive.SenderClientId);
         if (shooter == null || shooter.Health == null || shooter.Health.IsDead) return;
         int index = IndexOf(playerId);
@@ -173,6 +186,69 @@ public sealed class CocoonSystem : NetworkBehaviour
         _entries.RemoveAt(index);
         _reviving.Add(playerId);
         ReviveRpc(playerId, entry.position, entry.nickname);
+    }
+
+    // ================================================================== F 길게 누르기 (개편 규칙)
+    [Rpc(SendTo.Server)]
+    void RescueRpc(ulong playerId, RpcParams rpcParams = default)
+    {
+        if (!HoldToRescue) return;
+        var rescuer = FpsNetworkPlayer.FindByClient(rpcParams.Receive.SenderClientId);
+        if (rescuer == null || rescuer.Health == null || rescuer.Health.IsDead || rescuer.NetworkObjectId == playerId) return;
+        int index = IndexOf(playerId);
+        if (index < 0) return;
+        var entry = _entries[index];
+        // 거리는 방장이 다시 확인한다 (위치 동기화가 늦을 수 있어 조금 넉넉하게)
+        if (!InReach(rescuer.transform.position, entry.position, rescueDistance + 1.5f)) return;
+        _entries.RemoveAt(index);
+        _reviving.Add(playerId);
+        ReviveRpc(playerId, entry.position, entry.nickname);
+    }
+
+    static bool InReach(Vector3 player, Vector3 cocoonFloor, float distance)
+    {
+        Vector3 d = player - cocoonFloor;
+        return Mathf.Abs(d.y) < 2.5f && new Vector2(d.x, d.z).magnitude <= distance;
+    }
+
+    /// <summary>내 대원이 고치 바로 앞에서 F를 누르고 있으면 시간을 재고, 다 차면 방장에게 구출을 보낸다. 안내 글자를 돌려준다</summary>
+    string TickHoldRescue(FpsNetworkPlayer local, out float progress)
+    {
+        progress = 0f;
+        CocoonTarget nearest = null;
+        float best = float.PositiveInfinity;
+        bool canAct = local != null && local.Health != null && !local.Health.IsDead && !FloorTransition.InCutscene
+            && !VoidLast.Player.FpsInput.Blocked && Cursor.lockState == CursorLockMode.Locked;
+        if (canAct)
+        {
+            Vector3 me = local.transform.position;
+            foreach (var pair in _cubes)
+            {
+                var cube = pair.Value;
+                if (cube == null || pair.Key == local.NetworkObjectId) continue;
+                Vector3 floor = cube.transform.position - Vector3.up * (size.y * 0.5f);
+                // 알 모양이 넓어서 가장자리부터 잰다
+                if (!InReach(me, floor, rescueDistance + eggWidth * 0.4f)) continue;
+                float d = (me - floor).sqrMagnitude;
+                if (d < best) { best = d; nearest = cube; }
+            }
+        }
+        if (nearest == null) { _holdingId = ulong.MaxValue; _held = 0f; return ""; }
+
+        if (_holdingId != nearest.PlayerId) { _holdingId = nearest.PlayerId; _held = 0f; }
+        if (GameKeys.Held(GameAction.Interact))
+        {
+            _held += Time.deltaTime;
+            if (_held >= rescueHoldSeconds)
+            {
+                RescueRpc(nearest.PlayerId);
+                _held = 0f; _holdingId = ulong.MaxValue;
+                return "";
+            }
+        }
+        else _held = 0f;   // 손을 떼면 처음부터
+        progress = _held / Mathf.Max(0.1f, rescueHoldSeconds);
+        return "[" + GameKeys.Label(GameAction.Interact) + "] 길게 눌러 " + nearest.Nickname + " 대원 구출   " + Mathf.CeilToInt(Mathf.Max(0f, rescueHoldSeconds - _held)) + "초";
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -292,6 +368,7 @@ public sealed class CocoonSystem : NetworkBehaviour
         if (!_seen.Add(entry.playerId)) return;
         var local = FpsNetworkPlayer.Local;
         if (local != null && local.NetworkObjectId == entry.playerId) Toast("고치에 갇혔습니다 · 동료가 구출할 때까지 관전합니다");
+        else if (HoldToRescue) Toast("<color=#FCA5A5>" + entry.nickname + "</color> 대원이 고치에 갇혔습니다 · 찾아서 고치 앞에서 " + GameKeys.Label(GameAction.Interact) + "를 " + Mathf.RoundToInt(rescueHoldSeconds) + "초 눌러 구출하세요");
         else Toast("<color=#FCA5A5>" + entry.nickname + "</color> 대원이 고치에 갇혔습니다 · 스캔으로 찾아 총 " + shotsToRescue + "발로 구출하세요");
     }
 
@@ -303,6 +380,13 @@ public sealed class CocoonSystem : NetworkBehaviour
 
         string text = "";
         var local = FpsNetworkPlayer.Local;
+        if (HoldToRescue)
+        {
+            string hold = TickHoldRescue(local, out float progress);
+            _holdPrompt.Set(hold, progress);
+            if (_prompt.text != "") _prompt.text = "";
+            return;
+        }
         var cam = local != null ? local.ViewCamera : null;
         if (cam != null && cam.isActiveAndEnabled && local.Health != null && !local.Health.IsDead && !FloorTransition.InCutscene &&
             Physics.Raycast(cam.ViewportPointToRay(new Vector3(0.5f, 0.5f)), out var hit, 40f, ~0, QueryTriggerInteraction.Ignore))
@@ -335,6 +419,7 @@ public sealed class CocoonSystem : NetworkBehaviour
 
         _prompt = Text(canvasGo.transform, "Prompt", 22);
         Place(_prompt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(900, 34));
+        _holdPrompt = new VoidLast.Player.HudPrompt(canvasGo.transform, -130f, font);
 
         var bg = new GameObject("Toast", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         bg.transform.SetParent(canvasGo.transform, false);

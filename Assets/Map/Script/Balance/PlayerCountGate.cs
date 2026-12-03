@@ -42,6 +42,20 @@ public sealed class PlayerCountGate : MonoBehaviour
             removed++;
         }
         if (removed > 0) Debug.Log("[Balance] " + players + "인 기준: 인원이 모자라 " + removed + "개를 뺌");
+
+        // 개편 기획서: 쪼꼬미(작은 몬스터)는 없앤다. 층 씬을 다시 만들지 않아도 들어올 때 뺀다
+        if (GameBalance.Current.removeSmallMonsters)
+        {
+            int small = 0;
+            foreach (var monster in FindObjectsByType<VoidLast.Monster.SmallMonsterAI>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (monster == null) continue;
+                DestroyImmediate(monster.gameObject);
+                small++;
+            }
+            if (small > 0) Debug.Log("[Balance] 쪼꼬미 " + small + "마리를 뺌 (개편 규칙)");
+            removed += small;
+        }
         return removed;
     }
 }

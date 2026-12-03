@@ -32,17 +32,48 @@ public sealed class GameBalance : ScriptableObject
         [Min(0)] public int flinchHits;
         [Tooltip("움찔: 멈추는 시간 (초)")]
         [Min(0)] public float flinchSeconds;
+        [Tooltip("개편(죽지 않는 몬스터): 총에 맞으면 이 시간(초) 동안 멈춘다")]
+        [Min(0)] public float stunSeconds;
     }
 
     [Header("몬스터 (3인 기준. 인원별 HP 배율은 아래)")]
-    // 기획서 "VOID LAST 몬스터 위협 강화 기획"(claude.ai/artifact/LgFmmPzFSYDP1qUa2joJU2) 값
-    public MonsterStats small = new MonsterStats { health = 300, chaseSpeed = 4.8f, damage = 15, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 3, flinchSeconds = 1f };
-    public MonsterStats frog = new MonsterStats { health = 450, chaseSpeed = 3.5f, damage = 20, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 4, flinchSeconds = 1f };
+    // 기획서 "VOID LAST 개편 기획서: 학습형 추격 AI"(2026-12-02) 값. 체력(health)·움찔은 죽지 않는 몬스터(monstersImmortal)에서는 쓰지 않는다
+    public MonsterStats small = new MonsterStats { health = 300, chaseSpeed = 4.8f, damage = 15, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 3, flinchSeconds = 1f, stunSeconds = 2f };
+    public MonsterStats frog = new MonsterStats { health = 450, chaseSpeed = 3.5f, damage = 20, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 4, flinchSeconds = 1f, stunSeconds = 2.5f };
     [Tooltip("개구리 점프 착지 피해")]
-    [Min(0)] public float frogLandDamage = 40;
-    public MonsterStats tentacle = new MonsterStats { health = 900, chaseSpeed = 3.6f, damage = 25, hitSlowTo = 0.5f, hitSlowSeconds = 0.3f, flinchHits = 5, flinchSeconds = 0.8f };
-    public MonsterStats eyedLarge = new MonsterStats { health = 1200, chaseSpeed = 4.1f, damage = 40, hitSlowTo = 0.6f, hitSlowSeconds = 0.25f, flinchHits = 6, flinchSeconds = 0.8f };
-    public MonsterStats blindLarge = new MonsterStats { health = 1800, chaseSpeed = 1.8f, damage = 60, hitSlowTo = 0.7f, hitSlowSeconds = 0.2f, flinchHits = 8, flinchSeconds = 0.6f };
+    [Min(0)] public float frogLandDamage = 45;
+    public MonsterStats tentacle = new MonsterStats { health = 900, chaseSpeed = 5.2f, damage = 35, hitSlowTo = 0.5f, hitSlowSeconds = 0.3f, flinchHits = 5, flinchSeconds = 0.8f, stunSeconds = 3f };
+    public MonsterStats eyedLarge = new MonsterStats { health = 1200, chaseSpeed = 4.0f, damage = 60, hitSlowTo = 0.6f, hitSlowSeconds = 0.25f, flinchHits = 6, flinchSeconds = 0.8f, stunSeconds = 2f };
+    public MonsterStats blindLarge = new MonsterStats { health = 1800, chaseSpeed = 1.6f, damage = 100, hitSlowTo = 0.7f, hitSlowSeconds = 0.2f, flinchHits = 8, flinchSeconds = 0.6f, stunSeconds = 1.5f };
+
+    [Header("몬스터 개편 (쓰러뜨릴 수 없음)")]
+    [Tooltip("켜면 몬스터는 체력이 줄지 않고 쓰러지지 않는다. 총에 맞으면 종류별 stunSeconds 동안 멈춘다")]
+    public bool monstersImmortal = true;
+    [Tooltip("스턴이 끝난 뒤 이 시간(초) 동안은 맞아도 다시 멈추지 않고 잠깐 느려지기만 한다 (총으로 계속 묶어 두기 방지)")]
+    [Min(0)] public float stunResistSeconds = 5;
+    [Tooltip("스턴 저항 중에 맞으면: 이 비율(0~1)의 속도로")]
+    [Range(0, 1)] public float resistSlowTo = 0.6f;
+    [Tooltip("스턴 저항 중에 맞으면: 느려지는 시간 (초)")]
+    [Min(0)] public float resistSlowSeconds = 0.5f;
+    [Tooltip("대원을 때리거나 캐비닛에서 끌어낸 뒤 공격 모션으로 멈춰 있는 시간 (초). 이 사이에서 무작위")]
+    [Min(0)] public float attackPauseMin = 2;
+    [Min(0)] public float attackPauseMax = 3;
+    [Tooltip("추격 한 번은 대상을 이 시간(초) 동안 놓쳐야 끝난다")]
+    [Min(1)] public float chaseLoseSeconds = 10;
+    [Tooltip("눈 있는 대형: 대상을 놓친 뒤 마지막으로 본 곳 주변을 수색하는 시간 (초)")]
+    [Min(1)] public float eyedSearchSeconds = 15;
+    [Tooltip("켜면 쪼꼬미(작은 몬스터)를 층에 들어올 때 모두 뺀다")]
+    public bool removeSmallMonsters = true;
+
+    /// <summary>공격이 맞은 뒤 멈춰 있을 시간 (초)</summary>
+    public static float RandomAttackPause()
+    {
+        var b = Current;
+        return UnityEngine.Random.Range(Mathf.Min(b.attackPauseMin, b.attackPauseMax), Mathf.Max(b.attackPauseMin, b.attackPauseMax));
+    }
+
+    /// <summary>죽지 않는 몬스터 규칙을 쓰는가</summary>
+    public static bool Immortal => Current.monstersImmortal;
 
     [Header("맞으면 움찔")]
     [Tooltip("이 시간(초) 안에 flinchHits만큼 맞으면 움찔")]

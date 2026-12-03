@@ -1,4 +1,6 @@
 /* [ 코드 설명 ] 몬스터 HP와 실제 명중 피해를 관리하고 피격자·피격 시점의 공격자 위치를 AI에 전달합니다.
+   개편(2026-12, GameBalance.monstersImmortal 켬): 체력이 줄지 않아 쓰러지지 않습니다. 맞으면 Damaged 이벤트만 나고 MonsterHitReaction이 스턴을 겁니다.
+   아래 쓰러짐·회복·깨어남 설명은 monstersImmortal을 껐을 때(예전 규칙)만 해당합니다.
    체력이 0이 되면 그 자리에 쓰러집니다. 밸런스 설정(GameBalance.monstersRevive)이 꺼져 있으면(기본) 다시 일어나지 않습니다.
    켜져 있으면 무작위 시간 뒤 체력 100%로 일어나고, 일어나기 몇 초 전에 WakingSoon 이벤트가 나서 MonsterWakeWarning이 꿈틀거림·소리를 냅니다.
    한동안(regenDelay) 맞지 않으면 체력이 서서히 가득 찹니다 (방장·혼자 실행에서만 계산, 복제본은 서버 HP를 받음).
@@ -42,7 +44,12 @@ namespace VoidLast.Monster
             Current = maximumHealth;
             if (GetComponent<MonsterWakeWarning>() == null) gameObject.AddComponent<MonsterWakeWarning>();
             if (GetComponent<MonsterHitReaction>() == null) gameObject.AddComponent<MonsterHitReaction>();
+            if (GetComponent<MonsterStun>() == null) gameObject.AddComponent<MonsterStun>();
+            if (GetComponent<MonsterChase>() == null) gameObject.AddComponent<MonsterChase>();
         }
+
+        /// <summary>개편 규칙: 체력이 줄지 않고 쓰러지지 않는다 (맞으면 MonsterHitReaction이 스턴을 건다)</summary>
+        bool Immortal => useBalance && GameBalance.Immortal;
 
         void Update()
         {
@@ -77,7 +84,7 @@ namespace VoidLast.Monster
         {
             if (IsDead || damage <= 0 || float.IsNaN(damage)) return;
             if (NetworkHitRedirect != null) { NetworkHitRedirect(damage, attacker, hitPoint); return; }
-            Current = Mathf.Max(0, Current - damage);
+            if (!Immortal) Current = Mathf.Max(0, Current - damage);
             lastHitTime = Time.time;
             Vector3 outward = attacker != null ? (attacker.transform.position + Vector3.up - hitPoint).normalized : -transform.forward;
             HitConfirmed?.Invoke(hitPoint, outward);

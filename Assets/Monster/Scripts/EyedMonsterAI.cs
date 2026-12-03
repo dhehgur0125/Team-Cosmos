@@ -27,6 +27,7 @@ namespace VoidLast.Monster
         MonsterVision vision;
         MonsterMelee melee;
         MonsterStun stun;
+        MonsterChase chase;
         MaterialPropertyBlock colors;
         bool targetVisible, knowsLocation, hasGoal;
         float nextSense, nextPath, waitUntil, searchEnds, deathBlend;
@@ -37,7 +38,7 @@ namespace VoidLast.Monster
         /// <summary>멀티플레이: 방장(서버)이 아닌 화면의 복제본이면 AI를 돌리지 않고 서버가 보낸 상태로 연출만 한다.</summary>
         public bool NetworkProxy { get; set; }
         /// <summary>밸런스 설정(GameBalance) 값 적용</summary>
-        public void ApplyBalance(float chase) { chaseSpeed = chase; }
+        public void ApplyBalance(float chase) { chaseSpeed = chase; if (GameBalance.Immortal) searchDuration = GameBalance.Current.eyedSearchSeconds; }
         /// <summary>복제본 전용: 서버 AI의 상태를 받아 색·자세 연출에 쓴다.</summary>
         public void ApplyNetworkState(int mode)
         {
@@ -53,12 +54,13 @@ namespace VoidLast.Monster
         void Awake()
         {
             agent = GetComponent<NavMeshAgent>(); health = GetComponent<MonsterHealth>();
-            vision = GetComponent<MonsterVision>(); melee = GetComponent<MonsterMelee>(); colors = new MaterialPropertyBlock();
+            vision = GetComponent<MonsterVision>(); melee = GetComponent<MonsterMelee>(); chase = GetComponent<MonsterChase>(); colors = new MaterialPropertyBlock();
         }
         void OnEnable() { health.Damaged += OnHit; health.Died += Die; health.Revived += GetUp; }
         void OnDisable() { health.Damaged -= OnHit; health.Died -= Die; health.Revived -= GetUp; if (NavigationReady) agent.isStopped = true; }
         void Start()
         {
+            if (chase == null) chase = GetComponent<MonsterChase>();   // MonsterHealth.Awake가 붙이므로 Awake 순서와 상관없이 여기서 다시 찾는다
             if (!NetworkProxy && !NavigationReady) Debug.LogError("Monster requires a baked NavMesh at its spawn position.", this);
             // 층 씬에서는 계단 문 앞 지점을 빼서, 대원이 도착하는 계단 앞을 순찰·수색하지 않게 한다 (sceneLoaded 뒤라 Active가 정해져 있음)
             patrolPoints = StairSafeZone.AwayFromDoors(patrolPoints);
@@ -78,7 +80,7 @@ namespace VoidLast.Monster
                 if (Target != null && (Target.IsDead || !Target.isActiveAndEnabled || StairSafeZone.Contains(Target))) { Target = null; knowsLocation = false; }
                 var seen = vision.FindVisible(Target);
                 targetVisible = seen != null;
-                if (seen != null) { Target = seen; LastKnownPosition = seen.transform.position; knowsLocation = true; }
+                if (seen != null) { Target = seen; LastKnownPosition = seen.transform.position; knowsLocation = true; if (chase != null) chase.Contact(seen); }
             }
             agent.updateRotation = !melee.IsBusy;
             if (melee.IsBusy) { Change(Mode.Attack); return; } // Melee owns the stopped agent while lunging/recovering.

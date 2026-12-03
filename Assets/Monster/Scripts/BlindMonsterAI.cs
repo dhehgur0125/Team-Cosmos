@@ -1,4 +1,5 @@
-/* [ 코드 설명 ] 눈이 없는 몬스터의 AI입니다. 시야 정보는 전혀 쓰지 않습니다. 평소에는 맵을 천천히 배회하다가 탐지기 스캔 소리가 들리면 스캔한 위치로 달려와 촉수로 주변을 더듬어 플레이어를 찾습니다. 소리가 없어도 플레이어가 가까이 있으면 더듬기 시작하며, 촉수에 닿으면 멈춰서 휘둘러 공격합니다. 끝내 못 찾으면 다시 맵을 배회합니다. */
+/* [ 코드 설명 ] 눈이 없는 몬스터의 AI입니다. 시야 정보는 전혀 쓰지 않습니다. 평소에는 맵을 천천히 배회하다가 탐지기 스캔 소리가 들리면 스캔한 위치로 달려와 촉수로 주변을 더듬어 플레이어를 찾습니다. 소리가 없어도 플레이어가 가까이 있으면 더듬기 시작하며, 촉수에 닿으면 멈춰서 휘둘러 공격합니다. 끝내 못 찾으면 다시 맵을 배회합니다.
+   개편(GameBalance.monstersImmortal): 더듬는 중에도 범위 밖 발소리(달아나는 대원)는 따라가고(달리기보다 빠름), 맞힌 뒤 2~3초 멈추며, 스턴이 풀리면 쫓던 곳으로 다시 갑니다. */
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -60,11 +61,13 @@ namespace VoidLast.Monster
         NavMeshAgent agent;
         MonsterHealth health;
         MonsterStun stun;
+        MonsterChase chase;
         MaterialPropertyBlock colors;
         Segment[][] chains;
         FpsHealth strikeVictim;
         Vector3 home, noisePoint, gropeCenter, pendingScanPoint;
-        bool hasGoal, pendingScan, struck;
+        bool hasGoal, pendingScan, struck, resumeChase;
+        float strikeRecoveryNow;
         float nextSense, nextProximity, waitUntil, stateStart, gropeEnds, nextGropeStep, proximityBlockedUntil, strikeStart, pendingScanTime;
         int previousWander = -1;
 
@@ -96,6 +99,7 @@ namespace VoidLast.Monster
         {
             agent = GetComponent<NavMeshAgent>();
             health = GetComponent<MonsterHealth>();
+            chase = GetComponent<MonsterChase>();
             colors = new MaterialPropertyBlock();
             CacheTentacles();
         }
@@ -126,6 +130,7 @@ namespace VoidLast.Monster
         void Start()
         {
             home = transform.position;
+            if (chase == null) chase = GetComponent<MonsterChase>();   // MonsterHealth.Awake가 붙이므로 Awake 순서와 상관없이 여기서 다시 찾는다
             if (!NetworkProxy && !NavigationReady) Debug.LogError("BlindMonsterAI는 생성 위치에 구워진 NavMesh가 필요합니다.", this);
         }
 
@@ -136,6 +141,8 @@ namespace VoidLast.Monster
             {
                 if (stun != null && stun.IsStunned) return;
                 Change(Mode.Wander); nextProximity = nextSense = 0;
+                // 스턴이 풀려도 추격은 이어진다: 쫓던 소리(또는 쏜 곳)로 다시 간다
+                if (resumeChase) { resumeChase = false; HearAt(noisePoint); }
             }
 
             // 파동이 이 몬스터에 닿는 시간이 되면 스캔 소리를 '들은' 것으로 처리
@@ -195,9 +202,10 @@ namespace VoidLast.Monster
         }
 
         // 발소리: 더듬는 중에는 촉수 감각이 우선이라 무시한다 (가까운 대원은 더듬기가 직접 찾는다)
+        // 단, 더듬는 범위 밖에서 난 발소리(달아나는 대원)는 따라간다 → 달려서는 따돌릴 수 없다
         void OnMoveHeard(Vector3 origin, float radius)
         {
-            if (State == Mode.Grope) return;
+            if (State == Mode.Grope && Vector3.ProjectOnPlane(origin - transform.position, Vector3.up).magnitude <= proximitySenseRadius) return;
             OnGunHeard(origin, radius);
         }
 
@@ -206,6 +214,7 @@ namespace VoidLast.Monster
         {
             if (health.IsDead || State == Mode.Strike) return;
 
+            if (chase != null) chase.ContactNear(point);
             noisePoint = point;
             Change(Mode.Approach);
             stateStart = Time.time;
@@ -234,6 +243,7 @@ namespace VoidLast.Monster
                 var nearby = Nearest(proximitySenseRadius);
                 if (nearby != null)
                 {
+                    if (chase != null) chase.Contact(nearby);
                     gropeCenter = nearby.transform.position;
                     gropeEnds = Mathf.Max(gropeEnds, Time.time + 2f);
                 }
@@ -242,6 +252,7 @@ namespace VoidLast.Monster
                 var touched = Feel();
                 if (touched != null)
                 {
+                    if (chase != null) chase.Contact(touched);
                     gropeCenter = touched.transform.position;
                     gropeEnds = Mathf.Max(gropeEnds, Time.time + 3f);
                     BeginStrike(touched);
@@ -280,7 +291,7 @@ namespace VoidLast.Monster
             nextProximity = Time.time + 0.25f;
 
             var nearby = Nearest(proximitySenseRadius);
-            if (nearby != null) BeginGrope(nearby.transform.position);
+            if (nearby != null) { if (chase != null) chase.Contact(nearby); BeginGrope(nearby.transform.position); }
         }
 
         // ------------------------------------------------------------------ 촉수 공격
@@ -291,6 +302,7 @@ namespace VoidLast.Monster
             strikeVictim = victim;
             strikeStart = Time.time;
             struck = false;
+            strikeRecoveryNow = strikeRecovery;
         }
 
         void TickStrike()
@@ -300,7 +312,7 @@ namespace VoidLast.Monster
 
             if (!struck && t >= strikeWindup) { struck = true; DoStrike(); }
 
-            if (t >= strikeWindup + strikeRecovery)
+            if (t >= strikeWindup + strikeRecoveryNow)
             {
                 strikeVictim = null;
                 Change(Mode.Grope); // 공격 후에는 계속 그 주변을 더듬는다
@@ -318,6 +330,8 @@ namespace VoidLast.Monster
             {
                 strikeVictim.TakeDamage(damage); PlayLog.MonsterHit(gameObject, damage);
                 StrikesLanded++;
+                // 맞힌 뒤에는 공격 모션으로 2~3초 멈춰 있는다 (맞은 대원이 도망칠 틈)
+                if (GameBalance.Immortal) strikeRecoveryNow = Mathf.Max(strikeRecovery, GameBalance.RandomAttackPause());
             }
             Struck?.Invoke(this);
         }
@@ -448,13 +462,16 @@ namespace VoidLast.Monster
         // 눈이 없어도 맞은 방향은 느낀다 -> 그쪽으로 가서 더듬는다
         void OnHit(GameObject attacker, Vector3 position)
         {
-            if (State == Mode.Strike || State == Mode.Stunned) return;
+            if (State == Mode.Stunned) { noisePoint = position; resumeChase = true; return; }   // 스턴이 풀리면 쏜 곳으로 간다
+            if (State == Mode.Strike) return;
             HearAt(position);
         }
 
         public void BeginStun(MonsterStun effect)
         {
             if (health.IsDead || NetworkProxy) return;
+            if (State == Mode.Grope || State == Mode.Strike) { noisePoint = gropeCenter; resumeChase = true; }
+            else if (State == Mode.Approach) resumeChase = true;
             stun = effect; pendingScan = false; strikeVictim = null; struck = true;
             Change(Mode.Stunned); Stop();
             if (NavigationReady) { agent.velocity = Vector3.zero; agent.updateRotation = false; }

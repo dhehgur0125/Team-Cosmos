@@ -90,6 +90,7 @@ public static class PlayLog
     /// <summary>방장: 몬스터가 대원을 때렸을 때</summary>
     public static void MonsterHit(GameObject monster, float amount)
     {
+        VoidLast.Monster.MonsterChase.ReportDamage(monster, amount);   // 추격 기록 (학습형 추격 AI)
         if (_floor == null || amount <= 0) return;
         var kind = GameBalance.KindOf(monster);
         _floor.monsterDamage.TryGetValue(kind, out float v);

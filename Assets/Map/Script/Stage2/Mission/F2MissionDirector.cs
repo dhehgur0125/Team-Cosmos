@@ -285,11 +285,13 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
         return false;
     }
 
-    /// <summary>임무 소음: 같은 층의 쪼꼬미만 듣고 소리 난 곳으로 조사하러 온다</summary>
+    /// <summary>임무 소음: 같은 층의 쪼꼬미가 듣고 소리 난 곳으로 조사하러 온다.
+    /// 개편 규칙(쪼꼬미 없음)에서는 소리를 듣는 몬스터(촉수형·눈 없는 대형)에게도 알린다.</summary>
     void MissionNoise(MissionInteractable source, float radius)
     {
         if (source == null) return;
         Vector3 at = source.transform.position;
+        if (GameBalance.Immortal) GunNoise.Emit(at, radius);
         foreach (var m in FindObjectsByType<SmallMonsterAI>(FindObjectsSortMode.None))
         {
             Vector3 d = m.transform.position - at;

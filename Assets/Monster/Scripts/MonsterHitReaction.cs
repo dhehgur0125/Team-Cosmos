@@ -2,6 +2,7 @@
    총은 몬스터를 죽이는 도구가 아니라 도망칠 시간을 버는 도구라는 기획(몬스터 위협 강화 기획 제안 3)입니다.
    - 맞을 때마다: GameBalance의 hitSlowTo 비율 속도로 hitSlowSeconds 동안 (NavMeshAgent 속도에 곱함)
    - flinchWindow초 안에 flinchHits발 맞으면 flinchSeconds 동안 멈춤 (MonsterStun 사용, 공격도 취소). 그 뒤 flinchCooldown초는 다시 움찔 안 함
+   개편(GameBalance.monstersImmortal): 맞으면 종류별 stunSeconds 동안 스턴. 스턴이 끝난 뒤 stunResistSeconds 동안은 다시 멈추지 않고 잠깐 느려지기만 합니다.
    방장·혼자 실행에서만 동작합니다 (복제본은 AI가 꺼져 있고 위치는 서버에서 받음). MonsterHealth.Awake가 자동으로 붙입니다. */
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,7 +17,7 @@ namespace VoidLast.Monster
         NavMeshAgent agent;
         GameBalance.MonsterStats stats;
         bool hasStats;
-        float slowUntil, flinchReadyAt;
+        float slowUntil, flinchReadyAt, slowTo = 1f;
         float baseSpeed = -1f, appliedSpeed = -1f;
         readonly Queue<float> hits = new Queue<float>();
 
@@ -38,6 +39,25 @@ namespace VoidLast.Monster
         {
             if (!hasStats || health == null || health.IsDead || health.NetworkHitRedirect != null) return;
             float now = Time.time;
+
+            if (GameBalance.Immortal)
+            {
+                // 개편 규칙: 맞으면 멈춤(스턴). 스턴 중엔 아무 일 없고, 스턴이 끝난 뒤 저항 시간에는 잠깐 느려지기만 한다
+                var rules = GameBalance.Current;
+                var stunEffect = GetComponent<MonsterStun>();
+                if (stunEffect == null) stunEffect = gameObject.AddComponent<MonsterStun>();
+                if (stunEffect.IsStunned) return;
+                if (stunEffect.Resisting)
+                {
+                    slowTo = rules.resistSlowTo;
+                    slowUntil = Mathf.Max(slowUntil, now + rules.resistSlowSeconds);
+                    return;
+                }
+                if (stats.stunSeconds > 0 && stunEffect.Apply(stats.stunSeconds)) Flinches++;
+                return;
+            }
+
+            slowTo = stats.hitSlowTo;
             if (stats.hitSlowSeconds > 0) slowUntil = Mathf.Max(slowUntil, now + stats.hitSlowSeconds);
 
             if (stats.flinchHits <= 0 || stats.flinchSeconds <= 0) return;
@@ -61,7 +81,7 @@ namespace VoidLast.Monster
             if (agent == null || !agent.enabled) return;
             // AI가 속도를 새로 정했으면 그 값을 기준 속도로 삼는다
             if (!Mathf.Approximately(agent.speed, appliedSpeed)) baseSpeed = agent.speed;
-            float factor = hasStats && IsSlowed && health != null && !health.IsDead ? stats.hitSlowTo : 1f;
+            float factor = hasStats && IsSlowed && health != null && !health.IsDead ? slowTo : 1f;
             appliedSpeed = baseSpeed * factor;
             agent.speed = appliedSpeed;
         }
