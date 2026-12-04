@@ -149,6 +149,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
     public static event Action FloorCleared;
 
     readonly NetworkVariable<MissionState> _net = new NetworkVariable<MissionState>();
+    readonly HoldoutGrace _holdoutGrace = new HoldoutGrace();
     MissionState _offline;
     MissionState _shown;
     bool _shownInit;
@@ -253,11 +254,12 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
             {
                 bool guarded = false;
                 foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && fuelRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
-                s.fuelPaused = !guarded;
+                float allowedSeconds = _holdoutGrace.Advance(guarded, dt, GameBalance.Current.holdoutEmptyGraceSeconds);
+                s.fuelPaused = !guarded && _holdoutGrace.Remaining <= 0f;
                 if (_fuelAccum < s.fuelProgress) _fuelAccum = s.fuelProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 // 충전 중간에 밸브가 한 번 고장 난다: 고칠 때까지 충전이 멈춘다
                 if (!_valveBrokeOnce && _fuelAccum >= _valveBreakAt) { _valveBrokeOnce = true; s.valveBroken = true; }
-                if (guarded && !s.valveBroken) _fuelAccum = Mathf.Min(1f, _fuelAccum + dt / fuelSeconds);
+                if (allowedSeconds > 0f && !s.valveBroken) _fuelAccum = Mathf.Min(1f, _fuelAccum + allowedSeconds / fuelSeconds);
                 // 화면/네트워크용 값은 0.5% 단위로 끊어서 보낸다 (매 프레임 아주 작게 늘어나는 값을 반올림하면 0에 머무르므로 내림)
                 s.fuelProgress = _fuelAccum >= 1f ? 1f : Mathf.Floor(_fuelAccum * 200f) / 200f;
                 if (Time.time >= _nextNoise) { _nextNoise = Time.time + GameBalance.NextHoldoutNoise((1f - _fuelAccum) * fuelSeconds); MissionNoise(fuelPump, pumpNoiseRadius); }
@@ -356,6 +358,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
                 break;
             case MissionInteractable.Kind.FuelPump:
                 if (!objectives || s.fuel != 0 || s.module != 2) return;
+                _holdoutGrace.Reset(GameBalance.Current.holdoutEmptyGraceSeconds);
                 s.fuel = 1; s.fuelProgress = 0f; s.fuelPaused = false; s.valveBroken = false; _fuelAccum = 0f; _valveBrokeOnce = false;
                 _valveBreakAt = UnityEngine.Random.Range(valveBreakRange.x, valveBreakRange.y);
                 _nextNoise = Time.time + GameBalance.NextHoldoutNoise(fuelSeconds);
@@ -613,9 +616,9 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
         if (!_shown.lockdownLifted && s.lockdownLifted) { Toast("검역 봉쇄 해제 · <b>장비 작업실</b>로 가는 문이 열렸습니다"); PlayAt(quarantineConsole, _clankClip); }
         if (_shown.module == 0 && s.module == 1) { Toast("<color=#6EE7B7>" + s.carrier + "</color> 대원이 전력 모듈을 꺼냈습니다 · <color=#FCA5A5>금속음이 퍼집니다!</color> 중앙 화물창 리프트로 옮기세요"); PlayAt(powerModule, _clankClip); }
         if (_shown.module == 1 && s.module == 2) { Toast("전력 모듈을 1층으로 보냈습니다 · 이제 <b>연료 커플러</b>를 찾으세요 (위치는 판마다 달라요)"); PlayAt(cargoLift, _liftClip); }
-        if (_shown.fuel == 0 && s.fuel == 1) Toast("연료 공급 시작 · <color=#FCA5A5>펌프 소음이 퍼집니다!</color> 연료가 찰 때까지 연료 공급실을 지키세요");
+        if (_shown.fuel == 0 && s.fuel == 1) Toast("연료 공급 시작 · <color=#FCA5A5>펌프 소음이 퍼집니다!</color> 연료가 찰 때까지 연료 공급실을 지키세요 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
         if (_shown.fuel == 1 && s.fuel == 2) Toast("연료 공급 완료");
-        if (!_shown.fuelPaused && s.fuelPaused && s.fuel == 1) Toast("<color=#FCA5A5>연료 공급실에 아무도 없어 공급이 멈췄습니다</color>");
+        if (!_shown.fuelPaused && s.fuelPaused && s.fuel == 1) Toast("<color=#FCA5A5>연료 공급실에 아무도 없어 유예가 끝나 공급이 멈췄습니다</color>");
         if (!_shown.valveBroken && s.valveBroken)
         {
             Toast("<color=#FCA5A5>연료 밸브 고장!</color> 컨테이너 보관실의 밸브를 고칠 때까지 공급이 멈춥니다");

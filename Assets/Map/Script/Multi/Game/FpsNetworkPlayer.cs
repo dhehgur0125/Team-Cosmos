@@ -358,7 +358,9 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
     [Rpc(SendTo.Server)]
     void ScanRpc(Vector3 origin, float radius, float waveSpeed)
     {
-        ScanNoise.Emit(origin, radius, waveSpeed);
+        if (_healthComp == null || _healthComp.IsDead || StairSafeZone.Contains(transform.position)) return;
+        // Position/range are authoritative; visual scan range remains independent.
+        ScanNoise.Emit(transform.position, GameBalance.Current.scanNoiseRadius, float.IsFinite(waveSpeed) ? Mathf.Max(0, waveSpeed) : 0);
     }
 
     // ------------------------------------------------------------------ 사격 소리 → 서버 몬스터

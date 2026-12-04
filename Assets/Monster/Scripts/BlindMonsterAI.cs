@@ -145,6 +145,14 @@ namespace VoidLast.Monster
                 if (resumeChase) { resumeChase = false; HearAt(noisePoint); }
             }
 
+            if (chase != null && chase.Blocked)
+            {
+                pendingScan = false; resumeChase = false;
+                if (State != Mode.Wander) Change(Mode.Wander);
+                if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(wanderWait); }
+                if (!hasGoal && Time.time >= waitUntil) PickWanderPoint();
+                return;
+            }
             // 파동이 이 몬스터에 닿는 시간이 되면 스캔 소리를 '들은' 것으로 처리
             if (pendingScan && Time.time >= pendingScanTime)
             {
@@ -159,7 +167,7 @@ namespace VoidLast.Monster
                 case Mode.Wander:
                     SenseProximity();
                     if (State != Mode.Wander) break;
-                    if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + wanderWait * UnityEngine.Random.Range(0.6f, 1.4f); }
+                    if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(wanderWait) * UnityEngine.Random.Range(0.6f, 1.4f); }
                     if (!hasGoal && Time.time >= waitUntil) PickWanderPoint();
                     break;
 
@@ -184,7 +192,7 @@ namespace VoidLast.Monster
 
         void OnScanHeard(Vector3 origin, float radius, float waveSpeed)
         {
-            if (health.IsDead || State == Mode.Stunned) return;
+            if (NetworkProxy || health.IsDead || State == Mode.Stunned || Mathf.Abs(transform.position.y - origin.y) > 3.5f) return;
             float distance = Vector3.Distance(transform.position, origin);
             if (distance > radius) return;
 
@@ -212,9 +220,9 @@ namespace VoidLast.Monster
         // 소리가 난 위치(또는 맞은 방향)로 달려간다
         void HearAt(Vector3 point)
         {
-            if (health.IsDead || State == Mode.Strike) return;
+            if (NetworkProxy || health.IsDead || State == Mode.Strike) return;
 
-            if (chase != null) chase.ContactNear(point);
+            if (chase != null && !chase.ContactNear(point)) return;
             noisePoint = point;
             Change(Mode.Approach);
             stateStart = Time.time;
@@ -226,7 +234,7 @@ namespace VoidLast.Monster
         void BeginGrope(Vector3 center)
         {
             gropeCenter = center;
-            gropeEnds = Time.time + gropeDuration;
+            gropeEnds = Time.time + AdaptiveChaseDirector.SearchSeconds(gropeDuration);
             nextGropeStep = Time.time + 0.4f;
             GropeCount++;
             Change(Mode.Grope);
@@ -279,6 +287,7 @@ namespace VoidLast.Monster
         // 못 찾고 끝나면 다시 맵을 돌아다닌다
         void EndGrope()
         {
+            chase?.End(MonsterChase.EndReason.Lost);
             proximityBlockedUntil = Time.time + proximityCooldown;
             Change(Mode.Wander);
             waitUntil = Time.time + 1f;
@@ -298,6 +307,7 @@ namespace VoidLast.Monster
 
         void BeginStrike(FpsHealth victim)
         {
+            if (chase != null && !chase.Contact(victim)) return;
             Change(Mode.Strike);
             strikeVictim = victim;
             strikeStart = Time.time;
@@ -389,6 +399,7 @@ namespace VoidLast.Monster
 
         void PickWanderPoint()
         {
+            if (AdaptiveChaseDirector.PreparedPatrol(chase, agent, out var prepared) && MoveTo(prepared, wanderSpeed, 0.3f)) return;
             waitUntil = Time.time + 0.4f;
 
             if (wanderPoints != null && wanderPoints.Length > 0)
@@ -414,6 +425,8 @@ namespace VoidLast.Monster
 
         bool MoveTo(Vector3 point, float speed, float stopDistance, float sampleRange = 1.5f)
         {
+            if (chase != null && chase.Active && (State == Mode.Approach || State == Mode.Grope))
+            { var routed = chase.Route(point, agent); if ((routed-point).sqrMagnitude > 0.01f) stopDistance=0.3f; point=routed; }
             if (!NavigationReady || !NavMesh.SamplePosition(point, out var hit, sampleRange, agent.areaMask)) return false;
             var path = new NavMeshPath();
             if (!agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete) return false;

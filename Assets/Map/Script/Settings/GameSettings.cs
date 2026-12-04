@@ -7,6 +7,16 @@ using UnityEngine;
 /// </summary>
 public static class GameSettings
 {
+    public static bool LearningAI
+    {
+        get => PlayerPrefs.GetInt("VL_LearningAI", 1) != 0;
+        set { PlayerPrefs.SetInt("VL_LearningAI", value ? 1 : 0); Changed?.Invoke(); }
+    }
+    public static bool DemoStartFloor2
+    {
+        get => PlayerPrefs.GetInt("VL_DemoStartFloor2", 0) != 0;
+        set { PlayerPrefs.SetInt("VL_DemoStartFloor2", value ? 1 : 0); Changed?.Invoke(); }
+    }
     public enum Volume { Master, Music, Effects, Voice, Mic }
 
     static readonly string[] VolumeKeys = { "VL_Vol_Master", "VL_Vol_Music", "VL_Vol_Effects", "VL_Vol_Voice", "VL_Vol_Mic" };

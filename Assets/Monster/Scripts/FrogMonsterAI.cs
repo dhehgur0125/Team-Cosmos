@@ -169,6 +169,7 @@ namespace VoidLast.Monster
 
         void TickAmbush()
         {
+            if (chase != null && chase.Blocked) return;
             if (Time.time < armedAt || Time.time < nextSense) return;
             nextSense = Time.time + senseInterval;
             var seen = FindStanding();
@@ -208,6 +209,7 @@ namespace VoidLast.Monster
 
         void BeginWarn(FpsHealth victim, float time)
         {
+            if (chase != null && !chase.Contact(victim)) return;
             target = victim;
             if (chase != null) chase.Contact(victim);
             currentWarnTime = time;
@@ -269,6 +271,7 @@ namespace VoidLast.Monster
 
         void TickChase()
         {
+            if (chase != null && chase.Blocked) { BeginReturn(); return; }
             if (melee.IsBusy) { if (State != Mode.Attack) Set(Mode.Attack); agent.updateRotation = false; return; }   // 공격 중에는 MonsterMelee가 몸을 움직인다
             agent.updateRotation = true;
             if (State == Mode.Attack) Set(Mode.Chase);
@@ -294,9 +297,10 @@ namespace VoidLast.Monster
         void TickChaseBySight()
         {
             if (!NavigationReady || !ValidTarget(target)) { BeginReturn(); return; }
+            if (chase != null) target = chase.IsolatedVisible(vision, target);
             bool seen = vision.CanSee(target);
             if (seen) { lastSeen = Time.time; lastSeenPosition = target.transform.position; if (chase != null) chase.Contact(target); }
-            else if (Time.time - lastSeen >= GameBalance.Current.chaseLoseSeconds) { BeginReturn(); return; }
+            else if (Time.time - lastSeen >= AdaptiveChaseDirector.SearchSeconds(GameBalance.Current.chaseLoseSeconds)) { BeginReturn(); return; }
 
             if (seen && FlatDistance(target.transform.position) <= melee.AttackDistance && melee.TryStart(target)) { Stop(); Set(Mode.Attack); agent.updateRotation = false; return; }
             if (Time.time >= nextPath)
@@ -310,6 +314,7 @@ namespace VoidLast.Monster
 
         void BeginReturn()
         {
+            chase?.End(MonsterChase.EndReason.Lost);
             target = null;
             melee.Cancel();
             anchor = NearestFreeAnchor(transform.position);
@@ -348,11 +353,12 @@ namespace VoidLast.Monster
             for (int pass = 0; pass < 2 && best < 0; pass++)   // 빈 자리가 없으면 겹치더라도 가장 가까운 곳
                 for (int i = 0; i < anchorPositions.Length; i++)
                 {
+                    if (StairSafeZone.NearDoor(anchorPositions[i])) continue;
                     if (pass == 0 && TakenByOther(anchorPositions[i])) continue;
                     float distance = (anchorPositions[i] - from).sqrMagnitude;
                     if (distance < bestDistance) { best = i; bestDistance = distance; }
                 }
-            return best;
+            return best >= 0 ? best : Mathf.Clamp(anchor, 0, anchorPositions.Length - 1);
         }
 
         bool TakenByOther(Vector3 position)
@@ -394,6 +400,8 @@ namespace VoidLast.Monster
 
         bool MoveTo(Vector3 point, float speed, float stopDistance, float sampleRange)
         {
+            if (chase != null && chase.Active && State == Mode.Chase)
+            { var routed = chase.Route(point, agent, melee.AttackDistance); if ((routed-point).sqrMagnitude > 0.01f) stopDistance=0.3f; point=routed; }
             if (!NavigationReady || !NavMesh.SamplePosition(point, out var hit, sampleRange, agent.areaMask)) return false;
             var path = new NavMeshPath();
             if (!agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete) return false;
@@ -427,6 +435,7 @@ namespace VoidLast.Monster
 
         void OnHit(GameObject attacker, Vector3 position)
         {
+            if (chase != null && chase.Blocked) return;
             var shooter = attacker != null ? attacker.GetComponentInParent<FpsHealth>() : null;
             if (shooter == null || shooter.IsDead || StairSafeZone.Contains(shooter)) return;
             switch (State)

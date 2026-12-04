@@ -10,12 +10,12 @@ using VoidLast.Player;
 /// 3층(중앙 통제 구역) 임무 진행과 클리어 판정. 앞 단계를 해야 다음 단계가 열린다.
 ///
 /// 클리어 조건
-///  1. 서버 관리실(SW)에서 꺼진 서버 3대를 다시 켠다. 켤 때마다 소음이 쪼꼬미를 부른다.
+///  1. 서버 관리실(SW)에서 꺼진 서버 3대를 다시 켠다. 켤 때마다 소음이 청각형 몬스터를 부른다.
 ///     모두 켜면 보안실(NW) 문이 열리고 중앙 관제실(C)의 감시 화면이 켜진다.
 ///  2. 보안실에서 관리자 카드를 얻는다.
 ///  3. 관리자 카드로 함교(N) 문을 열고, 안에서 함선 상태를 확인한다.
-///  4. 데이터 보관실(S)에서 항로 데이터를 2분 동안 내려받는다. 살아 있는 대원이 데이터 보관실 안에 있어야 진행되고, 비우면 멈춘다.
-///     내려받는 소음이 쪼꼬미를 부른다. 중앙 관제실 감시 화면(F를 누르고 있는 동안)으로 몬스터 위치를 보고 무전으로 알려 줄 수 있다.
+///  4. 데이터 보관실(S)에서 항로 데이터를 2분 동안 내려받는다. 살아 있는 대원이 데이터 보관실 안에 있어야 진행되고, 비운 뒤 유예 시간이 지나면 멈춘다.
+///     내려받는 소음이 청각형 몬스터를 부른다. 중앙 관제실 감시 화면(F를 누르고 있는 동안)으로 몬스터 위치를 보고 무전으로 알려 줄 수 있다.
 ///  5. 격납고 관제실(NE)에서 항로 데이터를 전송한다 (1층 격납고 잠금 해제).
 ///  6. B 계단으로 내려간다 (StairDoorController, FloorTransition).
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
@@ -89,9 +89,9 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     [Header("규칙")]
     [Min(5f)] public float downloadSeconds = 120f;
     [Min(3f)] public float downloadNoiseInterval = 15f;
-    [Tooltip("내려받는 소음이 쪼꼬미에게 들리는 반경(m)")]
+    [Tooltip("내려받는 소음이 청각형 몬스터에게 들리는 반경(m)")]
     [Min(5f)] public float downloadNoiseRadius = 100f;
-    [Tooltip("서버를 켤 때 나는 소음이 쪼꼬미에게 들리는 반경(m)")]
+    [Tooltip("서버를 켤 때 나는 소음이 청각형 몬스터에게 들리는 반경(m)")]
     [Min(1f)] public float serverNoiseRadius = 30f;
 
     [Header("감시 화면 지도 (메뉴 6c가 맵 배치 파일에서 채운다)")]
@@ -114,6 +114,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
 
     readonly NetworkVariable<MissionState> _net = new NetworkVariable<MissionState>();
     readonly List<FpsHealth> _players = new List<FpsHealth>();
+    readonly HoldoutGrace _holdoutGrace = new HoldoutGrace();
     MissionState _offline, _shown;
     bool _shownInit, _statusShownOnce;
     float _downloadAccum;   // 판정 쪽에서만 쓰는 정밀 진행률 (네트워크로는 0.5% 단위 값만 보냄)
@@ -228,9 +229,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             {
                 bool guarded = false;
                 foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && dataRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
-                s.downloadPaused = !guarded;
+                float allowedSeconds = _holdoutGrace.Advance(guarded, dt, GameBalance.Current.holdoutEmptyGraceSeconds);
+                s.downloadPaused = !guarded && _holdoutGrace.Remaining <= 0f;
                 if (_downloadAccum < s.downloadProgress) _downloadAccum = s.downloadProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
-                if (guarded) _downloadAccum = Mathf.Min(1f, _downloadAccum + dt / downloadSeconds);
+                if (allowedSeconds > 0f) _downloadAccum = Mathf.Min(1f, _downloadAccum + allowedSeconds / downloadSeconds);
                 // 화면/네트워크용 값은 0.5% 단위로 끊어서 보낸다
                 s.downloadProgress = _downloadAccum >= 1f ? 1f : Mathf.Floor(_downloadAccum * 200f) / 200f;
                 if (Time.time >= _nextNoise) { _nextNoise = Time.time + GameBalance.NextHoldoutNoise((1f - _downloadAccum) * downloadSeconds); MissionNoise(routeDownload, downloadNoiseRadius); }
@@ -241,17 +243,11 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
         SetState(s);
     }
 
-    /// <summary>임무 소음: 쪼꼬미가 듣고 소리 난 곳으로 조사하러 온다</summary>
+    /// <summary>현재 청각형 몬스터에게 임무 소음을 전달한다.</summary>
     void MissionNoise(MissionInteractable source, float radius)
     {
         if (source == null) return;
-        Vector3 at = source.transform.position;
-        foreach (var m in FindObjectsByType<SmallMonsterAI>(FindObjectsSortMode.None))
-        {
-            Vector3 d = m.transform.position - at;
-            if (Mathf.Abs(d.y) > 3.5f || d.sqrMagnitude > radius * radius) continue;
-            m.HearNoise(at);
-        }
+        GunNoise.Emit(source.transform.position, radius);
     }
 
     // ================================================================== 상호작용 요청
@@ -310,7 +306,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
                 int bit = 1 << index;
                 if ((s.servers & bit) != 0) return;
                 s.servers |= (byte)bit;
-                MissionNoise(servers[index], serverNoiseRadius);   // 서버 팬 소리 → 쪼꼬미
+                MissionNoise(servers[index], serverNoiseRadius);   // 서버 팬 소리 → 청각형 몬스터
                 break;
             case MissionInteractable.Kind.BridgeDoor:
                 if (s.bridgeOpen || inventory == null || !inventory.HasItem(FarmingItemKind.AdminCard)) return;
@@ -323,6 +319,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
                 break;
             case MissionInteractable.Kind.RouteDownload:
                 if (!allOn || !s.statusChecked || s.download != 0) return;
+                _holdoutGrace.Reset(GameBalance.Current.holdoutEmptyGraceSeconds);
                 s.download = 1; s.downloadProgress = 0f; s.downloadPaused = false; _downloadAccum = 0f;
                 _nextNoise = Time.time + GameBalance.NextHoldoutNoise(downloadSeconds);
                 MissionNoise(routeDownload, downloadNoiseRadius);
@@ -582,10 +579,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             _hud.Toast("함선 상태 확인 · <b>데이터 보관실</b>에서 항로 데이터를 내려받으세요");
         }
         if (_shown.download == 0 && s.download == 1)
-            _hud.Toast("항로 데이터 내려받기 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> 끝날 때까지 데이터 보관실을 지키세요");
+            _hud.Toast("항로 데이터 내려받기 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> 끝날 때까지 데이터 보관실을 지키세요 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
         if (!_shown.downloadPaused && s.downloadPaused && s.download == 1)
         {
-            _hud.Toast("<color=#FCA5A5>데이터 보관실에 아무도 없어 내려받기가 멈췄습니다</color>");
+            _hud.Toast("<color=#FCA5A5>데이터 보관실에 아무도 없어 유예가 끝나 내려받기가 멈췄습니다</color>");
             if (routeDownload != null) PlayAt(routeDownload.transform.position, _alarmClip);
         }
         if (_shown.download == 1 && s.download == 2) _hud.Toast("항로 데이터 내려받기 완료 · <b>격납고 관제실</b>에서 전송하세요");

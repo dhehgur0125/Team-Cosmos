@@ -30,7 +30,7 @@ public class LobbyManager : MonoBehaviour
 
     [Header("설정")]
     [Tooltip("게임 시작 시 불러올 씬 (빌드 설정에 등록되어 있어야 함)")]
-    public string gameSceneName = "Stage2_Ship_2f";
+    public string gameSceneName = "Stage2_Ship_5f";
     [Range(2, 4)] public int defaultMaxPlayers = 4;
     [Tooltip("방 목록 자동 새로고침 간격(초)")]
     [Min(3f)] public float listRefreshInterval = 8f;
@@ -1311,6 +1311,7 @@ public class LobbyManager : MonoBehaviour
 
     async Task StartGameAsync()
     {
+        string selectedScene = FloorTransition.SceneFor(GameSettings.DemoStartFloor2 ? 2 : 5);
         if (_session == null || !_session.IsHost || _busy) return;
         var nm = NetworkManager.Singleton;
         if (nm == null || !nm.IsServer || nm.SceneManager == null)
@@ -1318,9 +1319,9 @@ public class LobbyManager : MonoBehaviour
             SetStatus("네트워크가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
             return;
         }
-        if (!Application.CanStreamedLevelBeLoaded(gameSceneName))
+        if (!Application.CanStreamedLevelBeLoaded(selectedScene))
         {
-            SetStatus($"'{gameSceneName}' 씬이 빌드 설정에 없어요.", true);
+            SetStatus($"'{selectedScene}' 씬이 빌드 설정에 없어요.", true);
             return;
         }
         if (_session.PlayerCount < MinPlayersToStart)
@@ -1354,11 +1355,12 @@ public class LobbyManager : MonoBehaviour
                 host.IsLocked = false;
                 host.SetProperty(KeyState, new SessionProperty("ingame", VisibilityPropertyOptions.Public));
                 await host.SavePropertiesAsync();
+                VoidLast.Monster.AdaptiveChaseDirector.NewGame();
                 Rejoin.ServerBeginGame();
                 Rejoin.NewToken();
 
                 if (chat != null) chat.SendSystem("게임을 시작합니다!");
-                var status = nm.SceneManager.LoadScene(gameSceneName, LoadSceneMode.Single);
+                var status = nm.SceneManager.LoadScene(selectedScene, LoadSceneMode.Single);
                 if (status != SceneEventProgressStatus.Started)
                 {
                     _gameStarting = false;

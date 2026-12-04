@@ -14,6 +14,29 @@ using VoidLast.Monster;
 [CreateAssetMenu(fileName = "GameBalance", menuName = "VOID LAST/Game Balance")]
 public sealed class GameBalance : ScriptableObject
 {
+    [Header("5단계: 학습형 추격 AI")]
+    [Tooltip("1~4층. 끄면 고정 AI로 비교합니다. 5층은 학습하지 않습니다.")]
+    public bool learningEnabled = true;
+    public bool learningShowDemoHud = true;
+    [Range(0,100)] public float learningFloor4Aggression = 35;
+    [Range(0,100)] public float learningFloor3Aggression = 45;
+    [Range(0,100)] public float learningFloor1Aggression = 65;
+    public Vector3 learningChaseInterval = new Vector3(40,20,8);
+    [Min(1)] public float learningAmbushSeconds = 8;
+    [Min(0)] public float learningListenSeconds = 1.5f;
+    [Range(0, 100)] public float learningAggression = 55;
+    [Range(0, 1)] public float learningExploration = 0.15f;
+    [Range(0, 1)] public float learningRate = 0.2f;
+    [Min(0.25f)] public float learningSampleSeconds = 1f;
+    [Min(1)] public float learningAloneDistance = 12f;
+    [Min(0)] public float learningQuickLossSeconds = 5f;
+    [Tooltip("공격성 0 / 50 / 100에서 순찰 대기 초")]
+    public Vector3 learningPatrolWait = new Vector3(12f, 6f, 2f);
+    [Tooltip("공격성 0 / 50 / 100에서 놓친 뒤 수색 초")]
+    public Vector3 learningSearchSeconds = new Vector3(8f, 15f, 25f);
+    [Min(0.5f)] public float learningFlankDistance = 3f;
+    [Min(0.5f)] public float learningSteerSeconds = 4f;
+
     public enum MonsterKind { Small, Frog, Tentacle, EyedLarge, BlindLarge, Unknown }
 
     [Serializable]
@@ -126,6 +149,7 @@ public sealed class GameBalance : ScriptableObject
     [Min(0.1f)] public float voiceReportInterval = 0.5f;
 
     [Header("버티기 임무 소음 (2~4층. 1층 점화 소음은 그대로)")]
+    [Min(0)] public float holdoutEmptyGraceSeconds = 10;
     [Min(5)] public float holdoutNoiseRadius = 30;
     [Min(3)] public float holdoutNoiseInterval = 35;
     [Tooltip("남은 시간이 이 초 이하면 아래 간격으로 더 자주 울린다")]
@@ -143,6 +167,7 @@ public sealed class GameBalance : ScriptableObject
     [Min(1)] public int scanPerBattery = 2;
     [Tooltip("스캐너를 다시 쓰기까지 (초)")]
     [Min(0)] public float scanCooldown = 20;
+    [Min(0)] public float scanNoiseRadius = 20;
     [Tooltip("스캔 한 번에 몬스터를 보여 주는 반경 (m, 벽 너머도)")]
     [Min(1)] public float scanMonsterRadius = 30;
     [Tooltip("몬스터를 보여 주는 시간 (초)")]

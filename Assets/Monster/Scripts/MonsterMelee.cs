@@ -64,6 +64,8 @@ namespace VoidLast.Monster
             if (GetComponent<MonsterStun>() is MonsterStun stun && stun.IsStunned) return false;
             if (IsBusy || health.IsDead || !NavigationReady || body == null || target == null || target.IsDead || !vision.CanSee(target)) return false;
             if (Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up).magnitude > attackStartDistance) return false;
+            var chase = GetComponent<MonsterChase>();
+            if (chase != null && !chase.Contact(target)) return false;
             victim = target; elapsed = 0; lungeBlocked = false; recoveryNow = attackRecoveryTime; struck.Clear(); DirectionLocked = false; IsBusy = true; Phase = AttackPhase.Windup; Swings++;
             previousUpdatePosition = agent.updatePosition; previousUpdateRotation = agent.updateRotation; ownsMovement = true;
             agent.isStopped = true; agent.ResetPath(); agent.velocity = Vector3.zero; agent.updatePosition = false; agent.updateRotation = false;

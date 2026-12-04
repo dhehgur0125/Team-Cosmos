@@ -15,7 +15,7 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class SettingsWindow : MonoBehaviour
 {
-    public enum Tab { Sound, Key, Graphic }
+    public enum Tab { Sound, Key, Graphic, Game }
 
     public static bool IsOpen => _open != null;
     /// <summary>이 프레임에 설정 창이 ESC를 썼다 (다른 메뉴가 같은 ESC로 또 반응하지 않게)</summary>
@@ -25,7 +25,7 @@ public sealed class SettingsWindow : MonoBehaviour
     Action _onClosed;
     Tab _tab;
     RectTransform _content;
-    readonly Button[] _tabButtons = new Button[3];
+    readonly Button[] _tabButtons = new Button[4];
     TextMeshProUGUI _message;
     float _messageUntil;
 
@@ -91,8 +91,8 @@ public sealed class SettingsWindow : MonoBehaviour
         var layout = tabs.gameObject.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = 12; layout.childControlWidth = layout.childControlHeight = true;
         layout.childForceExpandWidth = layout.childForceExpandHeight = true;
-        string[] names = { "Sound", "Key", "Graphic" };
-        for (int i = 0; i < 3; i++)
+        string[] names = { "Sound", "Key", "Graphic", "Game" };
+        for (int i = 0; i < 4; i++)
         {
             var t = (Tab)i;
             _tabButtons[i] = UiKit.NewButton(tabs, names[i], 26, () => ShowTab(t));
@@ -124,13 +124,14 @@ public sealed class SettingsWindow : MonoBehaviour
     {
         if (_listening != null) StopListening();
         _tab = tab;
-        for (int i = 0; i < 3; i++) UiKit.SetColor(_tabButtons[i], i == (int)tab ? LobbyStyle.Accent : LobbyStyle.ButtonDark);
+        for (int i = 0; i < 4; i++) UiKit.SetColor(_tabButtons[i], i == (int)tab ? LobbyStyle.Accent : LobbyStyle.ButtonDark);
         for (int i = _content.childCount - 1; i >= 0; i--) Destroy(_content.GetChild(i).gameObject);
         _keyLabels.Clear(); _keyButtons.Clear();
         _micTest = null;
         SetMessage("");
         if (tab == Tab.Sound) BuildSound();
         else if (tab == Tab.Key) BuildKeys();
+        else if (tab == Tab.Game) BuildGame();
         else BuildGraphic();
     }
 
@@ -138,6 +139,7 @@ public sealed class SettingsWindow : MonoBehaviour
     {
         if (_tab == Tab.Sound) GameSettings.ResetSound();
         else if (_tab == Tab.Key) { GameKeys.ResetAll(); GameSettings.ResetSensitivity(); }
+        else if (_tab == Tab.Game) { if (VoidLast.Monster.AdaptiveChaseDirector.Authority) { GameSettings.LearningAI = true; GameSettings.DemoStartFloor2 = false; } }
         else { GraphicsQuality.SetMode(GraphicsQuality.Mode.Auto); DisplaySettings.ResetAll(); }
         ShowTab(_tab);
         SetMessage("이 탭의 설정을 처음 값으로 되돌렸어요.", 3f);
@@ -301,6 +303,24 @@ public sealed class SettingsWindow : MonoBehaviour
             EscUsedFrame = Time.frameCount;
             Close();
         }
+    }
+
+    void BuildGame()
+    {
+        var list = VerticalList(_content, 18);
+        bool authority = VoidLast.Monster.AdaptiveChaseDirector.Authority;
+        ChoiceRow(list, "몬스터 AI", "온라인에서는 방장 설정이 적용됩니다", new[] { "학습 AI", "고정 AI" }, (authority ? GameSettings.LearningAI : VoidLast.Monster.AdaptiveChaseDirector.CurrentSnapshot()?.enabled ?? GameSettings.LearningAI) ? 0 : 1, i =>
+        {
+            if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장만 AI 방식을 바꿀 수 있어요.", 3f); return; }
+            GameSettings.LearningAI = i == 0; ShowTab(Tab.Game); SetMessage(i == 0 ? "학습 AI를 켰어요." : "고정 AI: 전술 학습과 난이도 적응을 껐어요.", 3f);
+        });
+        ChoiceRow(list, "게임 시작 층", "다음 게임부터 적용 · 방장이 선택", new[] { "5층부터", "2층 시연" }, GameSettings.DemoStartFloor2 ? 1 : 0, i =>
+        {
+            if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장이 시작 층을 정해요.", 3f); return; }
+            GameSettings.DemoStartFloor2 = i == 1; ShowTab(Tab.Game);
+        });
+        var info = UiKit.NewText(list, "<b>F8</b>  전술 점수·선택 횟수·최근 전술 화면 열기/닫기\n\n학습은 한 판 안에서만 이어집니다. 새 게임은 처음부터 시작합니다.\n고정 AI에서는 전술을 바꾸지 않습니다. 몬스터 종류별 시각·청각 특성은 유지됩니다.", 22, LobbyStyle.TextDim);
+        info.gameObject.AddComponent<LayoutElement>().preferredHeight = 220;
     }
 
     // ------------------------------------------------------------------ Graphic

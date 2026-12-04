@@ -135,6 +135,7 @@ namespace VoidLast.Player
             if (cabinet == null || OccupantOf(cabinetId) != null) return false;
             if ((transform.position - cabinet.OutsidePoint).sqrMagnitude > 3.2f * 3.2f) return false;
             SetCabinet(cabinetId);
+            VoidLast.Monster.AdaptiveChaseDirector.RecordHide(cabinetId);
             serverEnteredAt = Time.time;
             serverSealed = false;
             Notice(cabinet, true);

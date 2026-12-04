@@ -39,7 +39,7 @@ public static class PlayLog
     public static string Folder => Path.Combine(Application.persistentDataPath, "PlayLogs");
 
     /// <summary>로비에서: 다음 게임은 새 파일에 쓴다</summary>
-    public static void NewGame() { _file = null; _floor = null; }
+    public static void NewGame() { _file = null; _floor = null; VoidLast.Monster.AdaptiveChaseDirector.NewGame(); }
 
     /// <summary>층에 도착했을 때 (FloorTransition)</summary>
     public static void BeginFloor(int floor)
@@ -127,6 +127,7 @@ public static class PlayLog
                 sb.Append("시각,층,인원,걸린 시간(분),결과,받은 피해,죽음,쏜 총알,주운 탄알집,쓴 탄알집,주운 주사기,쓴 주사기");
                 foreach (var k in kinds) sb.Append(",피해:" + GameBalance.KindName(k));
                 foreach (var k in kinds) sb.Append(",쓰러뜨림:" + GameBalance.KindName(k));
+                sb.Append(VoidLast.Monster.AdaptiveChaseDirector.LogHeader());
                 sb.AppendLine();
             }
             sb.Append(DateTime.Now.ToString("HH:mm:ss")).Append(',').Append(f.floor).Append(',').Append(GameBalance.Players).Append(',')
@@ -135,6 +136,7 @@ public static class PlayLog
               .Append(f.ammoPicked).Append(',').Append(f.ammoUsed).Append(',').Append(f.syringePicked).Append(',').Append(f.syringeUsed);
             foreach (var k in kinds) { f.monsterDamage.TryGetValue(k, out float d); sb.Append(',').Append(Mathf.RoundToInt(d)); }
             foreach (var k in kinds) { f.monsterDowns.TryGetValue(k, out int d); sb.Append(',').Append(d); }
+            sb.Append(VoidLast.Monster.AdaptiveChaseDirector.LogValues());
             sb.AppendLine();
             // 엑셀에서 한글이 깨지지 않도록 처음 쓸 때 BOM을 붙인다
             File.AppendAllText(_file, sb.ToString(), new UTF8Encoding(header));

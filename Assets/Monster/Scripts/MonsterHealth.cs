@@ -96,7 +96,7 @@ namespace VoidLast.Monster
                 PlayLog.MonsterDowned(Kind);
                 Died?.Invoke();
             }
-            else Damaged?.Invoke(attacker, attacker != null ? attacker.transform.position : hitPoint);
+            else { GetComponent<MonsterChase>()?.ReportIncoming(attacker != null ? attacker.transform.position : hitPoint); Damaged?.Invoke(attacker, attacker != null ? attacker.transform.position : hitPoint); }
         }
 
         /// <summary>복제본 전용: 서버의 HP를 반영한다. 0이 되면 쓰러짐(Died), 0에서 다시 오르면 일어남(Revived) 이벤트를 낸다.</summary>

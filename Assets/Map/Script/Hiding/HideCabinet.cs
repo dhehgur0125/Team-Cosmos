@@ -121,6 +121,7 @@ namespace VoidLast.Player
         void ApplyLight(bool taken)
         {
             if (statusLight == null) return;
+            if (block == null) block = new MaterialPropertyBlock(); // editor reload may invoke OnEnable before Awake
             statusLight.GetPropertyBlock(block);
             block.SetColor("_EmissionColor", taken ? TakenColor : EmptyColor);
             statusLight.SetPropertyBlock(block);

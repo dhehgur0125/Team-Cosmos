@@ -20,6 +20,7 @@ namespace VoidLast.Monster
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => PulledOut = null;
 
+        bool blindSearch;
         State state;
         HideCabinet cabinet;
         FpsHiding target;
@@ -42,6 +43,16 @@ namespace VoidLast.Monster
             return hunter.Begin(cabinet, hiding);
         }
 
+        public static bool AssignSearch(GameObject monster, HideCabinet cabinet)
+        {
+            if (monster == null || cabinet == null) return false;
+            var chase = monster.GetComponent<MonsterChase>();
+            if (chase == null || !chase.Active || !chase.UsesLearning) return false;
+            var hunter = monster.GetComponent<CabinetHunter>();
+            if (hunter == null) hunter = monster.AddComponent<CabinetHunter>();
+            return hunter.Begin(cabinet, null);
+        }
+
         bool Begin(HideCabinet c, FpsHiding t)
         {
             if (state != State.Idle) return false;
@@ -50,13 +61,19 @@ namespace VoidLast.Monster
             health = GetComponent<MonsterHealth>();
             if (agent == null || !agent.enabled || !agent.isOnNavMesh) return false;
             if (stun != null && stun.IsStunned) return false;
+            if (!AdaptiveChaseDirector.Authority || StairSafeZone.NearDoor(c.transform.position)) return false;
+            if (!MonsterChase.SafeGoal(agent, c.MonsterPoint(agent.radius), out var destination)) return false;
+            var chase = GetComponent<MonsterChase>();
+            if (t != null && chase != null && !chase.Observe(c.OutsidePoint)) return false;
+            blindSearch = t == null;
             ai = FindAi();
             cabinet = c; target = t;
             speed = agent.speed; damage = 30f;
             if (GameBalance.TryGetStatsOf(GameBalance.KindOf(gameObject), out var stats)) { speed = stats.chaseSpeed; damage = stats.damage; }
             GetComponent<MonsterMelee>()?.Cancel();
             if (ai != null) ai.enabled = false;
-            point = c.MonsterPoint(agent.radius);
+            point = destination;
+            agent.stoppingDistance = 0.3f;
             if (NavMesh.SamplePosition(point, out var hit, 1.5f, NavMesh.AllAreas)) point = hit.position;
             agent.isStopped = false;
             agent.speed = speed;
@@ -81,11 +98,12 @@ namespace VoidLast.Monster
         void Update()
         {
             if (state == State.Idle) return;
+            if (blindSearch && !AdaptiveChaseDirector.Enabled) { End(); return; }
             if (health == null || health.IsDead || (stun != null && stun.IsStunned) || agent == null || !agent.enabled || !agent.isOnNavMesh) { End(); return; }
             if (state == State.Going)
             {
                 // 대원이 먼저 나왔으면(또는 사라졌으면) 원래 AI가 바로 이어서 쫓는다
-                if (target == null || cabinet == null || target.Cabinet != cabinet.id || Time.time > deadline) { End(); return; }
+                if (cabinet == null || (!blindSearch && (target == null || target.Cabinet != cabinet.id)) || Time.time > deadline) { End(); return; }
                 agent.speed = speed;
                 if (Time.time >= nextPath) { nextPath = Time.time + 0.5f; agent.SetDestination(point); }
                 Vector3 flat = point - transform.position; flat.y = 0f;
@@ -117,15 +135,19 @@ namespace VoidLast.Monster
             agent.isStopped = true;
             agent.velocity = Vector3.zero;
             Face(cabinet.OutsidePoint);
+            // Occupancy is checked ONLY after physically arriving and opening the cabinet.
+            cabinet.OpenFor(1.5f);
+            FloorTransition.Instance?.BroadcastCabinetInspection(cabinet.id);
+            if (blindSearch) target = FpsHiding.OccupantOf(cabinet.id);
             var victim = target != null ? target.Health : null;
-            target.ServerExit(true, gameObject);
+            if (target != null) target.ServerExit(true, gameObject);
             if (victim != null && !victim.IsDead)
             {
+                GetComponent<MonsterChase>()?.Contact(victim);
                 victim.TakeDamage(damage);
                 PlayLog.MonsterHit(gameObject, damage);
-                GetComponent<MonsterChase>()?.Contact(victim);
             }
-            PulledOut?.Invoke(gameObject, cabinet, victim);
+            if (victim != null) PulledOut?.Invoke(gameObject, cabinet, victim);
             Debug.Log("[Hide] " + name + "가 캐비닛 " + cabinet.id + "을 열어 대원을 끌어냄 (피해 " + damage + ")");
             pauseEnd = Time.time + (GameBalance.Immortal ? GameBalance.RandomAttackPause() : 2f);
             state = State.Opening;
@@ -142,7 +164,7 @@ namespace VoidLast.Monster
         {
             if (agent != null && agent.enabled && agent.isOnNavMesh) agent.isStopped = false;
             if (ai != null) ai.enabled = true;
-            state = State.Idle; cabinet = null; target = null;
+            state = State.Idle; cabinet = null; target = null; blindSearch = false;
         }
 
         void OnDisable() { if (state != State.Idle) End(); }

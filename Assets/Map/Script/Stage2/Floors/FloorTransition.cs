@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
+using Unity.Collections;
+using VoidLast.Monster;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VoidLast.Player;
@@ -114,10 +116,29 @@ public sealed class FloorTransition : NetworkBehaviour
     }
 
     // ------------------------------------------------------------------ 깬 층 (게임 도중 들어온 대원도 같은 기준으로 내려갈 수 있게 방장 값을 받는다)
+    public void BroadcastCabinetInspection(int cabinetId)
+    {
+        if (IsSpawned && IsServer) CabinetInspectionRpc(cabinetId);
+    }
+    [Rpc(SendTo.ClientsAndHost)]
+    void CabinetInspectionRpc(int cabinetId) { HideCabinet.Find(cabinetId)?.OpenFor(1.5f); }
+    readonly NetworkVariable<FixedString4096Bytes> _learningSnapshot = new NetworkVariable<FixedString4096Bytes>();
+    float _learningSyncAt;
+    void ReceiveLearning(FixedString4096Bytes previous, FixedString4096Bytes current) => AdaptiveChaseDirector.ReceiveSnapshot(current.ToString());
+    void SyncLearning()
+    {
+        if (!IsSpawned || !IsServer || Time.unscaledTime < _learningSyncAt) return;
+        _learningSyncAt = Time.unscaledTime + 1f;
+        string json = AdaptiveChaseDirector.SnapshotJson();
+        if (System.Text.Encoding.UTF8.GetByteCount(json) <= 4093) _learningSnapshot.Value = new FixedString4096Bytes(json);
+    }
     readonly NetworkVariable<byte> _clearedMask = new NetworkVariable<byte>();
 
     public override void OnNetworkSpawn()
     {
+        _learningSnapshot.OnValueChanged += ReceiveLearning;
+        ReceiveLearning(default, _learningSnapshot.Value);
+        SyncLearning();
         if (IsServer)
         {
             byte mask = 0;
@@ -131,7 +152,7 @@ public sealed class FloorTransition : NetworkBehaviour
         }
     }
 
-    public override void OnNetworkDespawn() { _clearedMask.OnValueChanged -= ApplyClearedMask; }
+    public override void OnNetworkDespawn() { _clearedMask.OnValueChanged -= ApplyClearedMask; _learningSnapshot.OnValueChanged -= ReceiveLearning; }
 
     static void ApplyClearedMask(byte previous, byte mask)
     {
@@ -381,6 +402,8 @@ public sealed class FloorTransition : NetworkBehaviour
         // 이 층을 기억: 내려가면 깬 층. 올라갈 때도 임무를 이미 깼으면 깬 층으로 기억
         var mission = FloorMission.Current;
         RememberFloor(!up || mission == null || mission.ExitUnlocked || FloorCarryOver.IsCleared(floor));
+        AdaptiveChaseDirector.PrepareDeparture(!up || mission != null && mission.ExitUnlocked);
+        _learningSyncAt = 0; SyncLearning();
         PlayLog.EndFloor(up ? "올라감" : "내려감");
         SetCutscene(true);
         SetPrompt("");
@@ -432,6 +455,7 @@ public sealed class FloorTransition : NetworkBehaviour
     void CancelMoveRpc()
     {
         Debug.LogWarning("[Floor] 층 이동 취소 (다음 층을 불러오지 못함)");
+        AdaptiveChaseDirector.CancelDeparture();
         _moving = false;
         _myReady = false; _myZone = -1;
         FloorCarryOver.Pending = false;
@@ -447,6 +471,7 @@ public sealed class FloorTransition : NetworkBehaviour
 
     void Update()
     {
+        SyncLearning();
         if (Time.unscaledTime >= _nextTrack)
         {
             _nextTrack = Time.unscaledTime + 1f;

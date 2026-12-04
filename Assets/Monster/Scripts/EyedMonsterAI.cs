@@ -74,11 +74,21 @@ namespace VoidLast.Monster
                 if (stun != null && stun.IsStunned) return;
                 targetVisible = false; nextSense = 0; Change(knowsLocation ? Mode.Investigate : Mode.Return);
             }
+            if (chase != null && chase.Blocked)
+            {
+                Target = null; targetVisible = knowsLocation = false; melee.Cancel();
+                if (State != Mode.Patrol) Change(Mode.Patrol);
+                if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(patrolWait); }
+                if (!hasGoal && Time.time >= waitUntil) PickPatrol(false);
+                return;
+            }
             if (Time.time >= nextSense)
             {
                 nextSense = Time.time + senseInterval;
                 if (Target != null && (Target.IsDead || !Target.isActiveAndEnabled || StairSafeZone.Contains(Target))) { Target = null; knowsLocation = false; }
                 var seen = vision.FindVisible(Target);
+                if (chase != null) seen = chase.IsolatedVisible(vision, seen);
+                if (seen != null && chase != null && !chase.Contact(seen)) seen = null;
                 targetVisible = seen != null;
                 if (seen != null) { Target = seen; LastKnownPosition = seen.transform.position; knowsLocation = true; if (chase != null) chase.Contact(seen); }
             }
@@ -89,14 +99,20 @@ namespace VoidLast.Monster
                 Change(Mode.Chase);
                 var close = vision.CanSee(Target) && FlatDistance(Target.transform.position) <= melee.AttackDistance ? Target : vision.FindVisible();
                 if (melee.TryStart(close)) { Change(Mode.Attack); Stop(); agent.updateRotation = false; return; }
-                if (Time.time >= nextPath) { nextPath = Time.time + 0.25f; MoveTo(LastKnownPosition, chaseSpeed, Mathf.Max(0.3f, melee.AttackDistance - 0.35f)); }
+                if (Time.time >= nextPath)
+                {
+                    nextPath = Time.time + 0.25f;
+                    Vector3 destination = chase != null ? chase.VisibleDestination(LastKnownPosition, agent, melee.AttackDistance) : LastKnownPosition;
+                    float stopDistance = (destination - LastKnownPosition).sqrMagnitude > 0.01f ? 0.3f : Mathf.Max(0.3f, melee.AttackDistance - 0.35f);
+                    MoveTo(destination, chaseSpeed, stopDistance);
+                }
                 return;
             }
             if (State == Mode.Chase || State == Mode.Attack) Change(knowsLocation ? Mode.Investigate : Mode.Return);
             switch (State)
             {
                 case Mode.Patrol:
-                    if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + patrolWait; }
+                    if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(patrolWait); }
                     if (!hasGoal && Time.time >= waitUntil) PickPatrol(false);
                     break;
                 case Mode.Investigate:
@@ -104,13 +120,13 @@ namespace VoidLast.Monster
                     else if (hasGoal && Arrived()) BeginSearch();
                     break;
                 case Mode.Search:
-                    if (Time.time >= searchEnds) { Target = null; knowsLocation = false; Change(Mode.Return); break; }
+                    if (Time.time >= searchEnds) { Target = null; knowsLocation = false; chase?.End(MonsterChase.EndReason.Lost); Change(Mode.Return); break; }
                     if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + 0.4f; }
                     if (!hasGoal && Time.time >= waitUntil) PickSearch();
                     break;
                 case Mode.Return:
                     if (!hasGoal) PickPatrol(true);
-                    if (hasGoal && Arrived()) { Change(Mode.Patrol); waitUntil = Time.time + patrolWait; }
+                    if (hasGoal && Arrived()) { Change(Mode.Patrol); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(patrolWait); }
                     break;
             }
         }
@@ -139,6 +155,7 @@ namespace VoidLast.Monster
         }
         void PickPatrol(bool nearest)
         {
+            if (AdaptiveChaseDirector.PreparedPatrol(chase, agent, out var prepared) && MoveTo(prepared, patrolSpeed, 0.3f)) return;
             if (patrolPoints == null || patrolPoints.Length == 0) { waitUntil = Time.time + 1; return; }
             if (patrolVisited == null || patrolVisited.Length != patrolPoints.Length) { patrolVisited = new bool[patrolPoints.Length]; BuildPatrolLinks(); }
             int chosen = nearest || previousPatrol < 0 ? NearestPatrol() : NextPatrol();
@@ -224,7 +241,7 @@ namespace VoidLast.Monster
             }
             return -1;
         }
-        void BeginSearch() { Change(Mode.Search); searchEnds = Time.time + searchDuration; }
+        void BeginSearch() { Change(Mode.Search); searchEnds = Time.time + AdaptiveChaseDirector.SearchSeconds(searchDuration); }
         void PickSearch()
         {
             waitUntil = Time.time + 0.5f;
@@ -239,6 +256,7 @@ namespace VoidLast.Monster
         }
         void OnHit(GameObject attacker, Vector3 position)
         {
+            if (chase != null && chase.Blocked) return;
             if (State == Mode.Stunned) return;
             if (Target != null && !Target.IsDead && vision.CanSee(Target)) return;
             var shooter = attacker != null ? attacker.GetComponent<FpsHealth>() : null;

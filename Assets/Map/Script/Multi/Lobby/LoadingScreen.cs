@@ -287,7 +287,7 @@ public sealed class LoadingScreen : MonoBehaviour
     void ShowTip()
     {
         _tipAt = Time.unscaledTime;
-        if (_tipText != null) _tipText.text = tips.Length > 0 ? "<color=#E0443A>TIP</color>   " + WithKeys(tips[_tip]) : "";
+        if (_tipText != null) _tipText.text = "<color=#E0443A>TIP</color>   " + (FloorCarryOver.Pending || (_tip % 2 == 0) ? VoidLast.Monster.AdaptiveChaseDirector.Hint : tips.Length > 0 ? WithKeys(tips[_tip]) : VoidLast.Monster.AdaptiveChaseDirector.Hint);
     }
 
     // ------------------------------------------------------------------ UI 만들기

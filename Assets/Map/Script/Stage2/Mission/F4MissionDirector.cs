@@ -15,8 +15,8 @@ using VoidLast.Player;
 ///   · 전력 셀 보관실(NE)의 전력 셀 3개를 보조 발전기실(C)의 발전기에 끼운다.
 ///     전력 셀은 무거워서 한 대원이 하나만 들 수 있고, 드는 동안 달리기·사격을 할 수 없다 (FpsInventory, FpsInput).
 ///   · 냉각 설비실(SW)과 배관 구역(S)의 냉각 밸브 2개를 연다.
-///  1. 발전기실 콘솔에서 발전기를 가동해 90초 지킨다. 살아 있는 대원이 발전기실 안에 있어야 진행되고, 비우면 멈춘다.
-///     중간에 한 번 고장 나면 공구를 가진 대원이 발전기를 고쳐야 이어진다. 15초마다 소음이 쪼꼬미를 부른다.
+///  1. 발전기실 콘솔에서 발전기를 가동해 90초 지킨다. 살아 있는 대원이 발전기실 안에 있어야 진행되고, 비운 뒤 유예 시간이 지나면 멈춘다.
+///     중간에 한 번 고장 나면 공구를 가진 대원이 발전기를 고쳐야 이어진다. 15초마다 소음이 청각형 몬스터를 부른다.
 ///  2. 배전실(NW)과 전력 제어실(N)의 스위치를 10초 안에 둘 다 올린다 (늦으면 다시 내려감). 살아 있는 대원이 한 명뿐이면 시간 제한이 없다.
 ///  3. A 계단으로 내려간다 (StairDoorController, FloorTransition).
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
@@ -80,7 +80,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
     [Tooltip("가동이 이 비율 사이 어딘가에 이르면 한 번 고장 난다")]
     public Vector2 breakRange = new Vector2(0.35f, 0.65f);
     [Min(3f)] public float noiseInterval = 15f;
-    [Tooltip("발전기 소음이 쪼꼬미에게 들리는 반경(m)")]
+    [Tooltip("발전기 소음이 청각형 몬스터에게 들리는 반경(m)")]
     [Min(5f)] public float noiseRadius = 100f;
     [Tooltip("스위치 한쪽을 올린 뒤 다른 쪽을 올려야 하는 시간(초). 대원이 한 명뿐이면 적용하지 않는다")]
     [Min(1f)] public float switchWindow = 10f;
@@ -92,6 +92,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
 
     readonly NetworkVariable<MissionState> _net = new NetworkVariable<MissionState>();
     readonly List<FpsHealth> _players = new List<FpsHealth>();
+    readonly HoldoutGrace _holdoutGrace = new HoldoutGrace();
     MissionState _offline, _shown;
     bool _shownInit, _brokeOnce;
     float _genAccum, _breakAt, _nextNoise, _switchTimer, _cooldown, _hold;
@@ -196,11 +197,12 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
             {
                 bool guarded = false;
                 foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && generatorRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
-                s.genPaused = !guarded;
+                float allowedSeconds = _holdoutGrace.Advance(guarded, dt, GameBalance.Current.holdoutEmptyGraceSeconds);
+                s.genPaused = !guarded && _holdoutGrace.Remaining <= 0f;
                 if (_genAccum < s.genProgress) _genAccum = s.genProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 // 가동 중간에 한 번 고장 난다: 공구로 고칠 때까지 멈춘다
                 if (!_brokeOnce && _genAccum >= _breakAt) { _brokeOnce = true; s.genBroken = true; }
-                if (guarded && !s.genBroken) _genAccum = Mathf.Min(1f, _genAccum + dt / generatorSeconds);
+                if (allowedSeconds > 0f && !s.genBroken) _genAccum = Mathf.Min(1f, _genAccum + allowedSeconds / generatorSeconds);
                 s.genProgress = _genAccum >= 1f ? 1f : Mathf.Floor(_genAccum * 200f) / 200f;   // 화면/네트워크용 값은 0.5% 단위
                 if (Time.time >= _nextNoise) { _nextNoise = Time.time + GameBalance.NextHoldoutNoise((1f - _genAccum) * generatorSeconds); MissionNoise(generator); }
                 if (_genAccum >= 1f) { s.generator = 2; s.genPaused = false; }
@@ -225,17 +227,11 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
         SetState(s);
     }
 
-    /// <summary>임무 소음: 쪼꼬미가 듣고 소리 난 곳으로 조사하러 온다</summary>
+    /// <summary>현재 청각형 몬스터에게 임무 소음을 전달한다.</summary>
     void MissionNoise(MissionInteractable source)
     {
         if (source == null) return;
-        Vector3 at = source.transform.position;
-        foreach (var m in FindObjectsByType<SmallMonsterAI>(FindObjectsSortMode.None))
-        {
-            Vector3 d = m.transform.position - at;
-            if (Mathf.Abs(d.y) > 3.5f || d.sqrMagnitude > noiseRadius * noiseRadius) continue;
-            m.HearNoise(at);
-        }
+        GunNoise.Emit(source.transform.position, noiseRadius);
     }
 
     // ================================================================== 상호작용 요청
@@ -301,6 +297,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
                 break;
             case MissionInteractable.Kind.GeneratorStart:
                 if (s.generator != 0 || !Fueled(s)) return;
+                _holdoutGrace.Reset(GameBalance.Current.holdoutEmptyGraceSeconds);
                 s.generator = 1; s.genProgress = 0f; s.genPaused = false; s.genBroken = false; _genAccum = 0f; _brokeOnce = false;
                 _breakAt = UnityEngine.Random.Range(breakRange.x, breakRange.y);
                 _nextNoise = Time.time + GameBalance.NextHoldoutNoise(generatorSeconds);
@@ -492,8 +489,8 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
             _hud.Toast("냉각 밸브 열림  " + Count(s.valves) + " / " + (valves != null ? valves.Length : 0));
             if (valves != null) for (int i = 0; i < valves.Length; i++) if (((s.valves ^ _shown.valves) & (1 << i)) != 0) PlayAt(valves[i], _clankClip);
         }
-        if (_shown.generator == 0 && s.generator == 1) _hud.Toast("발전기 가동 · <color=#FCA5A5>소음이 퍼집니다!</color> 끝날 때까지 발전기실을 지키세요");
-        if (!_shown.genPaused && s.genPaused && s.generator == 1) _hud.Toast("<color=#FCA5A5>발전기실에 아무도 없어 발전기가 멈췄습니다</color>");
+        if (_shown.generator == 0 && s.generator == 1) _hud.Toast("발전기 가동 · <color=#FCA5A5>소음이 퍼집니다!</color> 끝날 때까지 발전기실을 지키세요 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
+        if (!_shown.genPaused && s.genPaused && s.generator == 1) _hud.Toast("<color=#FCA5A5>발전기실에 아무도 없어 유예가 끝나 발전기가 멈췄습니다</color>");
         if (!_shown.genBroken && s.genBroken) { _hud.Toast("<color=#FCA5A5>발전기 고장!</color> 공구를 가진 대원이 발전기를 고칠 때까지 멈춥니다"); PlayAt(generator, _alarmClip); }
         if (_shown.genBroken && !s.genBroken && s.generator == 1) { _hud.Toast("발전기 수리 완료 · 가동을 이어 갑니다"); PlayAt(generator, _clankClip); }
         if (_shown.generator == 1 && s.generator == 2) _hud.Toast("발전기 가동 완료 · <b>배전실</b>과 <b>전력 제어실</b>의 스위치를 올리세요");

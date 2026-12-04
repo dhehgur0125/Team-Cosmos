@@ -324,7 +324,8 @@ private void Update()
         StartWave(origin, radius);
 
         // 눈 없는 몬스터에게 스캔 소리를 알린다 (파동이 닿는 시간에 맞춰 각자 반응)
-        ScanNoise.Emit(origin, noiseRadius, waveSpeed);
+        if (!StairSafeZone.Contains(origin))
+            ScanNoise.Emit(origin, GameBalance.Current.scanNoiseRadius, waveSpeed);
 
         var items = DetectableItem.All;
         for (int i = 0; i < items.Count; i++)

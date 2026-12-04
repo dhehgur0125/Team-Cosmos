@@ -139,6 +139,14 @@ namespace VoidLast.Monster
                 if (resumeChase) { resumeChase = false; HearAt(noisePoint); }
             }
 
+            if (chase != null && chase.Blocked)
+            {
+                pendingScan = false; resumeChase = false;
+                if (State != Mode.Patrol) Change(Mode.Patrol);
+                if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(patrolWait); }
+                if (!hasGoal && Time.time >= waitUntil) PickPatrolPoint();
+                return;
+            }
             // 스캔 파동이 이 몬스터에 닿는 시간이 되면 소리를 '들은' 것으로 처리
             if (pendingScan && Time.time >= pendingScanTime)
             {
@@ -160,7 +168,7 @@ namespace VoidLast.Monster
             switch (State)
             {
                 case Mode.Patrol:
-                    if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + patrolWait * Random.Range(0.6f, 1.4f); }
+                    if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + AdaptiveChaseDirector.PatrolWait(patrolWait) * Random.Range(0.6f, 1.4f); }
                     if (!hasGoal && Time.time >= waitUntil) PickPatrolPoint();
                     break;
 
@@ -170,7 +178,7 @@ namespace VoidLast.Monster
                     break;
 
                 case Mode.Search:
-                    if (Time.time >= searchEnds) { Change(Mode.Patrol); waitUntil = Time.time + 1f; break; }
+                    if (Time.time >= searchEnds) { chase?.End(MonsterChase.EndReason.Lost); Change(Mode.Patrol); waitUntil = Time.time + 1f; break; }
                     if (hasGoal && Arrived()) { Stop(); waitUntil = Time.time + Random.Range(1f, 2.5f); }
                     if (!hasGoal && Time.time >= waitUntil) PickSearchPoint();
                     break;
@@ -182,12 +190,12 @@ namespace VoidLast.Monster
         /// <summary>개편 규칙: 같은 층에서 난 소리는 거리와 상관없이 모두 듣는다</summary>
         bool HearsWholeFloor => GameBalance.Immortal;
 
-        // 스캔: 자기만의 거리(35m)로 듣고(개편 규칙에선 층 전체), 파동이 닿는 시간만큼 늦게 반응한다
+        // 스캔 소리는 설정된 반경까지만 듣는다. 층 전체 청각은 다른 소음의 기존 규칙이다.
         void OnScanHeard(Vector3 origin, float radius, float waveSpeed)
         {
             if (NetworkProxy || health.IsDead || State == Mode.Stunned) return;
             float distance = Vector3.Distance(transform.position, origin);
-            if (HearsWholeFloor ? Mathf.Abs(transform.position.y - origin.y) > floorTolerance : distance > scanHearRadius) return;
+            if (Mathf.Abs(transform.position.y - origin.y) > floorTolerance || distance > radius) return;
             SoundsHeard++;
             pendingScan = true;
             pendingScanPoint = origin;
@@ -209,7 +217,7 @@ namespace VoidLast.Monster
         public void HearAt(Vector3 point)
         {
             if (NetworkProxy || health.IsDead || State == Mode.Strike || State == Mode.Stunned) return;
-            if (chase != null) chase.ContactNear(point);
+            if (chase != null && !chase.ContactNear(point)) return;
             // 같은 곳에서 계속 나는 소리(발소리 0.4초마다)는 길을 매번 다시 찾지 않는다
             if (State == Mode.Investigate && hasGoal && (point - noisePoint).sqrMagnitude < 4f && Time.time - lastRepath < 1.5f) { noisePoint = point; stateStart = Time.time; return; }
             noisePoint = point;
@@ -226,7 +234,7 @@ namespace VoidLast.Monster
         {
             searchCenter = center;
             Change(Mode.Search);
-            searchEnds = Time.time + searchDuration;
+            searchEnds = Time.time + AdaptiveChaseDirector.SearchSeconds(searchDuration);
             waitUntil = Time.time + 0.8f;
         }
 
@@ -242,7 +250,7 @@ namespace VoidLast.Monster
         void BeginStrike(FpsHealth victim)
         {
             bool searching = State == Mode.Search || State == Mode.Investigate;
-            if (chase != null) chase.Contact(victim);
+            if (chase != null && !chase.Contact(victim)) return;
             Change(Mode.Strike);
             strikeVictim = victim;
             strikeStart = Time.time;
@@ -324,6 +332,7 @@ namespace VoidLast.Monster
 
         void PickPatrolPoint()
         {
+            if (AdaptiveChaseDirector.PreparedPatrol(chase, agent, out var prepared) && MoveTo(prepared, patrolSpeed, 0.3f)) return;
             waitUntil = Time.time + 0.5f;
             if (patrolPoints != null && patrolPoints.Length > 0)
             {
@@ -347,6 +356,8 @@ namespace VoidLast.Monster
 
         bool MoveTo(Vector3 point, float speed, float stopDistance, float sampleRange = 1.5f, bool allowPartial = false)
         {
+            if (chase != null && chase.Active && (State == Mode.Investigate || State == Mode.Search))
+            { var routed = chase.Route(point, agent); if ((routed-point).sqrMagnitude > 0.01f) stopDistance=0.3f; point=routed; }
             if (!NavigationReady || !NavMesh.SamplePosition(point, out var hit, sampleRange, agent.areaMask)) return false;
             var path = new NavMeshPath();
             if (!agent.CalculatePath(hit.position, path) || path.status == NavMeshPathStatus.PathInvalid) return false;

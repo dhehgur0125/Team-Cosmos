@@ -19,7 +19,7 @@ namespace VoidLast.Player
         /// <summary>멀티플레이: 다른 대원의 복제본이면 피해·회복을 직접 바꾸지 않고 주인 클라이언트에 전달한다.</summary>
         public Action<float> NetworkDamageRedirect;
         public Func<float, bool> NetworkHealRedirect;
-        bool deathHandled;
+        bool deathHandled, receivedNetworkHealth;
         /// <summary>연출(층 이동 등) 중에는 피해를 받지 않는다</summary>
         public static bool DamageBlocked;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -39,6 +39,7 @@ namespace VoidLast.Player
             if (NetworkDamageRedirect != null) { NetworkDamageRedirect(amount); return; }
             float previous = Current;
             Current = Mathf.Clamp(Current - amount, 0, maximumHealth);
+            if (previous > 0 && IsDead) VoidLast.Monster.AdaptiveChaseDirector.RecordDown();
             DamageTaken?.Invoke(previous - Current);
             Changed?.Invoke();
             if (IsDead) HandleDeath();
@@ -66,7 +67,10 @@ namespace VoidLast.Player
             value = Mathf.Clamp(value, 0, maximumHealth);
             if (Mathf.Approximately(value, Current)) return;
             if (deathHandled && value > 0) { ApplyRevive(value); return; }
+            bool diedNow = receivedNetworkHealth && Current > 0 && value <= 0;
+            receivedNetworkHealth = true;
             Current = value;
+            if (diedNow) VoidLast.Monster.AdaptiveChaseDirector.RecordDown();
             Changed?.Invoke();
             if (IsDead) HandleDeath();
         }
