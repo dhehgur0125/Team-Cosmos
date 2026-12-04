@@ -54,6 +54,9 @@ namespace VoidLast.MapTools
         [MenuItem("Tools/VOID LAST/Hiding/1b Place Hide Cabinets (3F)")]
         public static void PlaceMenu3() => Place(3);
 
+        [MenuItem("Tools/VOID LAST/Hiding/1c Place Hide Cabinets (4F)")]
+        public static void PlaceMenu4() => Place(4);
+
         static void Place(int floor)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogWarning("[HideCabinetSetup] play 중에는 실행할 수 없음"); return; }

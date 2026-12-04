@@ -153,8 +153,8 @@ namespace VoidLast.MapTools
             log.Add(StairCeilingSetup.BuildInOpenScene(floor));
             // 6h) 소품 충돌 정리 (벽·천장 살덩이 충돌 끄기 등, 메뉴 Optimize/Fix Prop Colliders And Faces와 같음)
             log.Add(PropCollisionFix.FixOpenScene());
-            // 6i) 숨는 캐비닛 (2층만, 메뉴 Hiding/1과 같음. 고치 자리보다 먼저 놓아 고치가 캐비닛과 겹치지 않게)
-            if (floor == 2) log.Add(HideCabinetSetup.BuildInOpenScene(floor));
+            // 6i) 숨는 캐비닛 (2·4층, 메뉴 Hiding/1·1c와 같음. 고치 자리보다 먼저 놓아 고치가 캐비닛과 겹치지 않게)
+            if (floor == 2 || floor == 4) log.Add(HideCabinetSetup.BuildInOpenScene(floor));
             // 6j) 5층 배우는 층: 몬스터 빼기 + 캐비닛 + 몬스터 정보 종이 4장 (메뉴 6g와 같음)
             if (floor == 5) log.Add(F5TutorialSetup.BuildInOpenScene());
 

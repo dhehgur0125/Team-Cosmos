@@ -2,6 +2,7 @@
 // 메뉴: Tools/VOID LAST/Multiplayer/6e Build F4 Mission (4층 씬에만 적용. 다시 실행하면 지우고 다시 만든다)
 // 층 씬을 메뉴 9로 다시 나눌 때도 4층에 함께 실행된다 (FloorSceneBuilder).
 // 장치를 놓는 도우미는 F3MissionSetup의 것을 같이 쓴다.
+// 몬스터만 바꿀 땐 6e2 Update F4 Monsters (임무 장치·팀원 수정은 그대로 둠).
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
@@ -108,7 +109,38 @@ namespace VoidLast.MapTools
             return "F4 mission: " + string.Join(" | ", log);
         }
 
-        /// <summary>맵에 표시된 자리: 촉수형 1(배관 구역 주변) + 쪼꼬미 1(정비 작업장 주변)</summary>
+        /// <summary>
+        /// 몬스터만 다시 놓는다 (임무 장치·팀원 수정은 그대로). 4층 씬을 열어 "F4 Mission/Monsters"만 바꾸고 저장.
+        /// 개편 11-가: 4층 배치표 = 촉수형 1 + 눈 있는 대형 1
+        /// </summary>
+        [MenuItem("Tools/VOID LAST/Multiplayer/6e2 Update F4 Monsters (Keep Mission)")]
+        public static string UpdateMonsters()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return "play 중에는 실행할 수 없음";
+            var scene = EditorSceneManager.OpenScene(FloorSceneBuilder.ScenePath(4), OpenSceneMode.Single);
+            string s = scene.name + ": " + UpdateMonstersInOpenScene();
+            StairDoorSetup.SaveWithNetworkHashes(scene);
+            Debug.Log("[F4MissionSetup] " + s);
+            return s;
+        }
+
+        /// <summary>지금 열려 있는 4층 씬의 몬스터만 다시 놓는다. 저장은 하지 않음</summary>
+        public static string UpdateMonstersInOpenScene()
+        {
+            F3MissionSetup.UseFloor(4, "F4_Power");
+            var multi = GameObject.Find(MultiplayerSetup.MultiRootName);
+            var root = multi != null ? multi.transform.Find(RootName) : null;
+            if (root == null) throw new InvalidOperationException("4층 임무(F4 Mission)가 없음 → 먼저 6e Build F4 Mission");
+            var old = root.Find("Monsters");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            Physics.SyncTransforms();
+            return PlaceMonsters(root);
+        }
+
+        /// <summary>
+        /// 촉수형 1(배관 구역 주변, 맵 표시 자리) + 눈 있는 대형 1(북쪽 전력 구역 순찰: 전력 셀 보관실 → 정비 입구 → 전력 제어실 → 배전실).
+        /// 쪼꼬미는 개편 뒤 쓰지 않으므로 놓지 않는다.
+        /// </summary>
         static string PlaceMonsters(Transform root)
         {
             var monsters = new GameObject("Monsters").transform;
@@ -124,14 +156,28 @@ namespace VoidLast.MapTools
             }
             else log.Add("blind: NavMesh 위치를 찾지 못함");
 
-            var search = F3MissionSetup.Points(monsters, "Small Search", MarkerPoints("F4_Monster_SmallScout", new Vector2(47, 28)));
-            if (search.Count > 0)
+            // 눈 있는 대형: 북쪽 절반을 돈다 (촉수형은 남쪽 배관 구역). 발전기실(버티기 방)은 C-E 복도로 스쳐 지나감
+            var patrol = F3MissionSetup.Points(monsters, "Eyed Patrol", new[]
             {
-                var small = F3MissionSetup.Spawn(monsters, "VOID_LAST_SmallMonster", search[0].position, 0f);
-                F3MissionSetup.SetArray(small.GetComponent<SmallMonsterAI>(), "searchPoints", search);
-                log.Add("small search=" + search.Count);
+                new Vector2(35, -52),   // 전력 셀 보관실
+                new Vector2(37, -38),   // 보관실 → 정비 입구 복도
+                new Vector2(38, -26),   // 정비 입구
+                new Vector2(24, -15),   // C-E 복도 (발전기실 동쪽)
+                new Vector2(7, -32),    // 전력 제어실
+                new Vector2(-10, -22),  // 제어실 → 배전실 복도
+                new Vector2(-25, -22),  // 배전실
+            });
+            var grid = new List<Vector2>();
+            for (int x = -64; x <= 64; x += 6) for (int z = -60; z <= 46; z += 6) grid.Add(new Vector2(x, z));
+            var search = F3MissionSetup.Points(monsters, "Eyed Search", grid.ToArray());
+            if (patrol.Count > 0)
+            {
+                var eyed = F3MissionSetup.Spawn(monsters, "VOID_LAST_EyedLargeMonster", patrol[0].position, 0f);
+                F3MissionSetup.SetArray(eyed.GetComponent<EyedMonsterAI>(), "patrolPoints", patrol);
+                F3MissionSetup.SetArray(eyed.GetComponent<EyedMonsterAI>(), "searchPoints", search);
+                log.Add("eyed patrol=" + patrol.Count + " search=" + search.Count);
             }
-            else log.Add("small: NavMesh 위치를 찾지 못함");
+            else log.Add("eyed: NavMesh 위치를 찾지 못함");
             return "monsters: " + string.Join(", ", log);
         }
 
