@@ -12,6 +12,12 @@ public static class GameSettings
         get => PlayerPrefs.GetInt("VL_LearningAI", 1) != 0;
         set { PlayerPrefs.SetInt("VL_LearningAI", value ? 1 : 0); Changed?.Invoke(); }
     }
+    /// <summary>학습 AI에서 판 결과로 공격성(난이도)을 올리고 내리는지. 끄면 전술 학습만 하고 공격성은 층 시작값 그대로 (8단계 비교 시험용)</summary>
+    public static bool AdaptiveDifficulty
+    {
+        get => PlayerPrefs.GetInt("VL_AdaptiveDifficulty", 1) != 0;
+        set { PlayerPrefs.SetInt("VL_AdaptiveDifficulty", value ? 1 : 0); Changed?.Invoke(); }
+    }
     public static bool DemoStartFloor2
     {
         get => PlayerPrefs.GetInt("VL_DemoStartFloor2", 0) != 0;

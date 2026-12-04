@@ -1,5 +1,6 @@
-// 3층(중앙 통제 구역) 임무 장치·잠긴 문·관리자 카드·몬스터 배치
-// 메뉴: Tools/VOID LAST/Multiplayer/6c Build F3 Mission (3층 씬에만 적용. 다시 실행하면 지우고 다시 만든다)
+// 3층(중앙 통제 구역) 임무 장치·잠긴 문·차단기·몬스터 배치 (9단계 "관제와 현장")
+// 메뉴: Tools/VOID LAST/Multiplayer/6c Build F3 Mission (3층 씬에만 적용. 다시 실행하면 지우고 다시 만든다 — 팀원이 손본 배치가 사라지므로 주의)
+// 메뉴: Tools/VOID LAST/Multiplayer/6c2 Upgrade F3 Mission (9단계) — 지금 씬을 그대로 두고 9단계에 필요한 것만 고친다 (여러 번 실행해도 같음)
 // 층 씬을 메뉴 9로 다시 나눌 때도 3층에 함께 실행된다 (FloorSceneBuilder).
 #if UNITY_EDITOR
 using System;
@@ -58,7 +59,6 @@ namespace VoidLast.MapTools
             UseFloor(3, "F3_Control");
             var multi = GameObject.Find(MultiplayerSetup.MultiRootName);
             if (multi == null) throw new InvalidOperationException("먼저 Multiplayer 설정을 실행하세요");
-            if (F2MissionItemAssets.Load(FarmingItemKind.AdminCard) == null) F2MissionItemAssets.BuildAdminCard();
             var old = multi.transform.Find(RootName);
             if (old != null) Object.DestroyImmediate(old.gameObject);
             var root = new GameObject(RootName).transform;
@@ -77,27 +77,18 @@ namespace VoidLast.MapTools
                 Wrap(root, "Server 3", "P_Server_01", -30.7f, -57.5f, serverRoom, lamp, MissionInteractable.Kind.ServerRack, "서버 다시 켜기", 3f, 2),
             };
 
-            // 2) 보안실 (x -43~-27, z 18~38): 서버를 모두 켜면 열리는 문 2개 (서쪽 복도 문, 북쪽 정비 통로 문) + 책상 위 관리자 카드
+            // 2) 보안실 (x -43~-27, z 18~38): 서버를 모두 켜면 열리는 문 2개 (서쪽 복도 문, 북쪽 정비 통로 문)
             var securityDoors = new[]
             {
                 Door(root, "Security Door W", new Vector3(-43f, Floor, 29f), false, MissionInteractable.Kind.SecurityDoor, 0),
                 Door(root, "Security Door Maint", new Vector3(-38f, Floor, 38f), true, MissionInteractable.Kind.SecurityDoor, 1),
             };
-            //    카드는 동쪽 벽 책상 위, 의자에 가려지지 않는 앞쪽 가장자리에 둔다
-            var card = Item(root, FarmingItemKind.AdminCard, "Admin Card", new Vector3(-28.15f, 0, 26.9f), true);
-            log.Add("card y=" + card.transform.position.y.ToString("F2"));
-
-            // 3) 함교 (x -18~6, z 20~38): 관리자 카드로 여는 문 2개 (동쪽, 북쪽) + 함선 상태 화면
+            // 3) 함교 (x -18~6, z 20~38): 레버 두 개를 동시에 당겨 여는 문 2개 (동쪽, 북쪽) + 함선 상태 화면
             var bridgeDoors = new[]
             {
                 Door(root, "Bridge Door E", new Vector3(6f, Floor, 28f), false, MissionInteractable.Kind.BridgeDoor, 0),
                 Door(root, "Bridge Door N", new Vector3(-3f, Floor, 38f), true, MissionInteractable.Kind.BridgeDoor, 1),
             };
-            foreach (var d in bridgeDoors)
-            {
-                var info = d.leaf.parent.GetComponent<MissionInteractable>();
-                info.actionLabel = "관리자 카드로 함교 문 열기"; info.holdSeconds = 1.5f;
-            }
             var status = Wrap(root, "Bridge Status Display", "P_Holo_Display_02", -17.6f, 31.9f, new Vector3(-6f, Floor, 29f), lamp,
                 MissionInteractable.Kind.BridgeStatus, "함선 상태 확인", 2f, 0);
 
@@ -140,8 +131,129 @@ namespace VoidLast.MapTools
             // 9) 몬스터
             log.Add(PlaceMonsters(root));
 
+            // 10) 9단계: 레버 안내 · 차단기 · 규칙 값
+            log.Add(UpgradeInOpenScene());
+
             foreach (var d in new[] { servers[0], servers[1], servers[2], status, download, monitor, uplink }) log.Add(d.name + " @" + d.transform.position.ToString("F1"));
             return "F3 mission: " + string.Join(" | ", log);
+        }
+
+        // ================================================================== 9단계 업그레이드 (씬을 다시 만들지 않고 고친다)
+        [MenuItem("Tools/VOID LAST/Multiplayer/6c2 Upgrade F3 Mission (9단계)")]
+        public static string Upgrade()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return "play 중에는 실행할 수 없음";
+            var scene = EditorSceneManager.OpenScene(FloorSceneBuilder.ScenePath(3), OpenSceneMode.Single);
+            string s = scene.name + ": " + UpgradeInOpenScene();
+            StairDoorSetup.SaveWithNetworkHashes(scene);
+            Debug.Log("[F3MissionSetup] " + s);
+            return s;
+        }
+
+        /// <summary>
+        /// 열려 있는 3층 씬을 9단계 규칙에 맞춘다. 여러 번 실행해도 결과가 같다. 저장은 하지 않음.
+        /// 관리자 카드 삭제 · 함교 문 = 레버 · 차단기 6개 · 몬스터 표(촉수 1, 개구리 1, 눈 있는 대형 1) · 씬에 저장된 규칙 값
+        /// </summary>
+        public static string UpgradeInOpenScene()
+        {
+            UseFloor(3, "F3_Control");
+            var multi = GameObject.Find(MultiplayerSetup.MultiRootName);
+            var root = multi != null ? multi.transform.Find(RootName) : null;
+            var dir = root != null ? root.GetComponentInChildren<F3MissionDirector>(true) : null;
+            if (dir == null) throw new InvalidOperationException("3층 임무(F3 Mission)가 없음 — 먼저 6c Build F3 Mission");
+            var log = new List<string>();
+            Physics.SyncTransforms();
+
+            var card = root.Find("Admin Card");
+            if (card != null) { Object.DestroyImmediate(card.gameObject); log.Add("관리자 카드 삭제"); }
+
+            foreach (var d in dir.bridgeDoors)
+            {
+                if (d == null || d.leaf == null) continue;
+                var info = d.leaf.parent.GetComponent<MissionInteractable>();
+                info.actionLabel = "함교 문 레버 당기기"; info.holdSeconds = 0.2f;
+                EditorUtility.SetDirty(info);
+            }
+
+            // 차단기: 중앙(C)·입구(W)·서버실(SW)·보안 출입실(E)·데이터 보관실(S)·관측실(SE) 벽에 하나씩
+            var old = root.Find("Breakers");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var group = new GameObject("Breakers").transform;
+            group.SetParent(root, false);
+            var lamp = F2MissionSetup.LampMaterial();
+            var near = new[] { new Vector2(18, -4), new Vector2(-31, -14), new Vector2(-40, -44), new Vector2(46, -21), new Vector2(-9, -56), new Vector2(36, -46) };
+            string[] rooms = { "C", "W", "SW", "E", "S", "SE" };
+            var breakers = new List<MissionInteractable>();
+            for (int i = 0; i < near.Length; i++)
+            {
+                var b = Breaker(group, "Breaker " + rooms[i], near[i], lamp);
+                if (b == null) { log.Add("차단기 " + rooms[i] + ": 벽 자리 없음"); continue; }
+                b.index = breakers.Count;
+                breakers.Add(b);
+            }
+            dir.breakers = breakers.ToArray();
+            log.Add("차단기 " + breakers.Count + "개");
+
+            // 씬에 저장된 예전 값 (새 필드는 코드 기본값을 그대로 씀)
+            dir.serverNoiseRadius = 20f;
+            dir.bridgeStatusText = F3MissionDirector.DefaultStatusText;
+            EditorUtility.SetDirty(dir);
+
+            log.Add(RebalanceMonsters(root));
+            return string.Join(" | ", log);
+        }
+
+        /// <summary>벽 앞 빈 바닥에 차단기함을 세운다 (near에서 가까운 곳부터). 못 찾으면 null</summary>
+        static MissionInteractable Breaker(Transform parent, string name, Vector2 near, Material lamp)
+        {
+            var dirs = new[] { Vector3.forward, Vector3.back, Vector3.right, Vector3.left };
+            for (float r = 0f; r <= 7f; r += 1f)
+                for (int k = 0; k < Mathf.Max(1, (int)(r * 6)); k++)
+                {
+                    float a = k * Mathf.PI * 2f / Mathf.Max(1, (int)(r * 6));
+                    var from = new Vector3(near.x + Mathf.Cos(a) * r, Floor + 1.1f, near.y + Mathf.Sin(a) * r);
+                    foreach (var d in dirs)
+                    {
+                        if (!Physics.Raycast(from, d, out var wall, 2.5f, ~0, QueryTriggerInteraction.Ignore) || Mathf.Abs(wall.normal.y) > 0.2f) continue;
+                        var n = new Vector3(wall.normal.x, 0, wall.normal.z).normalized;
+                        var at = new Vector3(wall.point.x, Floor, wall.point.z) + n * 0.7f;
+                        if (StairSafeZone.NearDoor(at) || Mathf.Abs(at.x) > 40.5f && Mathf.Abs(at.z) < 10f) continue;
+                        var rot = Quaternion.LookRotation(n);
+                        if (Physics.CheckBox(at + Vector3.up * 1.15f, new Vector3(0.75f, 1f, 0.62f), rot, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        if (!NavMesh.SamplePosition(at + n * 1.3f, out var front, 0.6f, NavMesh.AllAreas) || Mathf.Abs(front.position.y - Floor) > 0.4f) continue;
+                        var device = Place(parent, name, "P_Electric_Battery_01", at, rot.eulerAngles.y, at + n * 3f, lamp, MissionInteractable.Kind.Breaker, "차단기 올리기", 2f);
+                        var obstacle = device.gameObject.AddComponent<NavMeshObstacle>();   // 몬스터가 상자를 뚫고 지나가지 않게 (실행 중 길 찾기에서 파냄)
+                        obstacle.carving = true; obstacle.shape = NavMeshObstacleShape.Box;
+                        obstacle.center = new Vector3(0, 1.05f, 0); obstacle.size = new Vector3(1.4f, 2.1f, 1.2f);
+                        return device;
+                    }
+                }
+            return null;
+        }
+
+        /// <summary>9단계 몬스터 표: 쪼꼬미와 개구리 1(함교 쪽)을 빼고 촉수 몬스터 1을 남쪽에 둔다 (이미 맞으면 그대로)</summary>
+        static string RebalanceMonsters(Transform root)
+        {
+            var monsters = root.Find("Monsters");
+            if (monsters == null) return "monsters: 묶음 없음";
+            var log = new List<string>();
+            foreach (var name in new[] { "VOID_LAST_SmallMonster", "Small Search", "VOID_LAST_FrogMonster (Frog 1)", "Frog 1 Ambush Points" })
+            {
+                var t = monsters.Find(name);
+                if (t != null) { Object.DestroyImmediate(t.gameObject); log.Add("삭제 " + name); }
+            }
+            if (monsters.GetComponentInChildren<BlindMonsterAI>(true) == null) log.Add(Tentacle(monsters));
+            return "monsters: " + (log.Count > 0 ? string.Join(", ", log) : "그대로");
+        }
+
+        /// <summary>촉수 몬스터: 통제 구역 입구에서 시작해 서버실·데이터 보관실·중앙 관제실을 떠돈다 (소리를 듣고 온다)</summary>
+        static string Tentacle(Transform monsters)
+        {
+            var wander = Points(monsters, "Blind Wander", new[] { new Vector2(-23, -30), new Vector2(-32, -50), new Vector2(-1, -50), new Vector2(7, -12) });
+            if (wander.Count == 0) return "tentacle: NavMesh 위치를 찾지 못함";
+            var blind = Spawn(monsters, "VOID_LAST_BlindMonster", wander[0].position, 0f);
+            SetArray(blind.GetComponent<BlindMonsterAI>(), "wanderPoints", wander);
+            return "tentacle wander=" + wander.Count;
         }
 
         // ================================================================== 장치
@@ -280,7 +392,7 @@ namespace VoidLast.MapTools
         }
 
         // ================================================================== 몬스터
-        /// <summary>눈 있는 대형 1(중앙 관제실, 동쪽 구역 순찰) + 쪼꼬미 1(데이터 보관실) + 개구리 2(복도 천장 매복)</summary>
+        /// <summary>눈 있는 대형 1(중앙 관제실, 동쪽 구역 순찰) + 촉수 1(남쪽 방들) + 개구리 1(B 계단으로 가는 복도 천장 매복)</summary>
         static string PlaceMonsters(Transform root)
         {
             var monsters = new GameObject("Monsters").transform;
@@ -305,18 +417,10 @@ namespace VoidLast.MapTools
             }
             else log.Add("eyed: NavMesh 위치를 찾지 못함");
 
-            // ---- 쪼꼬미: 데이터 보관실에서 시작해 맵의 순찰 지점(남쪽 방들과 중앙)을 돌아다님. 입구 방은 시작 지점을 피해서 남쪽 문 앞
-            var smallPoints = Points(monsters, "Small Search", new[] { new Vector2(-1, -50), new Vector2(-32, -50), new Vector2(-23, -30), new Vector2(7, -12) });
-            if (smallPoints.Count > 0)
-            {
-                var small = Spawn(monsters, "VOID_LAST_SmallMonster", smallPoints[0].position, 0f);
-                SetArray(small.GetComponent<SmallMonsterAI>(), "searchPoints", smallPoints);
-                log.Add("small search=" + smallPoints.Count);
-            }
-            else log.Add("small: NavMesh 위치를 찾지 못함");
+            // ---- 촉수: 남쪽 방들 (서버·차단기 소리를 듣고 온다)
+            log.Add(Tentacle(monsters));
 
-            // ---- 개구리: 함교로 가는 복도, 격납고 관제실·B 계단으로 가는 복도의 천장
-            log.Add(Frog(monsters, "Frog 1", new[] { new Vector2(9, 5), new Vector2(-10, 16), new Vector2(-22, 30) }));
+            // ---- 개구리: 격납고 관제실·B 계단으로 가는 복도의 천장 (탈출 길목)
             //      (동쪽 복도 z -15 근처에는 숨는 자리가 있어서 그 위는 피한다)
             log.Add(Frog(monsters, "Frog 2", new[] { new Vector2(62, -2), new Vector2(50, 12), new Vector2(30, 8) }));
             return "monsters: " + string.Join(", ", log);

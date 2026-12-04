@@ -46,7 +46,7 @@ namespace VoidLast.Monster
         public ChaseTactic SelectedTactic => AdaptiveChaseDirector.Enabled ? learningTactic : ChaseTactic.Direct;
         public bool UsesLearning => learnedTactic && AdaptiveChaseDirector.Enabled;
         public Vector3 LastObserved { get; private set; }
-        public bool Blocked => AdaptiveChaseDirector.Enabled && !Active &&
+        public bool Blocked => AdaptiveChaseDirector.Enabled && !Active && !AdaptiveChaseDirector.EscapeRush &&
             (Time.time < nextChase || ActiveCount >= AdaptiveChaseDirector.MaxPursuers);
         public float CooldownRemaining => Mathf.Max(0, nextChase - Time.time);
         public Vector3 LastHitDirection { get; private set; }

@@ -15,7 +15,8 @@ public sealed class F3MonitorMap
     const float PanelWidth = 960f, PanelHeight = 840f, MapWidth = 900f, MapHeight = 690f;
     static readonly Color RoomColor = new Color(0.16f, 0.27f, 0.33f, 0.95f), CorridorColor = new Color(0.11f, 0.17f, 0.21f, 0.95f),
         StairColor = new Color(0.3f, 0.27f, 0.14f, 0.95f), MonsterColor = new Color(1f, 0.25f, 0.2f), DownColor = new Color(0.45f, 0.25f, 0.25f),
-        CrewColor = new Color(0.3f, 1f, 0.5f), SelfColor = Color.white;
+        CrewColor = new Color(0.3f, 1f, 0.5f), SelfColor = Color.white,
+        BreakerColor = new Color(0.55f, 0.6f, 0.65f), TrippedColor = new Color(1f, 0.85f, 0.2f);
 
     readonly GameObject _panel;
     readonly RectTransform _mapRoot;
@@ -24,6 +25,9 @@ public sealed class F3MonitorMap
     readonly List<Image> _dots = new List<Image>();
     readonly List<MonsterHealth> _monsters = new List<MonsterHealth>();
     readonly float _floorY;
+    readonly TMP_Text _status;
+    Vector3[] _breakers;
+    int _tripped = -1;
     Vector2 _center;
     float _scale = 6f, _nextScan;
 
@@ -42,9 +46,11 @@ public sealed class F3MonitorMap
         title.fontStyle = FontStyles.Bold;
         MissionHud.Anchor(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(PanelWidth, 36));
         var legend = hud.Txt(panel.transform, "Legend",
-            "<color=#FF4033>●</color> 몬스터   <color=#734040>●</color> 쓰러진 몬스터   <color=#4DFF80>●</color> 대원   <color=#FFFFFF>●</color> 나      위쪽이 북쪽",
+            "<color=#FF4033>●</color> 몬스터   <color=#734040>●</color> 쓰러진 몬스터   <color=#4DFF80>●</color> 대원   <color=#FFFFFF>●</color> 나   <color=#FFD933>■</color> 내려간 차단기      위쪽이 북쪽",
             18, new Color(1, 1, 1, 0.75f), TextAlignmentOptions.Center);
         MissionHud.Anchor(legend.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(PanelWidth, 28));
+        _status = hud.Txt(panel.transform, "Status", "", 20, new Color(1, 1, 1, 0.9f), TextAlignmentOptions.Center);
+        MissionHud.Anchor(_status.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(PanelWidth, 28));
 
         var mapGo = new GameObject("Map", typeof(RectTransform));
         mapGo.transform.SetParent(panel.transform, false);
@@ -103,6 +109,13 @@ public sealed class F3MonitorMap
         MissionHud.Stretch(text.rectTransform);
     }
 
+    /// <summary>차단기 위치 (■). tripped = 내려간 차단기 번호 (없으면 -1, 노랗게 깜빡임). status = 지도 위 한 줄 (전송 진행률 등)</summary>
+    public void SetBreakers(Vector3[] positions, int tripped, string status)
+    {
+        _breakers = positions; _tripped = tripped;
+        if (_status.text != status) _status.text = status;
+    }
+
     public void SetVisible(bool on)
     {
         if (_panel.activeSelf == on) return;
@@ -135,6 +148,15 @@ public sealed class F3MonitorMap
             Dot(used++, p, size, color);
         }
 
+        if (_breakers != null)
+            for (int i = 0; i < _breakers.Length; i++)
+            {
+                bool tripped = i == _tripped;
+                var c = tripped ? TrippedColor : BreakerColor;
+                c.a = tripped ? blink : 0.8f;
+                Dot(used++, _breakers[i], tripped ? 26f : 12f, c, true);
+            }
+
         if (Stage2NetworkBootstrap.IsOnline)
         {
             foreach (var player in FpsNetworkPlayer.All)
@@ -149,7 +171,7 @@ public sealed class F3MonitorMap
         for (int i = used; i < _dots.Count; i++) if (_dots[i].gameObject.activeSelf) _dots[i].gameObject.SetActive(false);
     }
 
-    void Dot(int index, Vector3 world, float size, Color color)
+    void Dot(int index, Vector3 world, float size, Color color, bool square = false)
     {
         while (_dots.Count <= index)
         {
@@ -160,6 +182,7 @@ public sealed class F3MonitorMap
         var dot = _dots[index];
         if (!dot.gameObject.activeSelf) dot.gameObject.SetActive(true);
         dot.color = color;
+        dot.sprite = square ? null : _dotSprite;   // 차단기는 네모
         MissionHud.Anchor(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), ToMap(world.x, world.z), new Vector2(size, size));
         dot.transform.SetAsLastSibling();
     }

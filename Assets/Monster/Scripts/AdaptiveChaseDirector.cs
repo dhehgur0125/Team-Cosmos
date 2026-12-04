@@ -27,13 +27,28 @@ namespace VoidLast.Monster
         public sealed class Snapshot
         {
             public int version = 2, floor, maxPursuers, active, shots, hideEntries, downs;
-            public bool enabled;
+            public bool enabled, adaptive = true;
             public float aggression, voiceSeconds, hiddenSeconds;
             public float[] scores;
             public int[] choices;
             public string recent, hint;
         }
+        /// <summary>
+        /// 상황 판단용 최근 기록. 값이 반감기(GameBalance.learningContextHalfLife)마다 절반으로 줄어,
+        /// 팀이 방식을 바꾸면 판단도 따라 바뀌고, 오래전 사격 때문에 '무장'으로 묶이지 않는다.
+        /// </summary>
+        public sealed class RecentWindow
+        {
+            public float playerSeconds, hiddenSeconds, voiceSeconds, aloneSeconds, pairDistanceSum, pairSamples, shots;
+            public void Decay(float dt, float halfLife)
+            {
+                if (halfLife <= 0 || dt <= 0) return;
+                float k = Mathf.Pow(0.5f, dt / halfLife);
+                playerSeconds *= k; hiddenSeconds *= k; voiceSeconds *= k; aloneSeconds *= k; pairDistanceSum *= k; pairSamples *= k; shots *= k;
+            }
+        }
         sealed class PlayerSample { public bool initialized; public Vector2Int zone; }
+        RecentWindow window = new RecentWindow();
         static AdaptiveChaseDirector instance;
         static Snapshot remote;
         readonly Dictionary<int, FloorTelemetry> floors = new Dictionary<int, FloorTelemetry>();
@@ -50,7 +65,9 @@ namespace VoidLast.Monster
         public static int Floor => FloorOf(SceneManager.GetActiveScene().name);
         public static bool Recording => Application.isPlaying && Authority && Floor >= 1 && Floor <= 4;
         public static bool Enabled => Recording && GameBalance.Current.learningEnabled && GameSettings.LearningAI;
-        public static int MaxPursuers => LearningPolicy.PursuitLimit(GameBalance.Players, Aggression);
+        /// <summary>3층 탈출 추격 중: 동시 추격 수 제한과 추격 쉬는 시간을 없앤다 (F3MissionDirector가 켜고, 층을 나가면 꺼진다)</summary>
+        public static bool EscapeRush;
+        public static int MaxPursuers => EscapeRush ? 99 : LearningPolicy.PursuitLimit(GameBalance.Players, Aggression);
         public static float Aggression
         {
             get
@@ -116,7 +133,7 @@ namespace VoidLast.Monster
             if (floor == currentFloor && currentFloor > 0) return;
             if (Authority && pendingFloor > 0 && pendingFloor != floor)
             {
-                if (Enabled && pendingFloor >= 1 && pendingFloor <= 4)
+                if (Enabled && GameSettings.AdaptiveDifficulty && pendingFloor >= 1 && pendingFloor <= 4)
                 {
                     int downs = Mathf.Max(0, telemetry.downs - visitDowns);
                     bool firstClear = pendingClear && !rewardedFloors.Contains(pendingFloor);
@@ -126,7 +143,7 @@ namespace VoidLast.Monster
             }
             pendingFloor = 0; currentFloor = floor;
             if (!floors.TryGetValue(floor, out telemetry)) { telemetry = new FloorTelemetry(); floors.Add(floor, telemetry); }
-            visitDowns = telemetry.downs; players.Clear(); prepared.Clear(); lastSample = Time.time; nextSample = Time.time;
+            visitDowns = telemetry.downs; players.Clear(); prepared.Clear(); lastSample = Time.time; nextSample = Time.time; window = new RecentWindow();
         }
         public static void PrepareDeparture(bool cleared)
         {
@@ -148,6 +165,7 @@ namespace VoidLast.Monster
             if (Time.time < nextSample) return;
             float dt = Mathf.Min(Time.time - lastSample, 2f); lastSample = Time.time;
             nextSample = Time.time + Mathf.Max(0.25f, GameBalance.Current.learningSampleSeconds);
+            window.Decay(dt, GameBalance.Current.learningContextHalfLife);
             var all = FindObjectsByType<FpsHealth>(FindObjectsInactive.Exclude);
             var present = new HashSet<int>();
             foreach (var p in all)
@@ -155,8 +173,8 @@ namespace VoidLast.Monster
                 if (p == null || p.IsDead || !p.isActiveAndEnabled) continue;
                 int id = p.GetInstanceID(); present.Add(id);
                 if (!players.TryGetValue(id, out var sample)) { sample = new PlayerSample(); players.Add(id, sample); }
-                telemetry.playerSeconds += dt;
-                if (FpsHiding.IsInCabinet(p)) telemetry.hiddenSeconds += dt;
+                telemetry.playerSeconds += dt; window.playerSeconds += dt;
+                if (FpsHiding.IsInCabinet(p)) { telemetry.hiddenSeconds += dt; window.hiddenSeconds += dt; }
                 var motor = p.GetComponent<FpsMotor>();
                 if (motor != null) { if (motor.IsRunning) telemetry.runningSeconds += dt; if (motor.IsCrouching) telemetry.crouchingSeconds += dt; }
                 float nearest = float.PositiveInfinity; int others = 0;
@@ -164,9 +182,9 @@ namespace VoidLast.Monster
                 {
                     if (other == p || other == null || other.IsDead || !other.isActiveAndEnabled) continue;
                     float distance = Vector3.Distance(p.transform.position, other.transform.position); nearest = Mathf.Min(nearest, distance); others++;
-                    if (other.GetInstanceID() > id) { telemetry.pairDistanceSum += distance; telemetry.pairSamples++; }
+                    if (other.GetInstanceID() > id) { telemetry.pairDistanceSum += distance; telemetry.pairSamples++; window.pairDistanceSum += distance; window.pairSamples++; }
                 }
-                if (others > 0 && nearest > GameBalance.Current.learningAloneDistance) telemetry.aloneSeconds += dt;
+                if (others > 0 && nearest > GameBalance.Current.learningAloneDistance) { telemetry.aloneSeconds += dt; window.aloneSeconds += dt; }
                 var pos = p.transform.position; var zone = new Vector2Int(Mathf.FloorToInt(pos.x / 8), Mathf.FloorToInt(pos.z / 8));
                 if (!sample.initialized || sample.zone != zone)
                 { telemetry.zoneEntries.TryGetValue(zone, out int count); telemetry.zoneEntries[zone] = count + 1; sample.zone = zone; sample.initialized = true; }
@@ -174,7 +192,7 @@ namespace VoidLast.Monster
             var stale = new List<int>(); foreach (int id in players.Keys) if (!present.Contains(id)) stale.Add(id);
             foreach (int id in stale) players.Remove(id);
         }
-        public static void RecordShot() { if (Recording && Ensure() != null) instance.telemetry.shots++; }
+        public static void RecordShot() { if (Recording && Ensure() != null) { instance.telemetry.shots++; instance.window.shots++; } }
         public static void RecordDown() { if (Recording && Ensure() != null) instance.telemetry.downs++; }
         public static void RecordHide(int cabinet)
         {
@@ -191,6 +209,7 @@ namespace VoidLast.Monster
         {
             if (!Recording || StairSafeZone.Contains(origin)) return;
             float dt = Mathf.Max(0.1f, GameBalance.Current.voiceReportInterval);
+            window.voiceSeconds += dt;
             if (level == VoiceNoise.Level.Quiet) telemetry.quietVoiceSeconds += dt;
             if (level == VoiceNoise.Level.Normal) telemetry.normalVoiceSeconds += dt;
             if (level == VoiceNoise.Level.Loud) telemetry.loudVoiceSeconds += dt;
@@ -201,25 +220,51 @@ namespace VoidLast.Monster
             if (!Recording || r.reason == MonsterChase.EndReason.Removed) return;
             telemetry.completedChases++; telemetry.stuns += r.stuns;
             if (!Enabled || !r.learnedTactic) return;
-            policy.Learn(r.learningContext, r.learningTactic, LearningPolicy.Reward(r.damage, r.stuns, r.forcedHide,
+            policy.Learn(r.learningContext, r.learningTactic, GameBalance.Current.learningRewardScale * LearningPolicy.Reward(r.damage, r.stuns, r.forcedHide,
                 r.reason == MonsterChase.EndReason.Lost && r.duration < GameBalance.Current.learningQuickLossSeconds), GameBalance.Current.learningRate);
         }
+        /// <summary>그 층에서 지금까지 쌓인 기록으로 팀의 상황을 고른다 (뒤 조건일수록 우선). 시뮬레이션 시험도 이 함수를 그대로 쓴다.</summary>
+        public static ChaseContext DetectContext(FloorTelemetry t, RecentWindow w = null)
+        {
+            var context = ChaseContext.Normal;
+            if (w == null)
+            {
+                // 층 전체 누적 (learningContextHalfLife = 0)
+                if (t.pairSamples > 0 && t.MeanPairDistance < 8) context = ChaseContext.Grouped;
+                if (t.playerSeconds > 0 && t.aloneSeconds / t.playerSeconds > 0.25f) context = ChaseContext.Separated;
+                foreach (var z in t.zoneEntries) if (z.Value >= 4) { context = ChaseContext.RepeatedRoute; break; }
+                if (t.quietVoiceSeconds + t.normalVoiceSeconds + t.loudVoiceSeconds > Mathf.Max(5f, t.playerSeconds * 0.15f)) context = ChaseContext.Noisy;
+                if (t.hiddenSeconds > Mathf.Max(5f, t.playerSeconds * 0.2f)) context = ChaseContext.FrequentHiding;
+                if (t.shots >= 3) context = ChaseContext.Armed;
+                return context;
+            }
+            // 최근 기록 (반복 경로만 층 전체로 본다: 같은 길을 여러 번 지나는 것 자체가 긴 기록이므로)
+            if (w.pairSamples > 0.5f && w.pairDistanceSum / w.pairSamples < 8) context = ChaseContext.Grouped;
+            if (w.playerSeconds > 0 && w.aloneSeconds / w.playerSeconds > 0.25f) context = ChaseContext.Separated;
+            foreach (var z in t.zoneEntries) if (z.Value >= 4) { context = ChaseContext.RepeatedRoute; break; }
+            if (w.voiceSeconds > Mathf.Max(5f, w.playerSeconds * 0.15f)) context = ChaseContext.Noisy;
+            if (w.hiddenSeconds > Mathf.Max(5f, w.playerSeconds * 0.2f)) context = ChaseContext.FrequentHiding;
+            if (w.shots >= 3) context = ChaseContext.Armed;
+            return context;
+        }
+
+        /// <summary>몬스터 종류의 감각으로 쓸 수 있는 전술 (눈 없는 몬스터만 귀 기울이기, 눈 있는 몬스터만 낙오자 노리기, 개구리는 수색 못 함)</summary>
+        public static int TacticMask(GameBalance.MonsterKind kind)
+        {
+            bool blind = kind == GameBalance.MonsterKind.Tentacle || kind == GameBalance.MonsterKind.BlindLarge;
+            int mask = 127;
+            if (blind) mask &= ~(1 << (int)ChaseTactic.Isolate); else mask &= ~(1 << (int)ChaseTactic.Listen);
+            if (kind == GameBalance.MonsterKind.Frog) mask &= ~(1 << (int)ChaseTactic.SearchHiding);
+            return mask;
+        }
+
         public static ChaseTactic Select(MonsterChase chase, out ChaseContext context)
         {
             context = ChaseContext.Normal; var d = Ensure(); if (d == null) return ChaseTactic.Direct;
-            var t = d.telemetry;
-            if (t.pairSamples > 0 && t.MeanPairDistance < 8) context = ChaseContext.Grouped;
-            if (t.playerSeconds > 0 && t.aloneSeconds / t.playerSeconds > 0.25f) context = ChaseContext.Separated;
-            foreach (var z in t.zoneEntries) if (z.Value >= 4) { context = ChaseContext.RepeatedRoute; break; }
-            if (t.quietVoiceSeconds + t.normalVoiceSeconds + t.loudVoiceSeconds > Mathf.Max(5f, t.playerSeconds * 0.15f)) context = ChaseContext.Noisy;
-            if (t.hiddenSeconds > Mathf.Max(5f, t.playerSeconds * 0.2f)) context = ChaseContext.FrequentHiding;
-            if (t.shots >= 3) context = ChaseContext.Armed;
-            bool blind = chase.Kind == GameBalance.MonsterKind.Tentacle || chase.Kind == GameBalance.MonsterKind.BlindLarge;
-            int mask = 127;
-            if (blind) mask &= ~(1 << (int)ChaseTactic.Isolate); else mask &= ~(1 << (int)ChaseTactic.Listen);
-            if (chase.Kind == GameBalance.MonsterKind.Frog) mask &= ~(1 << (int)ChaseTactic.SearchHiding);
+            context = DetectContext(d.telemetry, GameBalance.Current.learningContextHalfLife > 0 ? d.window : null);
+            d.policy.PriorBonus = GameBalance.Current.learningPriorBonus; d.policy.Greedy = GameBalance.Current.learningGreedy; d.policy.Temperature = GameBalance.Current.learningTemperature;
             var chosen = d.policy.Choose(context, GameBalance.Current.learningExploration, UnityEngine.Random.value, UnityEngine.Random.value,
-                LearningPolicy.Curve(Aggression, 0.5f, 1f, 1.5f), Enabled ? mask : 1);
+                LearningPolicy.Curve(Aggression, 0.5f, 1f, 1.5f), Enabled ? TacticMask(chase.Kind) : 1);
             d.telemetry.tacticChoices[(int)context * 7 + (int)chosen]++;
             d.recent.Enqueue(GameBalance.KindName(chase.Kind) + " · " + LearningPolicy.Label(chosen)); while (d.recent.Count > 4) d.recent.Dequeue();
             return chosen;
@@ -254,6 +299,8 @@ namespace VoidLast.Monster
                 if (!Authority && remote != null) return remote.hint;
                 if (!GameSettings.LearningAI || !GameBalance.Current.learningEnabled) return "고정 AI · 몬스터의 전술은 이번 판에서 학습하지 않습니다.";
                 if (instance == null) return "놈들은 대원들의 행동을 기억합니다.";
+                if (!GameSettings.AdaptiveDifficulty && !instance.prepareHiding && !instance.prepareVoice && !instance.prepareRoutes)
+                    return "학습만 · 놈들은 행동을 기억하지만, 난이도는 판 결과로 바뀌지 않습니다.";
                 if (instance.prepareHiding) return "놈들이 캐비닛을 의심하기 시작했다.";
                 if (instance.prepareVoice) return "말소리가 잦았다. 눈 없는 놈들이 소리를 기다린다.";
                 if (instance.prepareRoutes) return "자주 다니던 길을 들켰다. 다른 길을 찾아보자.";
@@ -264,7 +311,7 @@ namespace VoidLast.Monster
         {
             if (!Authority) return remote;
             var d = Ensure(); if (d == null) return null; var t = d.telemetry;
-            return new Snapshot { floor = Floor, enabled = Enabled, aggression = Aggression, active = MonsterChase.ActiveCount, maxPursuers = MaxPursuers,
+            return new Snapshot { floor = Floor, enabled = Enabled, adaptive = GameSettings.AdaptiveDifficulty, aggression = Aggression, active = MonsterChase.ActiveCount, maxPursuers = MaxPursuers,
                 scores = d.policy.ExportScores(), choices = (int[])t.tacticChoices.Clone(), recent = string.Join("\n", d.recent), hint = Hint,
                 shots = t.shots, hideEntries = t.hideEntries, downs = t.downs, hiddenSeconds = t.hiddenSeconds,
                 voiceSeconds = t.quietVoiceSeconds + t.normalVoiceSeconds + t.loudVoiceSeconds };
@@ -285,7 +332,7 @@ namespace VoidLast.Monster
         public static string LogValues()
         {
             var s = CurrentSnapshot();
-            string value = "," + (s != null && s.enabled ? "학습" : "고정") + "," + (s?.aggression ?? 0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + (s?.active ?? 0) + "," + (s?.maxPursuers ?? 0);
+            string value = "," + (s != null && s.enabled ? (s.adaptive ? "학습" : "학습만") : "고정") + "," + (s?.aggression ?? 0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + (s?.active ?? 0) + "," + (s?.maxPursuers ?? 0);
             for (int i = 0; i < 49; i++) value += "," + (s == null ? "0" : s.scores[i].ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)) + "," + (s == null ? 0 : s.choices[i]);
             return value;
         }

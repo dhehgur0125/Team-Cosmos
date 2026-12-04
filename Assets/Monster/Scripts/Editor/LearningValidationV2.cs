@@ -47,6 +47,19 @@ namespace VoidLast.Monster.Editor
             Check(restored.scores.Length==49 && restored.choices.Length==49 && restored.recent==snapshot.recent,"Snapshot round trip including Korean");
             Check(AdaptiveChaseDirector.LogHeader().Split(',').Length==AdaptiveChaseDirector.LogValues().Split(',').Length,"CSV columns match");
             p.Clear(); Check(p.Score(ChaseContext.Noisy,ChaseTactic.Listen)==0 && p.Choices(ChaseContext.Normal,ChaseTactic.Flank)==0,"New run clears scores/counts");
+            // 8단계 학습 효과 조정 (prior · softmax · 1등 위주 · 최근 기록)
+            var soft=new LearningPolicy{PriorBonus=0.8f,Temperature=0.4f}; float sum=0;
+            for(int i=0;i<7;i++) sum+=soft.Probability(ChaseContext.FrequentHiding,(ChaseTactic)i,0.15f,1f);
+            Check(Mathf.Abs(sum-1)<0.001f,"Softmax probabilities sum to 1");
+            Check(soft.Probability(ChaseContext.FrequentHiding,ChaseTactic.SearchHiding,0.15f,1f)>new LearningPolicy().Probability(ChaseContext.FrequentHiding,ChaseTactic.SearchHiding,0.15f,1f),"Softmax sharpens the leading tactic");
+            soft.Learn(ChaseContext.FrequentHiding,ChaseTactic.Ambush,3,0.5f);
+            Check(soft.Probability(ChaseContext.FrequentHiding,ChaseTactic.Ambush,0,1f)>soft.Probability(ChaseContext.FrequentHiding,ChaseTactic.SearchHiding,0,1f),"Learned score can overtake the prior");
+            var greedy=new LearningPolicy{Greedy=true};
+            Check(greedy.Choose(ChaseContext.Noisy,0.15f,0.9f,0.99f,1f)==ChaseTactic.Listen,"Greedy picks the heaviest outside exploration");
+            var w=new AdaptiveChaseDirector.RecentWindow{shots=4,playerSeconds=100}; w.Decay(60,60);
+            Check(Mathf.Abs(w.shots-2)<0.001f && Mathf.Abs(w.playerSeconds-50)<0.01f,"Recent window halves after one half-life");
+            var t=new AdaptiveChaseDirector.FloorTelemetry{shots=5,playerSeconds=600}; var recent=new AdaptiveChaseDirector.RecentWindow{shots=1,playerSeconds=180,voiceSeconds=60};
+            Check(AdaptiveChaseDirector.DetectContext(t)==ChaseContext.Armed && AdaptiveChaseDirector.DetectContext(t,recent)==ChaseContext.Noisy,"Old shots stop locking the context to Armed");
             string report="PASS: "+count+" full policy checks";
             Debug.Log("[LearningValidationV2] "+report); return report;
         }

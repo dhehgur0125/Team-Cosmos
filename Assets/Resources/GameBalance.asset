@@ -12,6 +12,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c06a38c98466d7440911f880e9d2612c, type: 3}
   m_Name: GameBalance
   m_EditorClassIdentifier: Assembly-CSharp::GameBalance
+  learningEnabled: 1
+  learningShowDemoHud: 1
+  learningFloor4Aggression: 35
+  learningFloor3Aggression: 45
+  learningFloor1Aggression: 65
+  learningChaseInterval: {x: 40, y: 20, z: 8}
+  learningAmbushSeconds: 8
+  learningListenSeconds: 1.5
+  learningAggression: 55
+  learningExploration: 0.15
+  learningRate: 0.2
+  learningSampleSeconds: 1
+  learningAloneDistance: 12
+  learningQuickLossSeconds: 5
+  learningPatrolWait: {x: 12, y: 6, z: 2}
+  learningSearchSeconds: {x: 8, y: 15, z: 25}
+  learningFlankDistance: 3
+  learningSteerSeconds: 4
+  learningPriorBonus: 0.8
+  learningRewardScale: 3
+  learningGreedy: 0
+  learningTemperature: 0.4
+  learningContextHalfLife: 60
   small:
     health: 300
     chaseSpeed: 4.8
@@ -81,6 +104,14 @@ MonoBehaviour:
   walkRecoverPerSecond: 0.15
   restRecoverPerSecond: 0.25
   jumpCost: 0.1
+  voiceQuietRadius: 4
+  voiceNormalRadius: 8
+  voiceLoudRadius: 14
+  voiceNormalLevel: 0.4
+  voiceLoudLevel: 0.7
+  voiceHiddenScale: 0.5
+  voiceReportInterval: 0.5
+  holdoutEmptyGraceSeconds: 10
   holdoutNoiseRadius: 30
   holdoutNoiseInterval: 35
   holdoutFinalSeconds: 30
@@ -94,6 +125,7 @@ MonoBehaviour:
   scanMax: 4
   scanPerBattery: 2
   scanCooldown: 20
+  scanNoiseRadius: 20
   scanMonsterRadius: 30
   scanMonsterSeconds: 6
   healStart: 2

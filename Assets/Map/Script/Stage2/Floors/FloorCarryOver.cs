@@ -18,6 +18,8 @@ public static class FloorCarryOver
     /// <summary>'A' 또는 'B' (계단 이름)</summary>
     public static char ArrivalSide;
     public static int FromFloor;
+    /// <summary>3층에서 몬스터에게 쫓기며 내려옴: 도착하면 위쪽 계단 문을 두드리는 소리가 잦아든다</summary>
+    public static bool ChasedArrival;
 
     public static bool HasPlayerState;
     public static float Health;

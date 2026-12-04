@@ -57,6 +57,8 @@ public sealed class StairDoorController : NetworkBehaviour
     public bool IsAutoOpen(int index) => (Mask & (1 << index)) != 0;
     /// <summary>도착 연출 중: 방장이 문을 자동으로 열지 않는다 (각자 화면에서 연출로 연다)</summary>
     public static bool SuppressAuto;
+    /// <summary>방장: 자동 규칙과 상관없이 열어 두거나(탈출로) 닫는(쾅) 문 (비트 = 문 번호). 닫기는 문 사이에 사람이 있으면 기다린다</summary>
+    [NonSerialized] public int forceOpenMask, forceClosedMask;
 
     /// <summary>도착 연출: 내 화면에서만 문을 열어 둔다 (끄면 다시 자동 규칙을 따름)</summary>
     public void SetLocalOpen(int index, bool open)
@@ -155,7 +157,9 @@ public sealed class StairDoorController : NetworkBehaviour
                 if (v.sqrMagnitude <= autoOpenDistance * autoOpenDistance) { near = true; break; }
             }
             bool open = (current & (1 << i)) != 0;
-            if (near || (open && Blocked(i))) mask |= 1 << i;   // 문 사이에 사람이 있으면 닫지 않음
+            bool blocked = open && Blocked(i);
+            bool forcedClosed = (forceClosedMask & (1 << i)) != 0;
+            if ((forceOpenMask & (1 << i)) != 0 || (forcedClosed ? blocked : near || blocked)) mask |= 1 << i;   // 문 사이에 사람이 있으면 닫지 않음
         }
         return mask;
     }

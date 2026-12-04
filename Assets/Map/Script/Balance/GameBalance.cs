@@ -36,6 +36,17 @@ public sealed class GameBalance : ScriptableObject
     public Vector3 learningSearchSeconds = new Vector3(8f, 15f, 25f);
     [Min(0.5f)] public float learningFlankDistance = 3f;
     [Min(0.5f)] public float learningSteerSeconds = 4f;
+    [Header("학습 효과 조정 (Tools/VOID LAST/Learning/Run Step 8 Simulation 으로 비교해 정함)")]
+    [Tooltip("상황에 맞는 전술에 미리 얹는 기본 가중치. 낮을수록 학습한 점수가 순위를 쉽게 바꾼다")]
+    [Min(0)] public float learningPriorBonus = 0.8f;
+    [Tooltip("추격 결과 점수 배율. 클수록 한 번의 결과가 점수에 크게 반영된다")]
+    [Min(0.1f)] public float learningRewardScale = 3f;
+    [Tooltip("켜면 (1 - 탐색) 확률로 가장 무거운 전술을 고르고, 탐색 확률로 다른 전술을 시도한다. 끄면 무게 비율로 추첨")]
+    public bool learningGreedy = false;
+    [Tooltip("0보다 크면 softmax 추첨: 무게 차이를 이 온도로 키운다 (작을수록 1등에 몰림). 1등 위주(learningGreedy)를 켜면 쓰지 않는다")]
+    [Min(0)] public float learningTemperature = 0.4f;
+    [Tooltip("상황 판단(숨기·말소리·뭉침·사격)에 쓰는 최근 기록의 반감기(초). 0이면 층 전체 누적")]
+    [Min(0)] public float learningContextHalfLife = 60f;
 
     public enum MonsterKind { Small, Frog, Tentacle, EyedLarge, BlindLarge, Unknown }
 

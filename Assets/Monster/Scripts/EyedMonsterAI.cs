@@ -241,6 +241,12 @@ namespace VoidLast.Monster
             }
             return -1;
         }
+        /// <summary>임무 경보처럼 바깥에서 알려 준 위치로 조사하러 간다 (쫓는 중·스턴 중이면 무시)</summary>
+        public void Alert(Vector3 point)
+        {
+            if (NetworkProxy || health.IsDead || State == Mode.Chase || State == Mode.Attack || State == Mode.Stunned || State == Mode.Dead) return;
+            LastKnownPosition = point; knowsLocation = true; Change(Mode.Investigate);
+        }
         void BeginSearch() { Change(Mode.Search); searchEnds = Time.time + AdaptiveChaseDirector.SearchSeconds(searchDuration); }
         void PickSearch()
         {

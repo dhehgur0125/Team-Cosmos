@@ -139,7 +139,7 @@ public sealed class SettingsWindow : MonoBehaviour
     {
         if (_tab == Tab.Sound) GameSettings.ResetSound();
         else if (_tab == Tab.Key) { GameKeys.ResetAll(); GameSettings.ResetSensitivity(); }
-        else if (_tab == Tab.Game) { if (VoidLast.Monster.AdaptiveChaseDirector.Authority) { GameSettings.LearningAI = true; GameSettings.DemoStartFloor2 = false; } }
+        else if (_tab == Tab.Game) { if (VoidLast.Monster.AdaptiveChaseDirector.Authority) { GameSettings.LearningAI = true; GameSettings.AdaptiveDifficulty = true; GameSettings.DemoStartFloor2 = false; } }
         else { GraphicsQuality.SetMode(GraphicsQuality.Mode.Auto); DisplaySettings.ResetAll(); }
         ShowTab(_tab);
         SetMessage("이 탭의 설정을 처음 값으로 되돌렸어요.", 3f);
@@ -309,10 +309,13 @@ public sealed class SettingsWindow : MonoBehaviour
     {
         var list = VerticalList(_content, 18);
         bool authority = VoidLast.Monster.AdaptiveChaseDirector.Authority;
-        ChoiceRow(list, "몬스터 AI", "온라인에서는 방장 설정이 적용됩니다", new[] { "학습 AI", "고정 AI" }, (authority ? GameSettings.LearningAI : VoidLast.Monster.AdaptiveChaseDirector.CurrentSnapshot()?.enabled ?? GameSettings.LearningAI) ? 0 : 1, i =>
+        var snap = authority ? null : VoidLast.Monster.AdaptiveChaseDirector.CurrentSnapshot();
+        bool learning = snap != null ? snap.enabled : GameSettings.LearningAI, adaptive = snap != null ? snap.adaptive : GameSettings.AdaptiveDifficulty;
+        ChoiceRow(list, "몬스터 AI", "온라인에서는 방장 설정이 적용됩니다", new[] { "학습 AI", "학습만", "고정 AI" }, !learning ? 2 : adaptive ? 0 : 1, i =>
         {
             if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장만 AI 방식을 바꿀 수 있어요.", 3f); return; }
-            GameSettings.LearningAI = i == 0; ShowTab(Tab.Game); SetMessage(i == 0 ? "학습 AI를 켰어요." : "고정 AI: 전술 학습과 난이도 적응을 껐어요.", 3f);
+            GameSettings.LearningAI = i != 2; GameSettings.AdaptiveDifficulty = i == 0; ShowTab(Tab.Game);
+            SetMessage(i == 0 ? "학습 AI: 전술 학습과 난이도 조절을 켰어요." : i == 1 ? "학습만: 전술은 배우고, 난이도는 층 시작값 그대로예요." : "고정 AI: 전술 학습과 난이도 적응을 껐어요.", 3f);
         });
         ChoiceRow(list, "게임 시작 층", "다음 게임부터 적용 · 방장이 선택", new[] { "5층부터", "2층 시연" }, GameSettings.DemoStartFloor2 ? 1 : 0, i =>
         {

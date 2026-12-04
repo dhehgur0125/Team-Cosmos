@@ -69,6 +69,7 @@ public sealed class FloorTransition : NetworkBehaviour
     {
         InCutscene = false;
         StairDoorController.SuppressAuto = false;
+        FloorCarryOver.ChasedArrival = false;
     }
 
     public static string FloorName(int f)
@@ -517,6 +518,7 @@ public sealed class FloorTransition : NetworkBehaviour
         var doors = StairDoorController.Instance;
         int door = doors != null ? doors.FindDoor(side) : -1;
         ScreenFader.FadeTo(0f, arriveFadeSeconds);
+        if (FloorCarryOver.ChasedArrival) { FloorCarryOver.ChasedArrival = false; if (FloorCarryOver.FromFloor > floor) StartCoroutine(Banging(side)); }
         yield return new WaitForSeconds(arriveFadeSeconds * 0.5f);
         if (door >= 0) doors.SetLocalOpen(door, true);
         yield return new WaitForSeconds(door >= 0 ? doors.openSeconds : 0.2f);
@@ -525,6 +527,21 @@ public sealed class FloorTransition : NetworkBehaviour
         float until = Time.time + 6f;
         while (door >= 0 && doors != null && Time.time < until && !doors.IsAutoOpen(door)) yield return null;
         if (door >= 0 && doors != null) doors.SetLocalOpen(door, false);
+    }
+
+    /// <summary>쫓기며 내려온 뒤: 위층 계단 문을 몬스터가 두드리는 소리가 점점 잦아든다</summary>
+    IEnumerator Banging(char side)
+    {
+        var clip = F2MissionDirector.MakeClank();
+        var at = new Vector3((side == 'A' ? -1f : 1f) * 47.5f, FloorY + 6f, -4f);   // 위로 가는 계단 끝 (위층 문 쪽)
+        float volume = 1f;
+        for (int i = 0; i < 7; i++)
+        {
+            GameAudio.PlayAt(clip, at, volume);
+            if (i == 1) GameAudio.PlayAt(clip, at + Vector3.right * 0.6f, volume * 0.8f);   // 두 번 연달아 쾅쾅
+            volume *= 0.72f;
+            yield return new WaitForSeconds(UnityEngine.Random.Range(0.55f, 1.3f) + i * 0.15f);
+        }
     }
 
     void FinishArrival()

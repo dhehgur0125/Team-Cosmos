@@ -19,6 +19,8 @@ public sealed class MissionInteractable : MonoBehaviour
         ModuleSocket = 15, FuelLine = 16, HoldClamp = 17, HangarConsole = 18, HangarDoor = 19, IgnitionConsole = 20,
         // 4층
         Generator = 21, GeneratorStart = 22, CoolantValve = 23, PowerSwitch = 24,
+        // 3층 (9단계)
+        Breaker = 25,
     }
 
     public Kind kind = Kind.PowerModule;

@@ -49,12 +49,17 @@ namespace VoidLast.MapTools
         static List<Bounds> smallRenderers = new List<Bounds>();
 
         [MenuItem("Tools/VOID LAST/Hiding/1 Place Hide Cabinets (2F)")]
-        public static void PlaceMenu()
+        public static void PlaceMenu() => Place(2);
+
+        [MenuItem("Tools/VOID LAST/Hiding/1b Place Hide Cabinets (3F)")]
+        public static void PlaceMenu3() => Place(3);
+
+        static void Place(int floor)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogWarning("[HideCabinetSetup] play 중에는 실행할 수 없음"); return; }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var scene = EditorSceneManager.OpenScene(FloorSceneBuilder.ScenePath(2), OpenSceneMode.Single);
-            string result = BuildInOpenScene(2);
+            var scene = EditorSceneManager.OpenScene(FloorSceneBuilder.ScenePath(floor), OpenSceneMode.Single);
+            string result = BuildInOpenScene(floor);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log("[HideCabinetSetup] " + scene.name + ": " + result);
@@ -260,7 +265,7 @@ namespace VoidLast.MapTools
             switch (floor)
             {
                 case 2: { var d = Object.FindAnyObjectByType<F2MissionDirector>(FindObjectsInactive.Include); return d != null ? d.fuelRoom : new Bounds(new Vector3(-62f, 10f, 26f), new Vector3(22f, 6f, 18f)); }
-                case 3: { var d = Object.FindAnyObjectByType<F3MissionDirector>(FindObjectsInactive.Include); return d != null ? d.dataRoom : (Bounds?)null; }
+                case 3: return new Bounds(new Vector3(7f, 18f, -12f), new Vector3(28f, 6f, 20f));   // 중앙 관제실 (최종 전송 콘솔에서 경보를 버티는 곳)
                 case 4: { var d = Object.FindAnyObjectByType<F4MissionDirector>(FindObjectsInactive.Include); return d != null ? d.generatorRoom : (Bounds?)null; }
             }
             return null;
