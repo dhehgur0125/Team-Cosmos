@@ -176,11 +176,17 @@ namespace VoidLast.MapTools
             }
 
             // 차단기: 중앙(C)·입구(W)·서버실(SW)·보안 출입실(E)·데이터 보관실(S)·관측실(SE) 벽에 하나씩
+            var lamp = F2MissionSetup.LampMaterial();
             var old = root.Find("Breakers");
+            // 이미 6개가 제대로 있으면 그대로 둔다 (다시 만들면 씬 파일이 크게 바뀌어 팀원 작업과 부딪힘)
+            if (old != null && dir.breakers != null && dir.breakers.Length == 6 && Array.TrueForAll(dir.breakers, b => b != null && b.transform.IsChildOf(old)))
+            {
+                log.Add("차단기 그대로 (" + dir.breakers.Length + "개)");
+                return FinishUpgrade(root, dir, lamp, log);
+            }
             if (old != null) Object.DestroyImmediate(old.gameObject);
             var group = new GameObject("Breakers").transform;
             group.SetParent(root, false);
-            var lamp = F2MissionSetup.LampMaterial();
             var near = new[] { new Vector2(18, -4), new Vector2(-31, -14), new Vector2(-40, -44), new Vector2(46, -21), new Vector2(-9, -56), new Vector2(36, -46) };
             string[] rooms = { "C", "W", "SW", "E", "S", "SE" };
             var breakers = new List<MissionInteractable>();
@@ -193,14 +199,54 @@ namespace VoidLast.MapTools
             }
             dir.breakers = breakers.ToArray();
             log.Add("차단기 " + breakers.Count + "개");
+            return FinishUpgrade(root, dir, lamp, log);
+        }
 
+        static string FinishUpgrade(Transform root, F3MissionDirector dir, Material lamp, List<string> log)
+        {
             // 씬에 저장된 예전 값 (새 필드는 코드 기본값을 그대로 씀)
-            dir.serverNoiseRadius = 20f;
-            dir.bridgeStatusText = F3MissionDirector.DefaultStatusText;
+            if (dir.serverNoiseRadius != 20f) dir.serverNoiseRadius = 20f;
+            if (dir.bridgeStatusText != F3MissionDirector.DefaultStatusText) dir.bridgeStatusText = F3MissionDirector.DefaultStatusText;
+            log.Add(MoveMonitorToSecurity(root, dir, lamp));
             EditorUtility.SetDirty(dir);
 
             log.Add(RebalanceMonsters(root));
             return string.Join(" | ", log);
+        }
+
+        /// <summary>
+        /// 기획서 "한 명이 보안실 감시 지도를 보며 무전으로 지시": 지도는 보안실 책상 화면에서만 보고,
+        /// 중앙 관제실의 예전 감시 화면은 최종 전송 콘솔로 바꾼다 (2026-12-04). 여러 번 실행해도 같음
+        /// </summary>
+        static string MoveMonitorToSecurity(Transform root, F3MissionDirector dir, Material lamp)
+        {
+            var log = new List<string>();
+            // 1) 중앙 관제실 화면 → 최종 전송 콘솔
+            var central = dir.transmitConsole;
+            if (central == null)
+            {
+                var t = root.Find("Monster Monitor");
+                central = t != null ? t.GetComponent<MissionInteractable>() : dir.monsterMonitor;
+            }
+            if (central != null)
+            {
+                central.name = "Final Transmit Console";
+                central.kind = MissionInteractable.Kind.FinalTransmit;
+                central.index = 0;
+                central.actionLabel = "최종 전송 · 1층 격납고 잠금 해제";
+                central.holdSeconds = 3f;
+                EditorUtility.SetDirty(central);
+                dir.transmitConsole = central;
+                log.Add("최종 전송 콘솔 @" + central.transform.position.ToString("F1"));
+            }
+            // 2) 보안실 책상 화면 → 감시 지도
+            var sec = root.Find("Security Monitor");
+            var monitor = sec != null ? sec.GetComponent<MissionInteractable>()
+                : Wrap(root, "Security Monitor", "P_Desktop_01_A", -27.8f, 26.3f, new Vector3(-33f, Floor, 26.3f), lamp,
+                    MissionInteractable.Kind.MonsterMonitor, "감시 지도 보기 (몬스터·대원·차단기)", 0.1f, 0);
+            dir.monsterMonitor = monitor;
+            log.Add("보안실 감시 화면 @" + monitor.transform.position.ToString("F1"));
+            return string.Join(", ", log);
         }
 
         /// <summary>벽 앞 빈 바닥에 차단기함을 세운다 (near에서 가까운 곳부터). 못 찾으면 null</summary>

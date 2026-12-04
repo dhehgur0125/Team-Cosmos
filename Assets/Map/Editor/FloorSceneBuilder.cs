@@ -155,6 +155,8 @@ namespace VoidLast.MapTools
             log.Add(PropCollisionFix.FixOpenScene());
             // 6i) 숨는 캐비닛 (2층만, 메뉴 Hiding/1과 같음. 고치 자리보다 먼저 놓아 고치가 캐비닛과 겹치지 않게)
             if (floor == 2) log.Add(HideCabinetSetup.BuildInOpenScene(floor));
+            // 6j) 5층 배우는 층: 몬스터 빼기 + 캐비닛 + 몬스터 정보 종이 4장 (메뉴 6g와 같음)
+            if (floor == 5) log.Add(F5TutorialSetup.BuildInOpenScene());
 
             // 7) 고치 (그 층에서 걸어갈 수 있는 자리를 골라 저장)
             log.Add(CocoonSetup.BuildInOpenScene(floor));

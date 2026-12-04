@@ -134,6 +134,8 @@ public sealed class FloorTransition : NetworkBehaviour
         if (System.Text.Encoding.UTF8.GetByteCount(json) <= 4093) _learningSnapshot.Value = new FixedString4096Bytes(json);
     }
     readonly NetworkVariable<byte> _clearedMask = new NetworkVariable<byte>();
+    // 몬스터 정보 종이 (MonsterNotes): 누가 읽었든 모든 대원의 ESC 메뉴 "자료"에 들어가도록 방장 값을 받는다
+    readonly NetworkVariable<byte> _notesMask = new NetworkVariable<byte>();
 
     public override void OnNetworkSpawn()
     {
@@ -145,15 +147,42 @@ public sealed class FloorTransition : NetworkBehaviour
             byte mask = 0;
             foreach (int f in FloorCarryOver.ClearedFloors) if (f >= 1 && f <= 7) mask |= (byte)(1 << f);
             _clearedMask.Value = mask;
+            _notesMask.Value = MonsterNotes.Known;
         }
         else
         {
             ApplyClearedMask(0, _clearedMask.Value);
             _clearedMask.OnValueChanged += ApplyClearedMask;
+            MonsterNotes.Apply(_notesMask.Value);
+            _notesMask.OnValueChanged += ApplyNotes;
         }
     }
 
-    public override void OnNetworkDespawn() { _clearedMask.OnValueChanged -= ApplyClearedMask; _learningSnapshot.OnValueChanged -= ReceiveLearning; }
+    public override void OnNetworkDespawn()
+    {
+        _clearedMask.OnValueChanged -= ApplyClearedMask; _learningSnapshot.OnValueChanged -= ReceiveLearning;
+        _notesMask.OnValueChanged -= ApplyNotes;
+    }
+
+    static void ApplyNotes(byte previous, byte mask) => MonsterNotes.Apply(mask);
+
+    /// <summary>내가 몬스터 정보 종이를 읽음 → 방장이 모두에게 알린다 (MonsterNotes.Read가 부름)</summary>
+    public void RequestNote(int index)
+    {
+        if (!IsSpawned || index < 0 || index >= 8) return;
+        if (IsServer) ServerLearnNote(index);
+        else NoteRpc((byte)index);
+    }
+
+    [Rpc(SendTo.Server)]
+    void NoteRpc(byte index) => ServerLearnNote(index);
+
+    void ServerLearnNote(int index)
+    {
+        if (index >= MonsterNotes.Total) return;
+        MonsterNotes.Apply((byte)(MonsterNotes.Known | (1 << index)));
+        _notesMask.Value = MonsterNotes.Known;
+    }
 
     static void ApplyClearedMask(byte previous, byte mask)
     {

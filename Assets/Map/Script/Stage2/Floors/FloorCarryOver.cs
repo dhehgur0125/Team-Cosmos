@@ -50,6 +50,8 @@ public static class FloorCarryOver
         Magazine = Reserve = 0; Flashlight = false;
         ScanUses = HealUses = -1;
         ClearedFloors.Clear(); FarmingLeft.Clear();
+        MonsterNotes.Reset();          // 몬스터 정보 종이 (자료 탭)
+        Floor5Intro.ResetProgress();   // 5층 연습 안내 (손전등·무전·배터리·충전·캐비닛 혼잣말)
     }
 
     public static void SavePlayer(GameObject player)

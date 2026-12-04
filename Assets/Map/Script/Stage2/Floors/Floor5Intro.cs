@@ -1,146 +1,238 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using VoidLast.Player;
 
 /// <summary>
-/// 5층(시작 층) 연출: 몬스터가 우주선에 들어왔다는 것을 알려 준다. FloorTransition.Awake가 5층에서만 붙인다.
-///  - 왼쪽 목표: 1층 격납고로 대피 → 계단으로 내려가기 (5층은 임무 없이 바로 내려갈 수 있음)
-///  - 게임을 처음 시작했을 때만(다른 층에서 올라온 경우 제외): 경보음 + 함내 방송(글자만) + 멀리서 쿵쿵 소리
-///  - 이 PC에서 처음 하는 게임이면 이어서 조작 도움말 (PlayerPrefs VL_Tips_Shown)
-/// 소리는 코드로 만든 임시 소리이고, 방송은 화면 글자로만 나온다.
+/// 5층 = 배우는 층 (개편 10단계, 2026-12-04). FloorTransition.Awake가 5층에서만 붙인다.
+/// 쫓기는 위험 없이 새 규칙을 몸으로 익히도록, 시작 방에서 계단까지 가는 길에 한 가지씩 해 보게 한다.
+///  - 몬스터 없음, 경보·습격 연출 없음 (층에 들어올 때 씬에 남은 몬스터를 지운다)
+///  - 시작 방: 함내 방송(글자) + 왼쪽 목표에 손전등(E) · 무전(V) · 마이크 막대 안내
+///  - 보급실(생활 물자 보관실): 배터리 줍고 1번 장비를 든 채 R로 충전
+///  - 복도: 캐비닛 앞을 처음 지나면 대원의 혼잣말 자막만 ("여기라면 몬스터를 피해 숨을 수 있을 것 같다.")
+///  - 몬스터 정보 종이 4장(MonsterNotePaper): 바라보고 F → 크게 읽기(MonsterNoteView), 모두의 ESC 메뉴 "자료"에 추가
+///  - 계단으로 가서 모두 모여 F를 눌러 내려간다
+/// 해 본 것(손전등·무전·배터리·충전·혼잣말)은 대원마다 이 PC에서 한 판 동안 기억한다 (ResetProgress = 새 게임).
+/// 예전의 처음 실행 도움말(VL_Tips_Shown)은 이 과정으로 바꿨다.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class Floor5Intro : MonoBehaviour
 {
-    const string TipsKey = "VL_Tips_Shown";
     const float ToastGap = 6.5f;
+    const float ReadDistance = 2.4f;
+    const float CabinetSayDistance = 3.2f;
+    const string CabinetLine = "여기라면 몬스터를 피해 숨을 수 있을 것 같다.";
+    const string SupplyRoom = "보급실(생활 물자 보관실 · 동쪽)";
+
+    // 해 본 것 (한 판 동안)
+    static bool _light, _radio, _battery, _charged, _cabinetSaid;
 
     MissionHud _hud;
-    AudioSource _audio;
-    static AudioClip _alarm, _thud;
+    TMP_Text _subtitle;
+    CanvasGroup _subtitleGroup;
+    float _subtitleUntil;
+    MonsterNotePaper _target;
+    readonly RaycastHit[] _hits = new RaycastHit[16];
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => ResetProgress();
+
+    /// <summary>새 게임 (FloorCarryOver.ResetAll)</summary>
+    public static void ResetProgress() { _light = _radio = _battery = _charged = _cabinetSaid = false; }
 
     public void Init(TMP_FontAsset font, bool gameStart)
     {
         _hud = new MissionHud(transform, font, "5층 · 승무원 구역");
-        _audio = gameObject.AddComponent<AudioSource>();
-        _audio.playOnAwake = false; _audio.spatialBlend = 0f;
+        BuildSubtitle();
+        RemoveMonsters();
+        MonsterNotes.Learned += OnLearned;
+        FpsBatteryCharge.Charged += OnCharged;
         if (gameStart) StartCoroutine(Broadcast());
+    }
+
+    void OnDestroy()
+    {
+        MonsterNotes.Learned -= OnLearned;
+        FpsBatteryCharge.Charged -= OnCharged;
+        if (MonsterNoteView.IsOpen) MonsterNoteView.Close();
+    }
+
+    /// <summary>5층에는 몬스터가 나오지 않는다 (예전 씬에 남은 몬스터도 네트워크 생성 전에 지운다)</summary>
+    static void RemoveMonsters()
+    {
+        int removed = 0;
+        foreach (var m in FindObjectsByType<VoidLast.Monster.MonsterHealth>(FindObjectsInactive.Include))
+        {
+            if (m == null) continue;
+            DestroyImmediate(m.gameObject);
+            removed++;
+        }
+        if (removed > 0) Debug.Log("[Floor5] 배우는 층: 몬스터 " + removed + "마리를 뺌");
     }
 
     void Update()
     {
         if (_hud == null) return;
-        _hud.BeginObjectives();
-        _hud.Raw("<color=#FCA5A5>외부 생명체 침입</color> — 1층 격납고의 탈출선으로 대피");
-        _hud.Line(false, "계단(A 또는 B)으로 아래층 내려가기");
-        _hud.Raw("<color=#8A96A3>층마다 시스템을 복구해야 아래층 계단이 열려요</color>");
-        _hud.EndObjectives();
+        var me = LocalPlayer();
+        TrackPractice(me);
+        Objectives();
+        Papers(me);
+        CabinetMonologue(me);
+        _subtitleGroup.alpha = Mathf.MoveTowards(_subtitleGroup.alpha, Time.unscaledTime < _subtitleUntil ? 1f : 0f, Time.unscaledDeltaTime * 2.5f);
         _hud.Tick();
     }
 
+    // ------------------------------------------------------------------ 목표 (왼쪽 위)
+    void Objectives()
+    {
+        string K(GameAction a) => "[" + GameKeys.Label(a) + "]";
+        _hud.BeginObjectives();
+        _hud.Raw("목표 — 1층 격납고의 탈출선까지 내려가기 · <color=#9FB3C2>5층에는 몬스터가 없어요. 천천히 익혀 두세요</color>");
+        _hud.Line(_light, K(GameAction.Flashlight) + " 손전등 켜기");
+        _hud.Line(_radio, K(GameAction.Radio) + "를 누르고 무전으로 말해 보기");
+        _hud.Raw("오른쪽 위 마이크 막대 = 지금 내 목소리가 몬스터에게 들리는 거리");
+        _hud.Line(_battery, SupplyRoom + "에서 배터리 줍기");
+        _hud.Line(_charged, "1번 장비를 들고 " + K(GameAction.Reload) + " 길게 눌러 배터리로 충전");
+        int read = MonsterNotes.Count;
+        _hud.Line(read >= MonsterNotes.Total, "방마다 있는 몬스터 정보 종이 읽기 " + read + "/" + MonsterNotes.Total + "  <color=#9FB3C2>(ESC → 자료)</color>");
+        _hud.Line(false, "계단(A 또는 B)에 모두 모여 " + K(GameAction.Interact) + " → 4층으로");
+        _hud.EndObjectives();
+    }
+
+    void TrackPractice(FpsHealth me)
+    {
+        if (me == null || me.IsDead) return;
+        if (!_light)
+        {
+            var lamp = me.GetComponent<FpsWeaponFlashlight>();
+            if (lamp != null && lamp.On) _light = true;
+        }
+        if (!_radio && !FpsInput.Blocked && !PauseMenu.IsOpen && !MonsterNoteView.IsOpen && GameKeys.Down(GameAction.Radio)) _radio = true;
+        if (!_battery)
+        {
+            var inv = me.GetComponent<FpsInventory>();
+            if (inv != null && inv.Batteries > 0) _battery = true;
+        }
+    }
+
+    void OnCharged(GameObject who)
+    {
+        var me = LocalPlayer();
+        if (me != null && who == me.gameObject) { _charged = true; _battery = true; }
+    }
+
+    // ------------------------------------------------------------------ 몬스터 정보 종이
+    void Papers(FpsHealth me)
+    {
+        _target = null;
+        bool free = me != null && !me.IsDead && !FpsInput.Blocked && !FpsInput.HideLock && !PauseMenu.IsOpen && !MonsterNoteView.IsOpen && !FloorTransition.InCutscene;
+        if (free) _target = LookedPaper();
+        if (_target == null) { _hud.SetPrompt("", 0f); return; }
+
+        var note = MonsterNotes.All[Mathf.Clamp(_target.index, 0, MonsterNotes.Total - 1)];
+        string key = "[" + GameKeys.Label(GameAction.Interact) + "] ";
+        _hud.SetPrompt(MonsterNotes.IsKnown(_target.index)
+            ? key + "연구원 메모 다시 읽기   " + note.monster + " · 자료에 있음"
+            : key + "연구원 메모 읽기   몬스터 정보 종이", 0f);
+        if (GameKeys.Down(GameAction.Interact))
+        {
+            MonsterNotes.Read(_target.index);
+            MonsterNoteView.Open(_target.index);
+            _hud.SetPrompt("", 0f);
+        }
+    }
+
+    /// <summary>화면 가운데로 보이는 종이 (가까운 벽·물건이 가리면 못 봄)</summary>
+    MonsterNotePaper LookedPaper()
+    {
+        var cam = Camera.main;
+        if (cam == null || MonsterNotePaper.All.Count == 0) return null;
+        var ray = new Ray(cam.transform.position, cam.transform.forward);
+        int n = Physics.RaycastNonAlloc(ray, _hits, ReadDistance, ~0, QueryTriggerInteraction.Collide);
+        MonsterNotePaper best = null;
+        float bestDist = float.MaxValue, wall = float.MaxValue;
+        var self = LocalPlayer();
+        for (int i = 0; i < n; i++)
+        {
+            var h = _hits[i];
+            if (self != null && h.collider.transform.IsChildOf(self.transform)) continue;
+            var paper = MonsterNotePaper.From(h.collider);
+            if (paper != null) { if (h.distance < bestDist) { bestDist = h.distance; best = paper; } continue; }
+            if (!h.collider.isTrigger && h.distance < wall) wall = h.distance;
+        }
+        return best != null && bestDist <= wall + 0.05f ? best : null;
+    }
+
+    void OnLearned(int index)
+    {
+        if (index < 0 || index >= MonsterNotes.Total) return;
+        _hud.Toast("<color=#7DD3FC>자료 추가</color>  " + MonsterNotes.All[index].monster + " 메모 · ESC 메뉴 → 자료에서 다시 볼 수 있어요  (" + MonsterNotes.Count + "/" + MonsterNotes.Total + ")");
+    }
+
+    // ------------------------------------------------------------------ 캐비닛 혼잣말 (자막만, 한 판에 한 번)
+    void CabinetMonologue(FpsHealth me)
+    {
+        if (_cabinetSaid || me == null || me.IsDead || FloorTransition.InCutscene) return;
+        Vector3 at = me.transform.position;
+        foreach (var c in HideCabinet.All)
+        {
+            if (c == null) continue;
+            Vector3 front = c.OutsidePoint;
+            if (Mathf.Abs(front.y - at.y) > 2f) continue;
+            front.y = at.y;
+            if (Vector3.Distance(front, at) > CabinetSayDistance) continue;
+            // 캐비닛 앞쪽에 있을 때만 (뒤·옆 벽 너머 제외)
+            if (Vector3.Dot(c.Forward, at - c.transform.position) < 0.2f) continue;
+            _cabinetSaid = true;
+            Say(CabinetLine);
+            return;
+        }
+    }
+
+    void BuildSubtitle()
+    {
+        var group = HudStyle.Group(_hud.Root, "Subtitle");
+        MissionHud.Anchor(group, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 250), new Vector2(1400, 44));
+        _subtitleGroup = group.gameObject.AddComponent<CanvasGroup>();
+        _subtitleGroup.alpha = 0f;
+        _subtitle = _hud.Txt(group, "Text", "", 24, HudStyle.Ink, TextAlignmentOptions.Center);
+        _subtitle.fontStyle = FontStyles.Italic;
+        MissionHud.Stretch(_subtitle.rectTransform);
+    }
+
+    /// <summary>대원의 혼잣말 자막 (소리 없음)</summary>
+    void Say(string line)
+    {
+        _subtitle.text = "\"" + line + "\"";
+        _subtitleUntil = Time.unscaledTime + 5f;
+    }
+
+    // ------------------------------------------------------------------ 함내 방송 (게임 시작 때만, 글자)
     IEnumerator Broadcast()
     {
         // 로딩 화면·도착 연출이 끝나고 조작할 수 있게 된 뒤에 시작
         while (LoadingScreen.IsShowing || FloorTransition.InCutscene) yield return null;
         yield return new WaitForSeconds(1.5f);
 
-        _audio.PlayOneShot(Alarm(), 0.45f);
-        _hud.Banner("외부 생명체 침입", "함내 방송 · 하층 화물 구역에서 침입이 감지되었습니다", MissionHud.Red);
-        yield return new WaitForSeconds(4f);
-        _audio.PlayOneShot(Thud(), 0.7f);
-        yield return new WaitForSeconds(0.9f);
-        _audio.PlayOneShot(Thud(), 0.5f);
-        yield return new WaitForSeconds(2.1f);
-
-        string tag = "<color=#FCA5A5>[함내 방송]</color> ";
-        _hud.Toast(tag + "전 승무원은 하층 격납고로 대피하십시오. 탈출선은 1층 격납 베이에 있습니다.");
-        yield return new WaitForSeconds(ToastGap);
-        _hud.Toast(tag + "각 층 시스템이 손상되었습니다. 층마다 복구해야 아래층 계단이 열립니다.");
-        yield return new WaitForSeconds(ToastGap);
-        _hud.Toast(tag + "생명체는 소리에 반응합니다. 총소리와 발소리를 줄이십시오.");
-        yield return new WaitForSeconds(ToastGap);
-
-        if (Pref(TipsKey) == 1) yield break;
-        string tip = "<color=#7DD3FC>도움말</color>  ";
-        string[] tips =
+        string tag = "<color=#7DD3FC>[함내 방송]</color> ";
+        string[] lines =
         {
-            tip + "어느 칸을 들고 있어도 <b>[" + GameKeys.Label(GameAction.Flashlight) + "]</b> 손전등 켜기·끄기",
-            tip + "<b>[" + GameKeys.Label(GameAction.Interact) + "]</b> 줍기·장치 사용 · <b>[" + GameKeys.Label(GameAction.Crouch) + "]</b> 앉으면 발소리가 나지 않아요",
-            tip + "달리면 지구력이 줄어요 (HP 아래 막대). 다 쓰면 잠시 달릴 수 없어요",
-            tip + MonsterDownTip(),
-            tip + "1번 직업 장비를 들고 <b>[" + GameKeys.Label(GameAction.Reload) + "]</b>를 길게 누르면 배터리로 충전해요. 2~4번은 물건 칸이에요",
-            tip + "마이크 막대 옆 목소리 거리는 몬스터에게 들리는 범위예요. 캐비닛에서는 절반이에요",
-            tip + "계단에서 살아 있는 대원이 모두 모여 <b>[" + GameKeys.Label(GameAction.Interact) + "]</b>를 누르면 함께 이동해요",
+            tag + "하층 화물 구역에서 외부 생명체가 감지되었습니다. 전 승무원은 1층 격납고의 탈출선으로 이동하십시오.",
+            tag + "아래층 시스템이 손상되었습니다. 층마다 시스템을 복구해야 다음 계단이 열립니다.",
+            tag + "생명체는 소리와 시야로 사람을 찾습니다. 각 방에 남은 연구 기록을 확인하십시오.",
         };
-        foreach (var t in tips)
+        foreach (var l in lines)
         {
-            _hud.Toast(t);
+            _hud.Toast(l);
             yield return new WaitForSeconds(ToastGap);
         }
-        try { PlayerPrefs.SetInt(TipsKey, 1); PlayerPrefs.Save(); } catch { }
     }
 
-    /// <summary>쓰러진 몬스터 도움말. 밸런스 설정(monstersRevive)에 맞춰 문구를 고른다.</summary>
-    static string MonsterDownTip()
+    static FpsHealth LocalPlayer()
     {
-        var b = GameBalance.Current;
-        if (b != null && b.monstersImmortal) return "몬스터는 죽지 않아요. 스턴으로 틈을 만들고 숨거나 도망가세요";
-        if (b == null || !b.monstersRevive)
-            return b != null && b.monsterRegen
-                ? "쓰러진 몬스터는 다시 일어나지 않아요. 안 맞으면 체력이 차오르니 한 번에 몰아서 쏘세요"
-                : "쓰러진 몬스터는 다시 일어나지 않아요";
-        float lo = Mathf.Min(b.groggyMinSeconds, b.groggyMaxSeconds), hi = Mathf.Max(b.groggyMinSeconds, b.groggyMaxSeconds);
-        bool minutes = lo >= 60;
-        int min = Mathf.RoundToInt(minutes ? lo / 60f : lo), max = Mathf.RoundToInt(minutes ? hi / 60f : hi);
-        string unit = minutes ? "분" : "초";
-        string when = min == max ? min + unit : min + "~" + max + unit;
-        return "쓰러진 몬스터는 " + when + " 뒤 다시 일어나요. 꿈틀거리며 으르렁대면 곧 일어난다는 신호";
-    }
-
-    static int Pref(string key) { try { return PlayerPrefs.GetInt(key, 0); } catch { return 0; } }
-
-    /// <summary>오르내리는 두 음 경보 (3번, 약 3.6초)</summary>
-    static AudioClip Alarm()
-    {
-        if (_alarm != null) return _alarm;
-        const int rate = 22050; const float seconds = 3.6f;
-        int n = (int)(rate * seconds);
-        var data = new float[n];
-        float phase = 0f;
-        for (int i = 0; i < n; i++)
-        {
-            float t = (float)i / rate;
-            float cycle = t % 1.2f;
-            float freq = cycle < 0.6f ? 620f : 480f;
-            phase += 2f * Mathf.PI * freq / rate;
-            float env = Mathf.Clamp01(cycle / 0.03f) * Mathf.Clamp01((0.6f - (cycle % 0.6f)) / 0.05f) * Mathf.Clamp01((seconds - t) / 0.2f);
-            float square = Mathf.Sign(Mathf.Sin(phase)) * 0.35f + Mathf.Sin(phase) * 0.4f;
-            data[i] = square * env * 0.6f;
-        }
-        _alarm = AudioClip.Create("Floor5Alarm", n, 1, rate, false);
-        _alarm.SetData(data, 0);
-        return _alarm;
-    }
-
-    /// <summary>멀리서 나는 둔한 쿵 소리 (0.9초)</summary>
-    static AudioClip Thud()
-    {
-        if (_thud != null) return _thud;
-        const int rate = 22050; const float seconds = 0.9f;
-        int n = (int)(rate * seconds);
-        var data = new float[n];
-        var rng = new System.Random(3);
-        float lp = 0f, phase = 0f;
-        for (int i = 0; i < n; i++)
-        {
-            float t = (float)i / rate;
-            float env = Mathf.Exp(-t * 6f) * Mathf.Clamp01(t / 0.01f);
-            phase += 2f * Mathf.PI * (48f - 20f * t) / rate;
-            lp = Mathf.Lerp(lp, (float)(rng.NextDouble() * 2 - 1), 0.04f);
-            data[i] = (Mathf.Sin(phase) * 0.8f + lp * 0.9f) * env;
-        }
-        _thud = AudioClip.Create("Floor5Thud", n, 1, rate, false);
-        _thud.SetData(data, 0);
-        return _thud;
+        if (Stage2NetworkBootstrap.IsOnline) return FpsNetworkPlayer.Local != null ? FpsNetworkPlayer.Local.Health : null;
+        var cam = Camera.main;
+        return cam != null ? cam.GetComponentInParent<FpsHealth>() : null;
     }
 }

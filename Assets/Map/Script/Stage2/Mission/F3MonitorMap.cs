@@ -6,8 +6,8 @@ using VoidLast.Monster;
 using VoidLast.Player;
 
 /// <summary>
-/// 3층 중앙 관제실의 감시 화면: 층 지도 위에 몬스터와 대원 위치를 점으로 보여 준다.
-/// 콘솔을 보고 F를 누르고 있는 대원의 화면에만 뜬다 (F3MissionDirector가 켜고 끈다).
+/// 3층 보안실의 감시 화면: 층 지도 위에 몬스터·대원·차단기 위치를 보여 준다 (2026-12-04 중앙 관제실 → 보안실).
+/// 화면을 보고 F를 누르고 있는 대원의 화면에만 뜬다 (F3MissionDirector가 켜고 끈다).
 /// 지도는 위쪽이 북쪽(-z). 방·복도 모양은 맵 배치 파일에서 가져온 값을 쓴다.
 /// </summary>
 public sealed class F3MonitorMap
@@ -42,11 +42,11 @@ public sealed class F3MonitorMap
         var panel = hud.Img(hud.Root, "Monster Monitor", new Color(0.02f, 0.05f, 0.07f, 0.98f));
         MissionHud.Anchor(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(PanelWidth, PanelHeight));
         _panel = panel.gameObject;
-        var title = hud.Txt(panel.transform, "Title", "3층 감시 화면 · 몬스터 위치", 26, MissionHud.Cyan, TextAlignmentOptions.Center);
+        var title = hud.Txt(panel.transform, "Title", "3층 보안실 감시 화면 · 몬스터·대원·차단기", 26, MissionHud.Cyan, TextAlignmentOptions.Center);
         title.fontStyle = FontStyles.Bold;
         MissionHud.Anchor(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(PanelWidth, 36));
         var legend = hud.Txt(panel.transform, "Legend",
-            "<color=#FF4033>●</color> 몬스터   <color=#734040>●</color> 쓰러진 몬스터   <color=#4DFF80>●</color> 대원   <color=#FFFFFF>●</color> 나   <color=#FFD933>■</color> 내려간 차단기      위쪽이 북쪽",
+            "<color=#FF4033>●</color> 몬스터   <color=#4DFF80>●</color> 대원   <color=#FFFFFF>●</color> 나   <color=#FFD933>■</color> 내려간 차단기      위쪽이 북쪽",
             18, new Color(1, 1, 1, 0.75f), TextAlignmentOptions.Center);
         MissionHud.Anchor(legend.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(PanelWidth, 28));
         _status = hud.Txt(panel.transform, "Status", "", 20, new Color(1, 1, 1, 0.9f), TextAlignmentOptions.Center);

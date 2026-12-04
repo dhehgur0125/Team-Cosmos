@@ -15,6 +15,8 @@ namespace VoidLast.Player
         uint requestId;
 
         public static float Seconds => GameBalance.Current.chargeSeconds;
+        /// <summary>배터리로 충전을 마침 (내 대원). 5층 연습 안내(Floor5Intro)가 본다</summary>
+        public static event System.Action<GameObject> Charged;
         /// <summary>충전 진행 (0~1)</summary>
         public float Progress => pending ? 1f : Mathf.Clamp01(elapsed / Seconds);
         public bool IsCharging => elapsed > 0f || pending;
@@ -64,6 +66,7 @@ namespace VoidLast.Player
             inventory.ConsumeBattery();
             PlayLog.ItemUsed(inventory, FarmingItemKind.Battery);
             LootFeedback.Show("배터리로 장비를 충전했어요.");
+            Charged?.Invoke(gameObject);
         }
 
         /// <summary>온라인 힐러: 방장의 충전 결과</summary>
@@ -71,7 +74,7 @@ namespace VoidLast.Player
         {
             if (!pending || id != requestId) return;
             pending = false;
-            if (success) { inventory.ConsumeBattery(); PlayLog.ItemUsed(inventory, FarmingItemKind.Battery); }
+            if (success) { inventory.ConsumeBattery(); PlayLog.ItemUsed(inventory, FarmingItemKind.Battery); Charged?.Invoke(gameObject); }
             LootFeedback.Show(success ? "배터리로 장비를 충전했어요." : "충전하지 못했어요. 배터리는 그대로예요.");
         }
     }

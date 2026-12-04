@@ -21,6 +21,8 @@ public sealed class MissionInteractable : MonoBehaviour
         Generator = 21, GeneratorStart = 22, CoolantValve = 23, PowerSwitch = 24,
         // 3층 (9단계)
         Breaker = 25,
+        // 3층: 중앙 관제실 최종 전송 콘솔 (감시 지도는 보안실 MonsterMonitor로 옮김, 2026-12-04)
+        FinalTransmit = 26,
     }
 
     public Kind kind = Kind.PowerModule;

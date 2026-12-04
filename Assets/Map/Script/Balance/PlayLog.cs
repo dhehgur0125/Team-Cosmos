@@ -20,6 +20,7 @@ public static class PlayLog
         public float start;
         public float damageTaken;
         public int deaths, shots, batteryPicked, batteryUsed;
+        public string missionNote = "";
         public readonly Dictionary<GameBalance.MonsterKind, float> monsterDamage = new Dictionary<GameBalance.MonsterKind, float>();
         public readonly Dictionary<GameBalance.MonsterKind, int> monsterDowns = new Dictionary<GameBalance.MonsterKind, int>();
     }
@@ -103,6 +104,12 @@ public static class PlayLog
         _floor.monsterDowns[kind] = v + 1;
     }
 
+    /// <summary>층 임무 진행 기록 (예: 3층 서버 실패·차단기·탈출 시간). 마지막 열 "임무 기록"에 한 칸으로 쓴다 (쉼표는 쓰지 않음)</summary>
+    public static void MissionNote(string note)
+    {
+        if (_floor != null) _floor.missionNote = (note ?? "").Replace(',', ' ').Replace('\n', ' ');
+    }
+
     /// <summary>층을 떠날 때 / 게임이 끝날 때: 이 층 기록을 파일에 한 줄 쓴다</summary>
     public static void EndFloor(string result)
     {
@@ -126,6 +133,7 @@ public static class PlayLog
                 foreach (var k in kinds) sb.Append(",피해:" + GameBalance.KindName(k));
                 foreach (var k in kinds) sb.Append(",쓰러뜨림:" + GameBalance.KindName(k));
                 sb.Append(VoidLast.Monster.AdaptiveChaseDirector.LogHeader());
+                sb.Append(",임무 기록");
                 sb.AppendLine();
             }
             sb.Append(DateTime.Now.ToString("HH:mm:ss")).Append(',').Append(f.floor).Append(',').Append(GameBalance.Players).Append(',')
@@ -135,6 +143,7 @@ public static class PlayLog
             foreach (var k in kinds) { f.monsterDamage.TryGetValue(k, out float d); sb.Append(',').Append(Mathf.RoundToInt(d)); }
             foreach (var k in kinds) { f.monsterDowns.TryGetValue(k, out int d); sb.Append(',').Append(d); }
             sb.Append(VoidLast.Monster.AdaptiveChaseDirector.LogValues());
+            sb.Append(',').Append(f.missionNote);
             sb.AppendLine();
             // 엑셀에서 한글이 깨지지 않도록 처음 쓸 때 BOM을 붙인다
             File.AppendAllText(_file, sb.ToString(), new UTF8Encoding(header));

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 게임 중 ESC 메뉴: 계속하기 / 설정 / 게임 종료(확인 창 → 대기실로, 프로그램은 끄지 않음 — ExitToRoom).
+/// 게임 중 ESC 메뉴: 계속하기 / 설정 / 자료(몬스터 정보 종이, MonsterNotes) / 게임 종료(확인 창 → 대기실로, 프로그램은 끄지 않음 — ExitToRoom).
 ///  - 층 씬(대원이 있는 씬)에서만 열린다. Start·로비 씬, 로딩 화면 중에는 열리지 않는다.
 ///  - 열려 있는 동안 대원 조작(FpsInput)은 막히고 마우스 커서가 풀린다. 멀티플레이라 게임은 멈추지 않는다.
 ///  - 닫으면 열기 전에 커서가 잠겨 있었을 때만 다시 잠근다 (게임 오버 화면 등은 그대로).
@@ -19,7 +19,7 @@ public sealed class PauseMenu : MonoBehaviour
     static PauseMenu _instance;
 
     RectTransform _canvas;
-    GameObject _panel, _confirm;
+    GameObject _panel, _confirm, _sub;   // _sub = 자료 목록·메모 한 장 (열려 있으면 ESC로 메뉴로 돌아감)
     bool _wasLocked;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -41,10 +41,12 @@ public sealed class PauseMenu : MonoBehaviour
         if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
         // 설정 창이 열려 있거나 키 입력을 기다리는 중이면 ESC는 그쪽에서 쓴다
         if (GameKeys.Listening || SettingsWindow.IsOpen || SettingsWindow.EscUsedFrame == Time.frameCount) return;
+        if (MonsterNoteView.IsOpen || EscUsedFrame == Time.frameCount) return;   // 정보 종이 읽기 화면이 ESC를 썼다
         if (IsOpen)
         {
             EscUsedFrame = Time.frameCount;
-            if (_confirm != null && _confirm.activeSelf) { _confirm.SetActive(false); _panel.SetActive(true); }
+            if (_sub != null) BackToMenu();
+            else if (_confirm != null && _confirm.activeSelf) { _confirm.SetActive(false); _panel.SetActive(true); }
             else Close(true);
         }
         else if (CanOpen()) { EscUsedFrame = Time.frameCount; Open(); }
@@ -78,6 +80,7 @@ public sealed class PauseMenu : MonoBehaviour
         Size(title.rectTransform, 64);
         Size(UiKit.NewButton(list, "계속하기", 28, () => Close(true)).transform, 76);
         Size(UiKit.NewButton(list, "설정", 28, OpenSettings).transform, 76);
+        Size(UiKit.NewButton(list, "자료  " + MonsterNotes.Count + "/" + MonsterNotes.Total, 28, OpenNotes).transform, 76);
         var exit = UiKit.NewButton(list, "게임 종료", 28, () => { _panel.SetActive(false); _confirm.SetActive(true); });
         Size(exit.transform, 76);
         var note = UiKit.NewText(list, "멀티플레이 중에는 메뉴를 열어도 게임이 멈추지 않아요.", 19, LobbyStyle.TextDim, TextAlignmentOptions.Center);
@@ -177,6 +180,59 @@ public sealed class PauseMenu : MonoBehaviour
         _exiting = false;
     }
 
+    // ------------------------------------------------------------------ 자료 (몬스터 정보 종이)
+    /// <summary>자료 목록: 알게 된 메모는 눌러서 보고, 아직 못 찾은 것은 ???</summary>
+    void OpenNotes()
+    {
+        _panel.SetActive(false);
+        if (_sub != null) Destroy(_sub);
+        _sub = BuildPanel("Notes", 640, out var list);
+        var title = UiKit.NewText(list, "자료 · 몬스터 정보", 36, LobbyStyle.Text, TextAlignmentOptions.Center);
+        title.fontStyle = FontStyles.Bold;
+        Size(title.rectTransform, 56);
+        var sub = UiKit.NewText(list, "5층 연구원 메모 " + MonsterNotes.Total + "장 · 한 명이 읽으면 모두의 자료에 들어가요", 19, LobbyStyle.TextDim, TextAlignmentOptions.Center);
+        Size(sub.rectTransform, 52);
+        for (int i = 0; i < MonsterNotes.Total; i++)
+        {
+            int index = i;
+            if (MonsterNotes.IsKnown(i))
+                Size(UiKit.NewButton(list, MonsterNotes.All[i].monster, 26, () => OpenNote(index)).transform, 68);
+            else
+            {
+                var locked = UiKit.NewButton(list, "???  ·  아직 못 찾은 메모", 22, null);
+                locked.interactable = false;
+                Size(locked.transform, 68);
+            }
+        }
+        Size(UiKit.NewButton(list, "뒤로", 26, BackToMenu).transform, 68);
+    }
+
+    void OpenNote(int index)
+    {
+        if (_sub != null) Destroy(_sub);
+        var holder = UiKit.NewRect(_canvas, "Note");
+        holder.anchorMin = holder.anchorMax = holder.pivot = new Vector2(0.5f, 0.5f);
+        holder.sizeDelta = Vector2.zero;
+        var v = holder.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        v.spacing = 18; v.childAlignment = TextAnchor.MiddleCenter;
+        v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = false; v.childForceExpandHeight = false;
+        var fit = holder.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+        fit.verticalFit = fit.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+        var card = MonsterNoteView.BuildCard(holder, index, false);
+        card.gameObject.AddComponent<UnityEngine.UI.LayoutElement>().preferredWidth = 940;
+        var back = UiKit.NewButton(holder, "목록으로", 24, OpenNotes);
+        var le = back.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        le.preferredWidth = 320; le.preferredHeight = 64;
+        _sub = holder.gameObject;
+    }
+
+    void BackToMenu()
+    {
+        if (_sub != null) Destroy(_sub);
+        _sub = null;
+        if (_panel != null) _panel.SetActive(true);
+    }
+
     void OpenSettings()
     {
         _panel.SetActive(false);
@@ -187,7 +243,7 @@ public sealed class PauseMenu : MonoBehaviour
     {
         IsOpen = false;
         if (_canvas != null) Destroy(_canvas.gameObject);
-        _canvas = null; _panel = _confirm = null;
+        _canvas = null; _panel = _confirm = _sub = null;
         if (relock && _wasLocked)
         {
             Cursor.lockState = CursorLockMode.Locked;

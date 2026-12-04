@@ -11,11 +11,12 @@ using VoidLast.Player;
 ///
 /// 클리어 조건
 ///  1. 서버 관리실(SW)에서 꺼진 서버 3대를 첫 서버부터 40초 안에 모두 다시 켠다. 시간이 지나면 켜 둔 서버가 소리 없이 다시 꺼진다.
-///     켤 때마다 소음(20m)이 청각형 몬스터를 부른다. 모두 켜면 보안실 문이 열리고 중앙 관제실 감시 화면이 켜진다.
+///     켤 때마다 소음(20m)이 청각형 몬스터를 부른다. 모두 켜면 보안실 문이 열리고 보안실 감시 화면(지도)이 켜진다.
+///     한 명이 보안실에서 지도를 보며 무전으로 지시하고, 나머지가 현장에서 처리하는 것이 이 층의 중심이다 ("관제와 현장").
 ///  2. 함교 문 두 곳(E·N)의 레버를 동시에 6초 당긴다 (대원이 둘로 나뉨). 살아 있는 대원이 한 명이면 한쪽 레버를 1.5초 당겨 고정할 수 있다.
 ///  3. 함교 안에서 함선 상태를 확인한다.
 ///  4. 데이터 보관실(S)에서 항로 데이터 전송을 시작한다 (약 2분, 방을 지킬 필요 없음).
-///     전송 중 차단기 6개 중 하나가 3번 내려간다. 내려간 차단기는 중앙 관제실 감시 화면에만 보이고, 25초 안에 F 2초로 올리지 못하면 진행률 −20%.
+///     전송 중 차단기 6개 중 하나가 3번 내려간다. 내려간 차단기는 보안실 감시 화면 지도에만 보이고, 25초 안에 F 2초로 올리지 못하면 진행률 −20%.
 ///  5. 중앙 관제실 콘솔에서 최종 전송: 30초 경보 동안 몬스터가 몰려온다.
 ///  6. 경보가 끝나면 B 계단 문이 열리고 모든 몬스터가 쫓아온다. 살아 있는 대원이 모두 B 계단실에 들어가거나,
 ///     첫 대원이 들어가고 15초가 지나면 문이 쾅 닫히고 2층으로 내려간다 (FloorTransition).
@@ -85,8 +86,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     public MissionInteractable[] servers;
     public MissionInteractable bridgeStatus;
     public MissionInteractable routeDownload;
-    [Tooltip("감시 화면 (누르고 있는 동안 지도). 내려받기가 끝나면 최종 전송 콘솔이 된다")]
+    [Tooltip("보안실 감시 화면 (누르고 있는 동안 지도: 몬스터·대원·차단기)")]
     public MissionInteractable monsterMonitor;
+    [Tooltip("중앙 관제실 최종 전송 콘솔. 비어 있으면 예전처럼 감시 화면이 최종 전송 콘솔을 겸한다")]
+    public MissionInteractable transmitConsole;
     [Tooltip("예전 격납고 관제실 콘솔 (9단계부터 쓰지 않음, 표시등만 꺼 둠)")]
     public MissionInteractable hangarUplink;
     [Tooltip("전송 중 내려가는 차단기 (MissionInteractable.index = 배열 순서)")]
@@ -178,7 +181,16 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     MissionHud _hud;
     F3MonitorMap _map;
     Vector3[] _breakerPoints;
-    AudioClip _clankClip, _alarmClip;
+    AudioClip _clankClip, _sirenClip, _sparkClip;
+    const float SirenSeconds = 4f;   // 경보 사이렌 한 번 길이 = 경보 소음 간격
+    // 내려간 차단기 불꽃 (각 화면에서 상태를 보고 직접 만든다)
+    ParticleSystem[] _sparks;
+    Light[] _sparkLights;
+    ParticleSystem[][] _energy;      // 차단기 소품에 원래 있는 전기 효과 (내려가면 꺼짐)
+    float _nextSpark;
+    // 판 기록용 (각 화면에서 상태 변화를 보고 센다)
+    float _tFirstServer = -1f, _tServersDone = -1f, _tBridge = -1f, _tDownload = -1f, _tDownloadDone = -1f, _tAlarm = -1f, _tExit = -1f, _tClosed = -1f;
+    int _serverFails, _breakerTrips, _breakerFixed;
 
     public MissionState State => IsSpawned ? _net.Value : _offline;
     /// <summary>판정을 맡는 쪽인지 (방장 또는 오프라인)</summary>
@@ -187,6 +199,11 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     int AllServersMask => (1 << ServerCount) - 1;
     int BreakerCount => breakers != null ? breakers.Length : 0;
     static bool AllOn(MissionState s, int mask) => mask != 0 && (s.servers & mask) == mask;
+
+    /// <summary>최종 전송을 하는 콘솔 (경보 소리가 나는 곳)</summary>
+    MissionInteractable TransmitPoint => transmitConsole != null ? transmitConsole : monsterMonitor;
+    /// <summary>이 장치가 최종 전송 콘솔인지</summary>
+    bool IsTransmitDevice(MissionInteractable d) => d != null && d == TransmitPoint && (d.kind == MissionInteractable.Kind.FinalTransmit || transmitConsole == null);
 
     public bool ExitUnlocked => State.phase == (byte)Phase.Exit;
 
@@ -209,7 +226,8 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
         RememberClosed(securityDoors);
         RememberClosed(bridgeDoors);
         _clankClip = F2MissionDirector.MakeClank();
-        _alarmClip = F2MissionDirector.MakeAlarm();
+        _sirenClip = MakeSiren();
+        _sparkClip = MakeSpark();
         AdaptiveChaseDirector.EscapeRush = false;
         _breakerPoints = new Vector3[BreakerCount];
         for (int i = 0; i < BreakerCount; i++) _breakerPoints[i] = breakers[i] != null ? breakers[i].transform.position : Vector3.zero;
@@ -242,6 +260,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
         var s = State;
         ApplyEscape(s);
         ApplyVisuals(s, false);
+        BreakerEffects(s);
         AnimateDoors(securityDoors, AllOn(s, AllServersMask));
         AnimateDoors(bridgeDoors, s.bridgeOpen);
         AnnounceChanges(s);
@@ -369,11 +388,12 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     {
         float left = _alarmEnd - Time.time;
         if (_alarmEnd <= 0f) { _alarmEnd = Time.time + alarmSeconds; left = alarmSeconds; }
-        if (Time.time >= _nextPulse && monsterMonitor != null)
+        var console = TransmitPoint;
+        if (Time.time >= _nextPulse && console != null)
         {
             _nextPulse = Time.time + 4f;
-            MissionNoise(monsterMonitor, alarmNoiseRadius);
-            foreach (var eyed in FindObjectsByType<EyedMonsterAI>(FindObjectsSortMode.None)) eyed.Alert(monsterMonitor.transform.position);
+            MissionNoise(console, alarmNoiseRadius);
+            foreach (var eyed in FindObjectsByType<EyedMonsterAI>(FindObjectsSortMode.None)) eyed.Alert(console.transform.position);
         }
         if (left > 0f) { s.clock = Seconds(left); return; }
         s.transmit = 2; s.sent = true; s.phase = (byte)Phase.Exit; s.clock = 0;
@@ -490,6 +510,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             case MissionInteractable.Kind.BridgeStatus: device = bridgeStatus; break;
             case MissionInteractable.Kind.RouteDownload: device = routeDownload; break;
             case MissionInteractable.Kind.MonsterMonitor: device = monsterMonitor; break;
+            case MissionInteractable.Kind.FinalTransmit: device = transmitConsole; break;
         }
         if (device == null) return false;
         var box = device.GetComponent<Collider>();
@@ -532,6 +553,9 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
                 s.breaker = 0; s.breakerClock = 0; s.downloadPaused = false;
                 break;
             case MissionInteractable.Kind.MonsterMonitor:
+            case MissionInteractable.Kind.FinalTransmit:
+                // 최종 전송 콘솔이 따로 있으면 감시 화면은 지도만 보여 준다
+                if (kind == MissionInteractable.Kind.MonsterMonitor && transmitConsole != null) return;
                 if (s.download != 2 || s.transmit != 0) return;
                 s.transmit = 1; _alarmEnd = Time.time + alarmSeconds; _nextPulse = 0f;
                 s.clock = Seconds(alarmSeconds);
@@ -596,7 +620,13 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
                 return false;
             case MissionInteractable.Kind.MonsterMonitor:
                 if (!allOn) { reason = Need + "화면이 꺼져 있어요</color> · 서버 관리실의 서버를 먼저 켜세요"; return false; }
-                return true;   // 지도 보기 또는 최종 전송
+                return true;   // 지도 보기 (최종 전송 콘솔이 따로 없으면 최종 전송도)
+            case MissionInteractable.Kind.FinalTransmit:
+                if (!allOn) { reason = Need + "콘솔이 꺼져 있어요</color> · 서버 관리실의 서버를 먼저 켜세요"; return false; }
+                if (s.transmit == 1) { reason = Need + "최종 전송 중 · 경보 " + s.clock + "초</color> · 버티세요"; return false; }
+                if (s.sent || !objectives) { reason = "전송 완료 · B 계단으로!"; return false; }
+                if (s.download != 2) { reason = "최종 전송 콘솔 · " + Need + "항로 데이터 전송이 끝나야 쓸 수 있어요</color>"; return false; }
+                return true;
         }
         reason = "";
         return false;
@@ -635,9 +665,9 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
         string key = "[" + GameKeys.Label(GameAction.Interact) + "] ";
         if (target == null) _hold = 0f;
         else if (!Available(target, s, out var reason)) { _hold = 0f; prompt = reason ?? ""; }
-        else if (target.kind == MissionInteractable.Kind.MonsterMonitor && !TransmitReady(s))
+        else if (target.kind == MissionInteractable.Kind.MonsterMonitor && (transmitConsole != null || !TransmitReady(s)))
         {
-            // 감시 화면: 누르고 있는 동안만 지도가 뜬다 (판정 없음, 내 화면에서만)
+            // 보안실 감시 화면: 누르고 있는 동안만 지도가 뜬다 (판정 없음, 내 화면에서만)
             _hold = 0f;
             showMap = held;
             prompt = held ? "" : key + "누르고 있는 동안 " + target.actionLabel;
@@ -656,7 +686,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
         }
         else
         {
-            bool transmit = target.kind == MissionInteractable.Kind.MonsterMonitor;
+            bool transmit = IsTransmitDevice(target);
             float need = transmit ? transmitHoldSeconds : target.holdSeconds;
             if (held && _cooldown <= 0f)
             {
@@ -724,12 +754,21 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
                 else if (s.download == 1) breakers[i].SetStatus(MissionHud.Green, 0.5f);
                 else breakers[i].SetStatus(MissionHud.Amber, 0.15f);
             }
-        if (monsterMonitor != null)
+        var console = TransmitPoint;
+        if (monsterMonitor != null && monsterMonitor != console)
         {
+            // 보안실 감시 화면: 서버를 켜면 켜지고, 차단기가 내려가 있으면 노랗게 깜빡여 지도를 보라고 알린다
             if (!allOn) monsterMonitor.SetStatus(MissionHud.Red, 0.3f);
-            else if (s.transmit == 1) monsterMonitor.SetStatus(MissionHud.Red, 2.6f, 7f);
-            else if (TransmitReady(s)) monsterMonitor.SetStatus(MissionHud.Amber, 2f, 3f);
+            else if (s.download == 1 && s.breaker != 0) monsterMonitor.SetStatus(MissionHud.Amber, 2.2f, 5f);
             else monsterMonitor.SetStatus(MissionHud.Cyan, 1.2f);
+        }
+        if (console != null)
+        {
+            if (!allOn) console.SetStatus(MissionHud.Red, 0.3f);
+            else if (s.transmit == 1) console.SetStatus(MissionHud.Red, 2.6f, 7f);
+            else if (TransmitReady(s)) console.SetStatus(MissionHud.Amber, 2f, 3f);
+            else if (s.sent) console.SetStatus(MissionHud.Green, 1.2f);
+            else console.SetStatus(console == monsterMonitor ? MissionHud.Cyan : MissionHud.Amber, console == monsterMonitor ? 1.2f : 0.4f);
         }
         if (hangarUplink != null) hangarUplink.SetStatus(MissionHud.Amber, 0f);
         if (exitLights != null)
@@ -764,6 +803,161 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
         }
     }
 
+    // ================================================================== 차단기 불꽃 · 사이렌 · 판 기록
+    /// <summary>내려간 차단기: 원래 돌던 전기 효과가 꺼지고, 불꽃이 튀며 주황 빛이 깜빡인다 (그림자 없음)</summary>
+    void BreakerEffects(MissionState s)
+    {
+        if (BreakerCount == 0) return;
+        if (_sparks == null)
+        {
+            _sparks = new ParticleSystem[BreakerCount];
+            _sparkLights = new Light[BreakerCount];
+            _energy = new ParticleSystem[BreakerCount][];
+            for (int i = 0; i < BreakerCount; i++)
+                if (breakers[i] != null) _energy[i] = breakers[i].GetComponentsInChildren<ParticleSystem>(true);
+        }
+        int tripped = s.download == 1 ? s.breaker - 1 : -1;
+        for (int i = 0; i < BreakerCount; i++)
+        {
+            if (breakers[i] == null) continue;
+            bool down = i == tripped;
+            if (_energy[i] != null)
+                foreach (var e in _energy[i])
+                {
+                    if (e == null) continue;
+                    if (down && e.isPlaying) e.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    else if (!down && !e.isPlaying) e.Play(true);
+                }
+            if (down && _sparks[i] == null) _sparks[i] = MakeSparks(breakers[i], out _sparkLights[i]);
+            if (_sparkLights[i] != null)
+            {
+                if (!down) _sparkLights[i].enabled = false;
+                else { _sparkLights[i].enabled = true; _sparkLights[i].intensity = Mathf.MoveTowards(_sparkLights[i].intensity, 0.15f, Time.deltaTime * 12f); }
+            }
+        }
+        if (tripped < 0 || tripped >= BreakerCount || _sparks[tripped] == null || Time.time < _nextSpark) return;
+        // 불규칙하게 탁탁 튄다
+        _nextSpark = Time.time + UnityEngine.Random.Range(0.35f, 1.6f);
+        _sparks[tripped].Emit(UnityEngine.Random.Range(14, 30));
+        if (_sparkLights[tripped] != null) _sparkLights[tripped].intensity = UnityEngine.Random.Range(2.5f, 4.5f);
+        if (UnityEngine.Random.value < 0.45f) PlayAt(breakers[tripped].transform.position, _sparkClip, 0.45f);
+    }
+
+    /// <summary>차단기 위쪽 앞면에 불꽃 파티클과 깜빡이는 빛을 만든다. 재질은 차단기 소품의 전기 효과 재질을 빌린다 (빌드에 포함된 것)</summary>
+    static ParticleSystem MakeSparks(MissionInteractable breaker, out Light light)
+    {
+        var box = breaker.GetComponent<BoxCollider>();
+        var t = breaker.transform;
+        Vector3 top = box != null ? t.TransformPoint(box.center + new Vector3(0f, box.size.y * 0.3f, box.size.z * 0.5f)) : t.position + Vector3.up * 1.7f;
+        var go = new GameObject("Breaker Sparks");
+        go.transform.SetParent(t, false);
+        go.transform.position = top;
+        go.transform.rotation = Quaternion.LookRotation(t.forward + Vector3.up * 0.6f);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.playOnAwake = false; main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.7f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 6.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.95f, 0.6f), new Color(1f, 0.55f, 0.15f));
+        main.gravityModifier = 1.4f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 120;
+        var emission = ps.emission; emission.rateOverTime = 0f;
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 38f; shape.radius = 0.08f;
+        var col = ps.colorOverLifetime; col.enabled = true;
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.9f, 0.55f), 0f), new GradientColorKey(new Color(1f, 0.35f, 0.05f), 1f) },
+                  new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+        var collision = ps.collision; collision.enabled = true; collision.type = ParticleSystemCollisionType.World; collision.dampen = 0.4f; collision.bounce = 0.35f; collision.lifetimeLoss = 0.3f; collision.quality = ParticleSystemCollisionQuality.Low;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1.5f;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+        foreach (var other in breaker.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            if (other != r && other.sharedMaterial != null) { r.sharedMaterial = other.sharedMaterial; break; }
+
+        var lightGo = new GameObject("Breaker Spark Light");
+        lightGo.transform.SetParent(t, false);
+        lightGo.transform.position = top + t.forward * 0.3f;
+        light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point; light.range = 4.5f; light.intensity = 0f; light.color = new Color(1f, 0.6f, 0.2f);
+        light.shadows = LightShadows.None;   // 그림자 공간을 쓰지 않게 (손전등 그림자 보호)
+        light.enabled = false;
+        return ps;
+    }
+
+    /// <summary>경보 사이렌: 올라갔다 내려오는 울림 (4초, 경보 소음 간격과 같음)</summary>
+    static AudioClip MakeSiren()
+    {
+        const int rate = 44100;
+        int n = (int)(rate * SirenSeconds);
+        var data = new float[n];
+        double phase = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / rate;
+            float sweep = 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * t / 2f);   // 2초마다 한 번 오르내림
+            float f = Mathf.Lerp(430f, 880f, sweep);
+            phase += 2.0 * Math.PI * f / rate;
+            float p = (float)phase;
+            // 둥근 사각파 느낌 (홀수 배음) + 낮게 웅웅
+            float v = Mathf.Sin(p) + Mathf.Sin(p * 3f) * 0.3f + Mathf.Sin(p * 5f) * 0.12f + Mathf.Sin(p * 0.5f) * 0.15f;
+            float env = Mathf.Clamp01(t * 20f) * Mathf.Clamp01((SirenSeconds - t) * 20f);
+            data[i] = v * 0.22f * env;
+        }
+        var clip = AudioClip.Create("F3 Siren", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    /// <summary>차단기 불꽃 소리: 짧게 지지직 탁</summary>
+    static AudioClip MakeSpark()
+    {
+        const int rate = 44100; const float seconds = 0.5f;
+        int n = (int)(rate * seconds);
+        var data = new float[n];
+        var rng = new System.Random(7);
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / rate;
+            float crackle = rng.NextDouble() < 0.06 ? (float)(rng.NextDouble() * 2 - 1) : 0f;
+            float hiss = (float)(rng.NextDouble() * 2 - 1) * 0.25f * Mathf.Exp(-t * 9f);
+            float pop = t < 0.02f ? Mathf.Sin(2f * Mathf.PI * 180f * t) * (1f - t / 0.02f) : 0f;
+            data[i] = (crackle * Mathf.Exp(-t * 5f) + hiss + pop) * 0.6f;
+        }
+        var clip = AudioClip.Create("F3 Spark", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    /// <summary>판 기록 마지막 열 "임무 기록" (각 화면에서 본 진행 시각·횟수)</summary>
+    void RecordProgress(MissionState prev, MissionState s)
+    {
+        float now = Time.time;
+        bool changed = false;
+        if (prev.servers == 0 && s.servers != 0 && _tFirstServer < 0f) { _tFirstServer = now; changed = true; }
+        if (prev.servers != 0 && s.servers == 0) { _serverFails++; changed = true; }
+        if (AllOn(s, AllServersMask) && !AllOn(prev, AllServersMask)) { _tServersDone = now; changed = true; }
+        if (!prev.bridgeOpen && s.bridgeOpen) { _tBridge = now; changed = true; }
+        if (prev.download == 0 && s.download == 1) { _tDownload = now; changed = true; }
+        if (s.breaker != 0 && s.breaker != prev.breaker) { _breakerTrips++; changed = true; }
+        if (prev.breaker != 0 && s.breaker == 0 && s.penalties == prev.penalties && s.download != 2) { _breakerFixed++; changed = true; }
+        if (prev.download == 1 && s.download == 2) { _tDownloadDone = now; changed = true; }
+        if (prev.transmit == 0 && s.transmit == 1) { _tAlarm = now; changed = true; }
+        if (prev.transmit < 2 && s.transmit >= 2) { _tExit = now; changed = true; }
+        if (prev.transmit < 3 && s.transmit == 3) { _tClosed = now; changed = true; }
+        if (!changed && prev.penalties == s.penalties) return;
+        string Span(float a, float b) => a >= 0f && b >= 0f ? Mathf.RoundToInt(b - a) + "초" : "-";
+        PlayLog.MissionNote(
+            "서버 " + Span(_tFirstServer, _tServersDone) + " 실패" + _serverFails +
+            "; 레버 " + Span(_tServersDone, _tBridge) +
+            "; 전송 " + Span(_tDownload, _tDownloadDone) + " 차단기 " + _breakerTrips + "회 복구" + _breakerFixed + " 실패" + s.penalties +
+            "; 탈출(문 열림→닫힘) " + Span(_tExit, _tClosed) +
+            "; 최종 전송까지 " + Span(_tFirstServer, _tAlarm));
+    }
+
     void PlayAt(Vector3 position, AudioClip clip, float volume = 1f)
     {
         if (clip != null) GameAudio.PlayAt(clip, position, volume);
@@ -779,7 +973,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     void AnnounceChanges(MissionState s)
     {
         if (_hud == null) return;
-        if (s.transmit == 1 && Time.time >= _nextAlarmSound && monsterMonitor != null) { _nextAlarmSound = Time.time + 4f; PlayAt(monsterMonitor.transform.position, _alarmClip); }
+        if (s.transmit == 1 && Time.time >= _nextAlarmSound && TransmitPoint != null) { _nextAlarmSound = Time.time + SirenSeconds; PlayAt(TransmitPoint.transform.position, _sirenClip); }
         if (!_shownInit) { _shownInit = true; _shown = s; if (s.statusChecked) _statusShownOnce = true; return; }
         int mask = AllServersMask;
         if (s.servers != _shown.servers)
@@ -789,7 +983,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
                 if ((newly & (1 << i)) != 0 && servers[i] != null) PlayAt(servers[i].transform.position, _clankClip);
             if (AllOn(s, mask) && !AllOn(_shown, mask))
             {
-                _hud.Toast("서버 재시작 완료 · 보안실 문과 감시 화면이 켜졌습니다 · <b>함교 문 레버 두 개</b>를 동시에 당기세요");
+                _hud.Toast("서버 재시작 완료 · <b>보안실</b> 문이 열리고 감시 화면이 켜졌습니다 · <b>함교 문 레버 두 개</b>를 동시에 당기세요");
                 if (securityDoors != null) foreach (var d in securityDoors) if (d != null && d.leaf != null) PlayAt(d.leaf.position, _clankClip);
             }
             else if (s.servers == 0)
@@ -811,12 +1005,12 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             _hud.Toast("함선 상태 확인 · <b>데이터 보관실</b>에서 항로 데이터 전송을 시작하세요");
         }
         if (_shown.download == 0 && s.download == 1)
-            _hud.Toast("항로 데이터 전송 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> · 차단기가 내려가면 중앙 관제실 감시 화면에서 찾으세요");
+            _hud.Toast("항로 데이터 전송 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> · 차단기가 내려가면 <b>보안실 감시 화면</b>에서 찾아 무전으로 알려 주세요");
         if (s.breaker != 0 && s.breaker != _shown.breaker)
         {
-            _hud.Toast("<color=#FCA5A5>차단기가 내려갔습니다! 전송 멈춤</color> · 중앙 관제실 감시 화면에서 위치 확인 · " + breakerRestoreSeconds.ToString("0") + "초 안에 올리세요");
+            _hud.Toast("<color=#FCA5A5>차단기가 내려갔습니다! 전송 멈춤</color> · 보안실 감시 화면에서 위치 확인 · " + breakerRestoreSeconds.ToString("0") + "초 안에 올리세요");
             int i = s.breaker - 1;
-            if (i < BreakerCount && breakers[i] != null) PlayAt(breakers[i].transform.position, _alarmClip, 0.7f);
+            if (i < BreakerCount && breakers[i] != null) PlayAt(breakers[i].transform.position, _sparkClip, 0.9f);
         }
         if (s.penalties > _shown.penalties)
             _hud.Toast("<color=#FCA5A5>차단기 복구 실패 · 예비 회로로 전환 · 진행률 −" + Mathf.RoundToInt(breakerPenalty * 100) + "%</color>");
@@ -835,6 +1029,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             _hud.Toast("<color=#FCA5A5>" + escapeWaitSeconds.ToString("0") + "초 뒤 B 계단 문이 닫힙니다!</color>");
         if (_shown.transmit < 3 && s.transmit == 3) PlayAt(StairDoorPosition(), _clankClip);
         if (_shown.phase != s.phase && s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
+        RecordProgress(_shown, s);
         _shown = s;
     }
 
@@ -856,14 +1051,14 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
             if (s.download == 0) _hud.Line(false, "데이터 보관실에서 항로 데이터 전송 시작");
             else if (s.download == 1)
             {
-                string note = s.breaker != 0 ? "  <color=#FCA5A5>차단기 내려감 · 감시 화면에서 찾아 올리기 · " + s.breakerClock + "초</color>" : "  <color=#FCA5A5>소음 주의</color>";
+                string note = s.breaker != 0 ? "  <color=#FCA5A5>차단기 내려감 · 보안실 감시 화면에서 찾아 올리기 · " + s.breakerClock + "초</color>" : "  <color=#FCA5A5>소음 주의</color>";
                 _hud.Line(false, "항로 데이터 전송 중  <b>" + Mathf.RoundToInt(s.downloadProgress * 100) + "%</b>" + note);
             }
             else _hud.Line(true, "항로 데이터 전송 완료");
         }
         if (s.download == 2)
             _hud.Line(s.sent, "중앙 관제실 콘솔에서 최종 전송" + (s.transmit == 1 ? "  <color=#FCA5A5>경보 " + s.clock + "초 · 버티세요</color>" : ""));
-        if (allOn && s.phase == (byte)Phase.Objectives) _hud.Raw("<color=#7FA7B8>◇</color> <color=#9FB3C2>중앙 관제실 감시 화면에서 몬스터·차단기 위치 확인 가능</color>");
+        if (allOn && s.phase == (byte)Phase.Objectives) _hud.Raw("<color=#7FA7B8>◇</color> <color=#9FB3C2>보안실 감시 화면에서 몬스터·대원·차단기 위치 확인 가능 (무전으로 지시)</color>");
         if (s.phase == (byte)Phase.Exit)
             _hud.Raw("<color=#FCD34D>▶</color> <b>B 계단으로 뛰어 들어가기</b>" + (s.clock > 0 ? "  <color=#FCA5A5>문 닫히기까지 " + s.clock + "초</color>" : "  · 모두 들어가면 문이 닫힙니다"));
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#FCA5A5>■ 임무 실패</color>");

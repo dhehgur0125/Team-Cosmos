@@ -66,7 +66,7 @@ namespace VoidLast.Player
 
         void ReadInput()
         {
-            if (Blocked || PauseMenu.IsOpen) return;   // 연출 중이거나 ESC 메뉴가 열려 있으면 조작 없음
+            if (Blocked || PauseMenu.IsOpen || MonsterNoteView.IsOpen) return;   // 연출 중, ESC 메뉴나 정보 종이가 열려 있으면 조작 없음
 #if ENABLE_INPUT_SYSTEM
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
