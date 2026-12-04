@@ -3,100 +3,138 @@ using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 using VoidLast.Monster;
 using VoidLast.Player;
 
 /// <summary>
-/// 1층(보조 우주선 격납고) 임무 진행과 탈출 판정. 게임의 마지막 층.
+/// 1층(보조 우주선 격납고) "탈출 질주" 진행과 탈출 판정. 게임의 마지막 층. (개편 11-나, 2026-12-04)
 ///
-/// 클리어 조건
-///  준비 (세 가지를 순서 없이 나눠서 할 수 있다)
-///   · 연료 접속실(SE)의 전력 모듈과 정비 작업실(NW)의 공구를 챙겨, 보조 우주선(E)에 전력 모듈을 설치한다 (둘 다 가진 대원이 설치).
-///   · 연료 접속실에서 연료 라인을 연결한다.
-///   · 화물 적재실(SW)과 지상 정비 구역(S)의 고정 장치 2개를 푼다. 한쪽을 풀고 10초 안에 다른 쪽도 풀어야 한다 (늦으면 다시 잠김).
-///     살아 있는 대원이 한 명뿐이면 시간 제한이 없다.
-///  1. 준비가 끝나면 발사 관제실(NE)에서 격납고 문을 연다. 경보가 울려 소리를 듣는 몬스터가 모두 몰려온다
-///     (격납 베이 통로에 갇혀 있던 촉수형·눈 없는 대형도 풀려난다).
-///  2. 보조 우주선에서 점화한다. 3분 동안 한 명이라도 살아 있으면 시간이 흐르고, 30초마다 엔진 소음이 몬스터를 부른다.
-///  3. 3분이 지나면 발사 관제실 북쪽 통로로 격납 베이에 내려가 탈출선에 탄다. 살아 있는 대원이 모두 타면 탈출 (고치에 남은 대원은 두고 떠난다).
-///  살아 있는 대원이 한 명도 없으면 임무 실패.
+/// 1. 준비 (짧게, 순서 없음)
+///    · 연료 접속실에서 연료 라인을 연결한다.
+///    · 화물 적재실(SW)과 지상 정비 구역(S)의 고정 장치 2개를 푼다. 한쪽을 풀고 10초 안에 다른 쪽도 (혼자 살아 있으면 시간 제한 없음).
+/// 2. 발사 시퀀스: 발사 관제실(NE) 콘솔 → 경보(관제실에서 소음·눈 있는 대형도 옴), 격납고 문 열림, 잠들어 있던 눈 없는 대형이 깨어남,
+///    탈출선 출발 카운트다운(launchSeconds). 그동안 동시 추격 수 제한이 풀린다(EscapeRush).
+/// 3. 질주: 관제실 → 베이 복도 → 계단 → 격납 베이 → 탈출선 발판
+///    · 격벽 1 (베이 복도): 옆 레버를 F로 누르고 있는 동안만 열린다. 손을 떼면 3초 뒤 닫힌다 (마지막 대원은 손을 떼고 그 사이 통과).
+///    · 격벽 2 (계단 중간 매복 구간): 길은 하나. 발사 순간 학습 AI가 팀 성향을 보고 촉수형 매복 자리를 고른다
+///      (달려서 돌파하는 팀 → 계단 중간, 숨고 조심하는 팀 → 탈출선 해치 앞). 개구리는 계단참에 늘 매복.
+///    · 격벽 3 (탈출선 해치): 전원이 끊겨 있어 배터리 1개를 꽂아야 열린다.
+/// 4. 탑승: 해치 안(탑승 구역)은 몬스터가 노리지 못한다. 살아 있는 대원이 모두 타면 F로 바로 출발.
+///    카운트다운이 끝나면 해치가 닫히고 출발한다 — 밖의 대원은 남겨진다. 1명 이상 탔으면 탈출 성공, 아무도 못 탔으면 게임 오버.
 ///
 /// 멀티플레이: 판정은 방장(서버)만 하고 상태는 모든 대원에게 동기화된다. 오프라인(씬을 바로 실행)에서도 같은 규칙으로 진행한다.
-/// 장치·문·물건·몬스터 배치는 메뉴 Tools/VOID LAST/Multiplayer/6d Build F1 Mission (F1MissionSetup).
+/// 장치·문·몬스터 배치는 메뉴 Tools/VOID LAST/Multiplayer/6d Build F1 Mission (F1MissionSetup).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
 {
-    public enum Phase : byte { Prepare = 0, Countdown = 1, Board = 2, Escaped = 3, Failed = 4 }
+    public enum Phase : byte { Prepare = 0, Launch = 1, Escaped = 3, Failed = 4, Missed = 5 }
+    public enum Ambush : byte { None = 0, Stairs = 1, Hatch = 2 }
 
     public struct MissionState : INetworkSerializable, IEquatable<MissionState>
     {
         public byte phase;
-        public bool moduleInstalled;
         public bool fuelLinked;
         public byte clamps;          // 풀린 고정 장치 (비트)
         public byte clampSeconds;    // 한쪽만 풀렸을 때 남은 시간(초). 0 = 시간 제한 없음
         public bool hangarOpen;
-        public ushort countdown;     // 발사 준비 남은 시간(초)
+        public ushort countdown;     // 탈출선 출발까지 남은 시간(초)
+        public byte bulkhead;        // 격벽 1: 0 닫힘, 1 레버를 누르는 중(열림), 2 손을 뗌(곧 닫힘)
+        public byte bulkheadGrace;   // 손을 뗀 뒤 닫힐 때까지 남은 시간(0.1초 단위)
+        public bool hatchOpen;       // 격벽 3: 탈출선 해치에 배터리를 꽂음
         public byte boardIn, boardNeed;
+        public byte ambush;          // 학습 AI가 고른 매복 자리 (Ambush)
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
             s.SerializeValue(ref phase);
-            s.SerializeValue(ref moduleInstalled);
             s.SerializeValue(ref fuelLinked);
             s.SerializeValue(ref clamps);
             s.SerializeValue(ref clampSeconds);
             s.SerializeValue(ref hangarOpen);
             s.SerializeValue(ref countdown);
+            s.SerializeValue(ref bulkhead);
+            s.SerializeValue(ref bulkheadGrace);
+            s.SerializeValue(ref hatchOpen);
             s.SerializeValue(ref boardIn);
             s.SerializeValue(ref boardNeed);
+            s.SerializeValue(ref ambush);
         }
 
         public bool Equals(MissionState o) =>
-            phase == o.phase && moduleInstalled == o.moduleInstalled && fuelLinked == o.fuelLinked && clamps == o.clamps && clampSeconds == o.clampSeconds &&
-            hangarOpen == o.hangarOpen && countdown == o.countdown && boardIn == o.boardIn && boardNeed == o.boardNeed;
+            phase == o.phase && fuelLinked == o.fuelLinked && clamps == o.clamps && clampSeconds == o.clampSeconds && hangarOpen == o.hangarOpen &&
+            countdown == o.countdown && bulkhead == o.bulkhead && bulkheadGrace == o.bulkheadGrace && hatchOpen == o.hatchOpen &&
+            boardIn == o.boardIn && boardNeed == o.boardNeed && ambush == o.ambush;
     }
 
     [Header("장치")]
-    public MissionInteractable moduleSocket;
     public MissionInteractable fuelLine;
     [Tooltip("고정 장치 (MissionInteractable.index = 배열 순서)")]
     public MissionInteractable[] clamps;
+    [Tooltip("발사 관제실 콘솔: 발사 시퀀스 시작")]
     public MissionInteractable hangarConsole;
-    public MissionInteractable ignitionConsole;
+    [Tooltip("격벽 1 레버 (index 0 = 관제실 쪽, 1 = 계단 쪽)")]
+    public MissionInteractable[] bulkheadLevers;
+    [Tooltip("격벽 3: 탈출선 해치 (배터리 꽂기)")]
+    public MissionInteractable shipHatch;
 
-    [Header("격납고 문 (열리면 위로 올라간다)")]
+    [Header("문")]
+    [Tooltip("격납고 문 (관제실 → 베이 복도, 발사 시퀀스에 열림)")]
     public F2MissionDirector.LockdownDoor[] hangarDoors;
+    [Tooltip("격벽 1 (베이 복도 중간)")]
+    public F2MissionDirector.LockdownDoor[] bulkheadDoors;
     [Min(0.2f)] public float doorSeconds = 2.2f;
+    [Min(0.1f)] public float bulkheadDoorSeconds = 0.7f;
+    [Tooltip("탈출선 탑승문 문짝 (닫힌 자리에서 열린 자리로 미끄러짐)")]
+    public Transform hatchLeafL, hatchLeafR, hatchLeafLOpen, hatchLeafROpen;
+    [Min(0.1f)] public float hatchSeconds = 1.2f;
 
     [Header("구역 (월드 좌표)")]
-    [Tooltip("탈출선 탑승 구역 (탑승 발판 끝 ~ 선내). 살아 있는 대원이 모두 들어오면 탈출")]
-    public Bounds boardZone = new Bounds(new Vector3(3.5f, -21.5f, -141.5f), new Vector3(12f, 6f, 9f));
+    [Tooltip("탈출선 탑승 구역 (해치 안 선내). 해치가 열리면 몬스터가 이 안의 대원을 노리지 못한다")]
+    public Bounds boardZone = new Bounds(new Vector3(0.5f, -20.5f, -141.4f), new Vector3(7.4f, 7f, 10f));
+
+    [Header("몬스터")]
+    [Tooltip("발사 시퀀스 전까지 잠들어 있는 몬스터 (눈 없는 대형). 경보에 깨어난다")]
+    public GameObject[] sleepUntilAlarm;
+    [Tooltip("학습 AI가 고른 자리로 옮겨 매복하는 촉수형 (발사 전까지 잠듦)")]
+    public BlindMonsterAI ambusher;
+    [Tooltip("매복 자리: 계단 중간 (달려서 돌파하는 팀)")]
+    public Transform[] stairsAmbushPoints;
+    [Tooltip("매복 자리: 탈출선 해치 앞 (숨고 조심하는 팀 · 고정 AI)")]
+    public Transform[] hatchAmbushPoints;
 
     [Header("규칙")]
     [Tooltip("고정 장치 한쪽을 푼 뒤 다른 쪽을 풀어야 하는 시간(초). 대원이 한 명뿐이면 적용하지 않는다")]
     [Min(1f)] public float clampWindow = 10f;
-    [Min(5f)] public float countdownSeconds = 180f;
-    [Min(3f)] public float engineNoiseInterval = 30f;
-    [Tooltip("경보·엔진 소음이 들리는 반경(m). 쪼꼬미·촉수형·눈 없는 대형이 듣는다")]
-    [Min(5f)] public float noiseRadius = 250f;
-    [Tooltip("모두 탑승한 뒤 출발까지 걸리는 시간(초)")]
-    [Min(0f)] public float boardHoldSeconds = 3f;
+    [Tooltip("발사 시퀀스부터 탈출선 출발까지(초). 관제실 → 탈출선 약 175m, 걸어서 40초 남짓")]
+    [Min(20f)] public float launchSeconds = 120f;
+    [Tooltip("경보가 울리는 시간(초). 4초마다 관제실에서 소음 + 눈 있는 몬스터에게 위치 알림")]
+    [Min(4f)] public float alarmSeconds = 20f;
+    [Min(5f)] public float alarmNoiseRadius = 60f;
+    [Tooltip("격벽 1 레버에서 손을 뗀 뒤 문이 닫힐 때까지(초)")]
+    [Min(0.5f)] public float leverGrace = 3f;
+    [Tooltip("모두 탄 뒤 F를 누르고 있어야 하는 시간(초)")]
+    [Min(0.2f)] public float departHoldSeconds = 1.2f;
 
     [Header("UI")]
     public TMP_FontAsset font;
 
     public static F1MissionDirector Instance { get; private set; }
 
+    const float SirenSeconds = 4f;
     readonly NetworkVariable<MissionState> _net = new NetworkVariable<MissionState>();
     readonly List<FpsHealth> _players = new List<FpsHealth>();
+    readonly float[] _leverSeen = { -99f, -99f };
     MissionState _offline, _shown;
-    bool _shownInit, _endingShown;
-    float _clampTimer, _countdownLeft, _nextNoise, _boardHold, _cooldown, _hold;
-    string _lastVisualKey;
+    bool _shownInit, _endingShown, _departRequested, _monstersSlept;
+    float _clampTimer, _launchLeft, _alarmEnd, _nextPulse, _graceEnd, _cooldown, _hold, _nextLeverPulse, _sirenUntil, _nextSiren;
+    float _tLaunch = -1f, _tBulkhead = -1f, _tHatch = -1f;
+    string _lastVisualKey, _ambushReason = "";
+    Vector3 _hatchLClosed, _hatchRClosed;
+    float _hatchT;
     MissionHud _hud;
-    AudioClip _clankClip, _alarmClip;
+    AudioClip _clankClip, _alarmClip, _sirenClip;
 
     public MissionState State => IsSpawned ? _net.Value : _offline;
     /// <summary>판정을 맡는 쪽인지 (방장 또는 오프라인)</summary>
@@ -104,7 +142,9 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     int ClampCount => clamps != null ? clamps.Length : 0;
     int AllClampsMask => (1 << ClampCount) - 1;
     static bool AllClamps(MissionState s, int mask) => mask != 0 && (s.clamps & mask) == mask;
-    static bool Prepared(MissionState s, int mask) => s.moduleInstalled && s.fuelLinked && AllClamps(s, mask);
+    static bool Prepared(MissionState s, int mask) => s.fuelLinked && AllClamps(s, mask);
+    static bool Running(MissionState s) => s.phase == (byte)Phase.Launch;
+    static bool Ended(MissionState s) => s.phase >= (byte)Phase.Escaped;
 
     /// <summary>1층에는 내려갈 층이 없다</summary>
     public bool ExitUnlocked => false;
@@ -116,19 +156,24 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     void Awake()
     {
         Instance = this;
-        // 밸런스 설정: 점화 시간 × 인원 배율, 고정 장치 시간 제한 (GameBalance). 점화 소음(층 전체)은 일부러 그대로
-        countdownSeconds *= GameBalance.HoldoutScale;
         clampWindow = GameBalance.SyncWindow;
         FloorMission.Register(this);
         if (hangarDoors != null) foreach (var d in hangarDoors) if (d != null && d.leaf != null) d.closedPos = d.leaf.position;
+        if (bulkheadDoors != null) foreach (var d in bulkheadDoors) if (d != null && d.leaf != null) d.closedPos = d.leaf.position;
+        if (hatchLeafL != null) _hatchLClosed = hatchLeafL.position;
+        if (hatchLeafR != null) _hatchRClosed = hatchLeafR.position;
         _clankClip = F2MissionDirector.MakeClank();
         _alarmClip = F2MissionDirector.MakeAlarm();
+        _sirenClip = F3MissionDirector.MakeSiren();
+        AdaptiveChaseDirector.EscapeRush = false;
     }
 
     public override void OnDestroy()
     {
         if (Instance == this) Instance = null;
         FloorMission.Unregister(this);
+        AdaptiveChaseDirector.EscapeRush = false;
+        StairSafeZone.ExtraSafe = null;
         if (_endingShown) FpsHealth.DamageBlocked = false;
         base.OnDestroy();
     }
@@ -139,14 +184,6 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
         ApplyVisuals(State, true);
     }
 
-    public override void OnNetworkSpawn()
-    {
-    }
-
-    public override void OnNetworkDespawn()
-    {
-    }
-
     void SetState(MissionState s)
     {
         if (IsSpawned) { if (IsServer && !_net.Value.Equals(s)) _net.Value = s; }
@@ -155,11 +192,16 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
 
     void Update()
     {
-        if (Judges) Simulate(Time.deltaTime);
+        if (Judges) { SleepMonsters(); Simulate(Time.deltaTime); }
         var s = State;
         ApplyVisuals(s, false);
-        AnimateDoors(s.hangarOpen);
+        AnimateDoors(hangarDoors, s.hangarOpen, doorSeconds);
+        AnimateDoors(bulkheadDoors, Running(s) && s.bulkhead != 0, bulkheadDoorSeconds);
+        AnimateHatch(Running(s) && s.hatchOpen);
+        AdaptiveChaseDirector.EscapeRush = Running(s);
+        StairSafeZone.ExtraSafe = s.hatchOpen && !Ended(s) ? boardZone : (Bounds?)null;
         AnnounceChanges(s);
+        Sirens();
         LocalInteraction(s);
         UpdateHud(s);
     }
@@ -179,18 +221,18 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     }
 
     static bool Alive(FpsHealth h) => h != null && h.isActiveAndEnabled && !h.IsDead;
+    bool Aboard(FpsHealth h) => Alive(h) && boardZone.Contains(h.transform.position + Vector3.up);
 
     void Simulate(float dt)
     {
         var s = State;
-        if (s.phase == (byte)Phase.Escaped || s.phase == (byte)Phase.Failed) return;
+        if (Ended(s)) return;
         CollectPlayers();
         int alive = 0;
         foreach (var p in _players) if (Alive(p)) alive++;
 
-        // 실패: 대원이 있었는데 모두 사망
+        // 실패: 대원이 있었는데 모두 사망 (게임 오버 화면은 GameOverScreen이 띄운다)
         if (_players.Count > 0 && alive == 0) { s.phase = (byte)Phase.Failed; SetState(s); return; }
-
 
         // 고정 장치: 한쪽만 풀린 상태로 시간이 지나면 다시 잠긴다 (대원이 한 명뿐이면 시간 제한 없음)
         int mask = AllClampsMask;
@@ -206,34 +248,104 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
         }
         else s.clampSeconds = 0;
 
-        if (s.phase == (byte)Phase.Countdown)
+        if (Running(s))
         {
-            _countdownLeft -= dt;
-            s.countdown = (ushort)Mathf.Max(0, Mathf.CeilToInt(_countdownLeft));
-            if (Time.time >= _nextNoise) { _nextNoise = Time.time + engineNoiseInterval; Noise(ignitionConsole); }
-            if (_countdownLeft <= 0f) { s.phase = (byte)Phase.Board; s.countdown = 0; _boardHold = 0f; }
-        }
+            _launchLeft -= dt;
+            s.countdown = (ushort)Mathf.Max(0, Mathf.CeilToInt(_launchLeft));
 
-        if (s.phase == (byte)Phase.Board)
-        {
+            // 경보: 관제실에서 소음 + 눈 있는 몬스터에게 위치 알림
+            if (Time.time < _alarmEnd && Time.time >= _nextPulse && hangarConsole != null)
+            {
+                _nextPulse = Time.time + SirenSeconds;
+                GunNoise.Emit(hangarConsole.transform.position, alarmNoiseRadius);
+                foreach (var eyed in FindObjectsByType<EyedMonsterAI>(FindObjectsSortMode.None)) eyed.Alert(hangarConsole.transform.position);
+            }
+
+            // 격벽 1: 레버를 누르는 동안 열림, 손을 떼면 leverGrace초 뒤 닫힘
+            bool held = Time.time - _leverSeen[0] < 0.35f || Time.time - _leverSeen[1] < 0.35f;
+            if (held) { s.bulkhead = 1; s.bulkheadGrace = 0; _graceEnd = Time.time + leverGrace; }
+            else if (Time.time < _graceEnd) { s.bulkhead = 2; s.bulkheadGrace = (byte)Mathf.Clamp(Mathf.CeilToInt((_graceEnd - Time.time) * 10f), 1, 255); }
+            else { s.bulkhead = 0; s.bulkheadGrace = 0; }
+
+            // 탑승
             int inside = 0;
-            foreach (var p in _players) if (Alive(p) && boardZone.Contains(p.transform.position + Vector3.up)) inside++;
+            if (s.hatchOpen) foreach (var p in _players) if (Aboard(p)) inside++;
             s.boardIn = (byte)Mathf.Min(255, inside);
             s.boardNeed = (byte)Mathf.Min(255, alive);
-            if (alive > 0 && inside >= alive)
-            {
-                _boardHold += dt;
-                if (_boardHold >= boardHoldSeconds) s.phase = (byte)Phase.Escaped;
-            }
-            else _boardHold = 0f;
+            bool allAboard = alive > 0 && inside >= alive;
+            if (_departRequested && !allAboard) _departRequested = false;
+            if ((_departRequested && allAboard) || _launchLeft <= 0f) { Depart(ref s); }
         }
         SetState(s);
     }
 
-    /// <summary>큰 소음: 소리를 듣는 몬스터(쪼꼬미·촉수형·눈 없는 대형)가 소리 난 곳으로 온다</summary>
-    void Noise(MissionInteractable source)
+    /// <summary>탈출선 출발: 안에 있는 대원만 탈출. 아무도 없으면 게임 오버</summary>
+    void Depart(ref MissionState s)
     {
-        if (source != null) GunNoise.Emit(source.transform.position, noiseRadius);
+        var escaped = new List<string>();
+        var left = new List<string>();
+        foreach (var p in _players)
+        {
+            if (p == null) continue;
+            (s.hatchOpen && Aboard(p) ? escaped : left).Add(NameOf(p));
+        }
+        s.phase = escaped.Count > 0 ? (byte)Phase.Escaped : (byte)Phase.Missed;
+        s.countdown = (ushort)Mathf.Max(0, Mathf.CeilToInt(_launchLeft));
+        _departRequested = false;
+        RecordProgress(s, escaped.Count, left.Count);
+        string a = string.Join("\n", escaped), b = string.Join("\n", left);
+        Debug.Log("[F1Mission] 탈출선 출발 · 탄 대원 " + escaped.Count + " · 남겨진 대원 " + left.Count);
+        if (IsSpawned) EndingRpc(a, b, escaped.Count == 0);
+        else ShowEnding(a, b, escaped.Count == 0);
+    }
+
+    static string NameOf(FpsHealth h)
+    {
+        if (Stage2NetworkBootstrap.IsOnline)
+        {
+            foreach (var np in FpsNetworkPlayer.All)
+                if (np != null && np.Health == h) return string.IsNullOrEmpty(np.Nickname) ? "대원" : np.Nickname;
+            return "대원";
+        }
+        return PlayerPrefs.GetString("VL_Nickname", "대원");
+    }
+
+    [Rpc(SendTo.Everyone)]
+    void EndingRpc(string escaped, string left, bool missed) => ShowEnding(escaped, left, missed);
+
+    /// <summary>발사 시퀀스 전까지 눈 없는 대형·매복 촉수형을 재운다 (방장·오프라인만, 한 번)</summary>
+    void SleepMonsters()
+    {
+        if (_monstersSlept || Running(State) || Ended(State)) return;
+        _monstersSlept = true;
+        if (sleepUntilAlarm != null) foreach (var m in sleepUntilAlarm) SetAwake(m, false);
+        if (ambusher != null) SetAwake(ambusher.gameObject, false);
+    }
+
+    static void SetAwake(GameObject monster, bool awake)
+    {
+        if (monster == null) return;
+        foreach (var ai in monster.GetComponents<MonoBehaviour>())
+            if (ai is BlindMonsterAI || ai is BlindLargeMonsterAI || ai is EyedMonsterAI || ai is FrogMonsterAI) ai.enabled = awake;
+        var agent = monster.GetComponent<NavMeshAgent>();
+        if (agent != null && agent.isOnNavMesh) { if (!awake) agent.ResetPath(); agent.isStopped = !awake; }
+    }
+
+    /// <summary>발사 시퀀스: 잠든 몬스터를 깨우고, 학습 AI가 팀 성향을 보고 촉수형 매복 자리를 고른다</summary>
+    void ReleaseMonsters(ref MissionState s)
+    {
+        if (sleepUntilAlarm != null) foreach (var m in sleepUntilAlarm) SetAwake(m, true);
+        bool runs = AdaptiveChaseDirector.TeamRuns(out _ambushReason);
+        var points = runs ? stairsAmbushPoints : hatchAmbushPoints;
+        s.ambush = (byte)(runs ? Ambush.Stairs : Ambush.Hatch);
+        if (ambusher != null && points != null && points.Length > 0 && points[0] != null)
+        {
+            ambusher.SetWanderPoints(points);
+            var agent = ambusher.GetComponent<NavMeshAgent>();
+            if (agent != null) agent.Warp(points[0].position); else ambusher.transform.position = points[0].position;
+            SetAwake(ambusher.gameObject, true);
+        }
+        Debug.Log("[F1Mission] 매복 자리: " + (runs ? "계단 중간 (달려서 돌파하는 팀)" : "탈출선 해치 앞 (숨고 조심하는 팀)") + " · " + _ambushReason);
     }
 
     // ================================================================== 상호작용 요청
@@ -256,71 +368,67 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     {
         switch (kind)
         {
-            case MissionInteractable.Kind.ModuleSocket: return moduleSocket;
             case MissionInteractable.Kind.FuelLine: return fuelLine;
             case MissionInteractable.Kind.HoldClamp: return clamps != null && index >= 0 && index < clamps.Length ? clamps[index] : null;
             case MissionInteractable.Kind.HangarConsole: return hangarConsole;
-            case MissionInteractable.Kind.IgnitionConsole: return ignitionConsole;
+            case MissionInteractable.Kind.BulkheadLever: return bulkheadLevers != null && index >= 0 && index < bulkheadLevers.Length ? bulkheadLevers[index] : null;
+            case MissionInteractable.Kind.ShipHatch: return shipHatch;
             default: return null;
         }
+    }
+
+    bool Near(MissionInteractable device, Vector3 from, bool checkDistance)
+    {
+        if (device == null) return false;
+        if (!checkDistance) return true;
+        var box = device.GetComponent<Collider>();
+        Vector3 point = box != null ? box.ClosestPoint(from) : device.transform.position;
+        return Vector3.Distance(from, point) <= device.maxDistance + 2.5f;
     }
 
     void TryApply(MissionInteractable.Kind kind, int index, Vector3 from, bool checkDistance, FpsInventory inventory, ulong clientId)
     {
         var device = Device(kind, index);
-        if (device == null) return;
-        if (checkDistance)
-        {
-            var box = device.GetComponent<Collider>();
-            Vector3 point = box != null ? box.ClosestPoint(from) : device.transform.position;
-            if (Vector3.Distance(from, point) > device.maxDistance + 2.5f) return;
-        }
+        if (!Near(device, from, checkDistance)) return;
         var s = State;
-        if (s.phase != (byte)Phase.Prepare) return;
         int mask = AllClampsMask;
-        bool usedModule = false;
+        bool usedBattery = false;
         switch (kind)
         {
-            case MissionInteractable.Kind.ModuleSocket:
-                if (s.moduleInstalled || inventory == null || !inventory.HasItem(FarmingItemKind.PowerModule) || !inventory.HasItem(FarmingItemKind.ToolKit)) return;
-                s.moduleInstalled = true;
-                usedModule = true;
-                break;
             case MissionInteractable.Kind.FuelLine:
-                if (s.fuelLinked) return;
+                if (s.phase != (byte)Phase.Prepare || s.fuelLinked) return;
                 s.fuelLinked = true;
                 break;
             case MissionInteractable.Kind.HoldClamp:
+                if (s.phase != (byte)Phase.Prepare) return;
                 int bit = 1 << index;
                 if ((s.clamps & bit) != 0) return;
                 if (s.clamps == 0) _clampTimer = clampWindow;   // 첫 번째를 푼 순간부터 시간을 잰다
                 s.clamps |= (byte)bit;
                 break;
             case MissionInteractable.Kind.HangarConsole:
-                if (s.hangarOpen || !Prepared(s, mask)) return;
+                if (s.phase != (byte)Phase.Prepare || !Prepared(s, mask)) return;
+                s.phase = (byte)Phase.Launch;
                 s.hangarOpen = true;
-                Noise(hangarConsole);   // 경보 → 몬스터가 몰려온다
+                _launchLeft = launchSeconds;
+                s.countdown = (ushort)Mathf.CeilToInt(launchSeconds);
+                _alarmEnd = Time.time + alarmSeconds;
+                _nextPulse = 0f;
+                ReleaseMonsters(ref s);
                 break;
-            case MissionInteractable.Kind.IgnitionConsole:
-                if (!s.hangarOpen) return;
-                s.phase = (byte)Phase.Countdown;
-                _countdownLeft = countdownSeconds;
-                s.countdown = (ushort)Mathf.CeilToInt(countdownSeconds);
-                _nextNoise = Time.time + engineNoiseInterval;
-                Noise(ignitionConsole);
+            case MissionInteractable.Kind.ShipHatch:
+                if (!Running(s) || s.hatchOpen || inventory == null || !inventory.HasItem(FarmingItemKind.Battery)) return;
+                s.hatchOpen = true;
+                usedBattery = true;
                 break;
             default:
                 return;
         }
         SetState(s);
-        if (usedModule)
-        {
-            ConsumeItem(inventory, FarmingItemKind.PowerModule, clientId);
-            ConsumeItem(inventory, FarmingItemKind.ToolKit, clientId);
-        }
+        if (usedBattery) ConsumeItem(inventory, FarmingItemKind.Battery, clientId);
     }
 
-    /// <summary>장치에 쓴 임무 물건을 그 대원의 인벤토리에서 없앤다 (인벤토리는 대원 본인 화면이 관리한다)</summary>
+    /// <summary>장치에 쓴 물건을 그 대원의 인벤토리에서 없앤다 (인벤토리는 대원 본인 화면이 관리한다)</summary>
     void ConsumeItem(FpsInventory inventory, FarmingItemKind kind, ulong clientId)
     {
         if (!IsSpawned || clientId == NetworkManager.LocalClientId) inventory.RemoveOneByNetwork(kind);
@@ -332,6 +440,35 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     {
         var local = FpsNetworkPlayer.Local;
         if (local != null && local.Inventory != null) local.Inventory.RemoveOneByNetwork((FarmingItemKind)kind);
+    }
+
+    /// <summary>격벽 1 레버를 누르고 있다는 신호 (0.15초마다)</summary>
+    void PullLever(int index, FpsHealth who)
+    {
+        if (Judges) { if (Near(Device(MissionInteractable.Kind.BulkheadLever, index), who != null ? who.transform.position : Vector3.zero, who != null)) _leverSeen[index & 1] = Time.time; }
+        else LeverRpc((byte)index);
+    }
+
+    [Rpc(SendTo.Server)]
+    void LeverRpc(byte index, RpcParams rpcParams = default)
+    {
+        var player = FpsNetworkPlayer.FindByClient(rpcParams.Receive.SenderClientId);
+        if (player == null || player.Health == null || player.Health.IsDead) return;
+        if (Near(Device(MissionInteractable.Kind.BulkheadLever, index), player.transform.position, true)) _leverSeen[index & 1] = Time.time;
+    }
+
+    /// <summary>모두 탔을 때 F: 출발</summary>
+    void RequestDepart(FpsHealth who)
+    {
+        if (Judges) { if (who != null && Aboard(who)) _departRequested = true; }
+        else DepartRpc();
+    }
+
+    [Rpc(SendTo.Server)]
+    void DepartRpc(RpcParams rpcParams = default)
+    {
+        var player = FpsNetworkPlayer.FindByClient(rpcParams.Receive.SenderClientId);
+        if (player != null && player.Health != null && Aboard(player.Health)) _departRequested = true;
     }
 
     // ================================================================== 내 화면: F 길게 누르기
@@ -349,16 +486,10 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     {
         reason = null;
         var inventory = me != null ? me.GetComponent<FpsInventory>() : null;
-        bool Has(FarmingItemKind k) => inventory != null && inventory.HasItem(k);
         int mask = AllClampsMask;
         bool prepare = s.phase == (byte)Phase.Prepare;
         switch (d.kind)
         {
-            case MissionInteractable.Kind.ModuleSocket:
-                if (s.moduleInstalled) { reason = "전력 모듈 설치 완료"; return false; }
-                if (!Has(FarmingItemKind.PowerModule)) { reason = Need + "전력 모듈이 필요해요</color> · 연료 접속실에 있어요"; return false; }
-                if (!Has(FarmingItemKind.ToolKit)) { reason = Need + "설치할 공구가 필요해요</color> · 정비 작업실에 있어요 (모듈을 든 대원이 함께 들어야 해요)"; return false; }
-                return prepare;
             case MissionInteractable.Kind.FuelLine:
                 if (s.fuelLinked) { reason = "연료 라인 연결 완료"; return false; }
                 return prepare;
@@ -366,16 +497,22 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
                 if ((s.clamps & (1 << d.index)) != 0) { reason = AllClamps(s, mask) ? "고정 장치 해제 완료" : "고정 장치 풀림 · " + (s.clampSeconds > 0 ? "<b>" + s.clampSeconds + "초</b> 안에 다른 쪽도 풀어야 해요" : "다른 쪽도 풀어야 해요"); return false; }
                 return prepare;
             case MissionInteractable.Kind.HangarConsole:
-                if (s.hangarOpen) { reason = "격납고 문 열림"; return false; }
-                if (!Prepared(s, mask)) { reason = Need + "발사 준비가 덜 됐어요</color> · 전력 모듈, 연료 라인, 고정 장치를 먼저 끝내세요"; return false; }
-                return prepare;
+                if (!prepare) { reason = Running(s) ? "발사 시퀀스 진행 중 · 격납 베이의 탈출선으로 달리세요" : ""; return false; }
+                if (!Prepared(s, mask)) { reason = Need + "발사 준비가 덜 됐어요</color> · 연료 라인과 고정 장치 2개를 먼저 끝내세요"; return false; }
+                return true;
             case MissionInteractable.Kind.HangarDoor:
-                reason = s.hangarOpen ? "" : Need + "잠김</color> · 발사 관제실에서 격납고 문을 열어야 해요";
+                reason = s.hangarOpen ? "" : Need + "잠김</color> · 발사 관제실 콘솔에서 발사 시퀀스를 시작해야 열려요";
                 return false;
-            case MissionInteractable.Kind.IgnitionConsole:
-                if (s.phase == (byte)Phase.Countdown) { reason = "발사 준비 중  " + Clock(s.countdown); return false; }
-                if (s.phase != (byte)Phase.Prepare) { reason = "발사 준비 완료 · 격납 베이의 탈출선으로 가세요"; return false; }
-                if (!s.hangarOpen) { reason = Need + "먼저 발사 관제실에서 격납고 문을 여세요</color>"; return false; }
+            case MissionInteractable.Kind.BulkheadLever:
+                if (!Running(s)) { reason = Need + "전원 없음</color> · 발사 시퀀스가 시작되면 움직여요"; return false; }
+                return true;
+            case MissionInteractable.Kind.Bulkhead:
+                reason = !Running(s) ? Need + "격벽 잠김</color>" : s.bulkhead != 0 ? "" : Need + "격벽</color> · 옆 레버를 누르고 있는 동안만 열려요";
+                return false;
+            case MissionInteractable.Kind.ShipHatch:
+                if (s.hatchOpen) { reason = Ended(s) ? "" : "해치 열림 · 안으로 들어가세요"; return false; }
+                if (!Running(s)) { reason = Need + "탈출선 전원 꺼짐</color>"; return false; }
+                if (inventory == null || !inventory.HasItem(FarmingItemKind.Battery)) { reason = Need + "배터리 1개가 필요해요</color> · 해치 전원이 끊겨 있어요"; return false; }
                 return true;
         }
         reason = "";
@@ -392,7 +529,8 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
         var me = LocalPlayer();
         var cam = Camera.main;
         _cooldown -= Time.deltaTime;
-        if (me != null && !me.IsDead && cam != null && Cursor.lockState == CursorLockMode.Locked && !FloorTransition.InCutscene)
+        bool canAct = me != null && !me.IsDead && cam != null && Cursor.lockState == CursorLockMode.Locked && !FloorTransition.InCutscene;
+        if (canAct)
         {
             var hits = Physics.SphereCastAll(cam.ViewportPointToRay(new Vector3(0.5f, 0.5f)), 0.12f, 3.2f, ~0, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -405,18 +543,50 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
             }
         }
 
-        if (target == null) _hold = 0f;
+        bool interact = GameKeys.Held(GameAction.Interact);
+        string key = "[" + GameKeys.Label(GameAction.Interact) + "] ";
+        if (canAct && Running(s) && s.hatchOpen && boardZone.Contains(me.transform.position + Vector3.up))
+        {
+            // 탈출선 안: 모두 탔으면 F로 출발
+            if (s.boardIn >= s.boardNeed && s.boardNeed > 0)
+            {
+                if (interact && _cooldown <= 0f)
+                {
+                    _hold += Time.deltaTime;
+                    if (_hold >= departHoldSeconds) { _hold = 0f; _cooldown = 1f; RequestDepart(me); }
+                }
+                else _hold = 0f;
+                progress = _hold / departHoldSeconds;
+                prompt = key + "길게 눌러 탈출선 출발";
+            }
+            else
+            {
+                _hold = 0f;
+                prompt = "탑승 " + s.boardIn + " / " + s.boardNeed + "명 · 모두 타면 출발할 수 있어요 · <color=#FCA5A5>" + Clock(s.countdown) + " 뒤 자동 출발</color>";
+            }
+        }
+        else if (target == null) _hold = 0f;
         else if (!Available(target, s, me, out var reason)) { _hold = 0f; prompt = reason ?? ""; }
+        else if (target.kind == MissionInteractable.Kind.BulkheadLever)
+        {
+            // 누르고 있는 동안만 열림 (방장에게 0.15초마다 알림)
+            _hold = 0f;
+            if (interact && Time.time >= _nextLeverPulse) { _nextLeverPulse = Time.time + 0.15f; PullLever(target.index, me); }
+            progress = s.bulkhead == 1 ? 1f : s.bulkhead == 2 ? s.bulkheadGrace / (leverGrace * 10f) : 0f;
+            prompt = interact
+                ? "격벽 열림 · 동료가 지나갈 때까지 누르고 있기 · <color=#FCD34D>손을 떼면 " + leverGrace.ToString("0") + "초 뒤 닫혀요</color>"
+                : key + "누르고 있기 · 격벽 1 열기";
+        }
         else
         {
-            if (GameKeys.Held(GameAction.Interact) && _cooldown <= 0f)
+            if (interact && _cooldown <= 0f)
             {
                 _hold += Time.deltaTime;
                 if (_hold >= target.holdSeconds) { _hold = 0f; _cooldown = 0.6f; Request(target, me); }
             }
             else _hold = 0f;
             progress = _hold / target.holdSeconds;
-            prompt = "[" + GameKeys.Label(GameAction.Interact) + "] 길게 눌러 " + target.actionLabel;
+            prompt = key + "길게 눌러 " + target.actionLabel;
         }
         if (_hud != null) _hud.SetPrompt(prompt, progress);
     }
@@ -424,12 +594,12 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     // ================================================================== 장치 표시등 / 문 / 알림
     void ApplyVisuals(MissionState s, bool force)
     {
-        string key = s.moduleInstalled + "|" + s.fuelLinked + "|" + s.clamps + "|" + s.hangarOpen + "|" + s.phase;
+        string key = s.fuelLinked + "|" + s.clamps + "|" + s.hangarOpen + "|" + s.phase + "|" + s.bulkhead + "|" + s.hatchOpen;
         if (!force && key == _lastVisualKey) return;
         _lastVisualKey = key;
         int mask = AllClampsMask;
         bool prepared = Prepared(s, mask);
-        if (moduleSocket != null) { if (s.moduleInstalled) moduleSocket.SetStatus(MissionHud.Green, 1.4f); else moduleSocket.SetStatus(MissionHud.Amber, 1.4f, 2f); }
+        bool running = Running(s);
         if (fuelLine != null) { if (s.fuelLinked) fuelLine.SetStatus(MissionHud.Green, 1.2f); else fuelLine.SetStatus(MissionHud.Amber, 1.4f, 2f); }
         if (clamps != null)
             for (int i = 0; i < clamps.Length; i++)
@@ -446,35 +616,62 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
             else if (prepared) hangarConsole.SetStatus(MissionHud.Amber, 1.8f, 2.5f);
             else hangarConsole.SetStatus(MissionHud.Red, 0.5f);
         }
-        if (ignitionConsole != null)
+        if (bulkheadLevers != null)
+            foreach (var lever in bulkheadLevers)
+            {
+                if (lever == null) continue;
+                if (!running) lever.SetStatus(MissionHud.Red, 0.4f);
+                else if (s.bulkhead == 1) lever.SetStatus(MissionHud.Green, 1.6f);
+                else if (s.bulkhead == 2) lever.SetStatus(MissionHud.Amber, 2.2f, 6f);
+                else lever.SetStatus(MissionHud.Amber, 1.6f, 2f);
+            }
+        if (shipHatch != null)
         {
-            if (s.phase == (byte)Phase.Countdown) ignitionConsole.SetStatus(MissionHud.Amber, 2.2f, 4f);
-            else if (s.phase != (byte)Phase.Prepare) ignitionConsole.SetStatus(MissionHud.Green, 1.6f);
-            else if (s.hangarOpen) ignitionConsole.SetStatus(MissionHud.Amber, 1.8f, 2.5f);
-            else ignitionConsole.SetStatus(MissionHud.Red, 0.5f);
+            if (s.hatchOpen) shipHatch.SetStatus(MissionHud.Green, 1.6f);
+            else if (running) shipHatch.SetStatus(MissionHud.Amber, 1.8f, 2.5f);
+            else shipHatch.SetStatus(MissionHud.Red, 0.4f);
         }
     }
 
-    /// <summary>격납고 문 움직임 (상태만 보고 모든 화면에서 똑같이 움직인다)</summary>
-    void AnimateDoors(bool open)
+    /// <summary>문 움직임 (상태만 보고 모든 화면에서 똑같이 움직인다)</summary>
+    static void AnimateDoors(F2MissionDirector.LockdownDoor[] doors, bool open, float seconds)
     {
-        if (hangarDoors == null) return;
-        foreach (var d in hangarDoors)
+        if (doors == null) return;
+        foreach (var d in doors)
         {
             if (d == null || d.leaf == null) continue;
             float target = open ? 1f : 0f;
             if (d.obstacle != null && d.obstacle.enabled == open) d.obstacle.enabled = !open;
             if (d.interactTrigger != null && d.interactTrigger.enabled == open) d.interactTrigger.enabled = !open;
             if (Mathf.Approximately(d.t, target)) continue;
-            d.t = Mathf.MoveTowards(d.t, target, Time.deltaTime / doorSeconds);
+            d.t = Mathf.MoveTowards(d.t, target, Time.deltaTime / seconds);
             d.leaf.position = d.closedPos + d.openOffset * Mathf.SmoothStep(0, 1, d.t);
             if (d.blocker != null) d.blocker.enabled = d.t < 0.6f;
         }
     }
 
+    void AnimateHatch(bool open)
+    {
+        float target = open ? 1f : 0f;
+        if (Mathf.Approximately(_hatchT, target)) return;
+        _hatchT = Mathf.MoveTowards(_hatchT, target, Time.deltaTime / hatchSeconds);
+        float k = Mathf.SmoothStep(0, 1, _hatchT);
+        if (hatchLeafL != null && hatchLeafLOpen != null) hatchLeafL.position = Vector3.Lerp(_hatchLClosed, hatchLeafLOpen.position, k);
+        if (hatchLeafR != null && hatchLeafROpen != null) hatchLeafR.position = Vector3.Lerp(_hatchRClosed, hatchLeafROpen.position, k);
+    }
+
     void PlayAt(MissionInteractable device, AudioClip clip)
     {
         if (device != null && clip != null) GameAudio.PlayAt(clip, device.transform.position, 1f);
+    }
+
+    /// <summary>경보 사이렌: 관제실·격납고 문에서 alarmSeconds 동안 (각 화면)</summary>
+    void Sirens()
+    {
+        if (Time.time >= _sirenUntil || Time.time < _nextSiren) return;
+        _nextSiren = Time.time + SirenSeconds;
+        PlayAt(hangarConsole, _sirenClip);
+        if (hangarDoors != null) foreach (var d in hangarDoors) if (d != null && d.leaf != null) GameAudio.PlayAt(_sirenClip, d.closedPos, 1f);
     }
 
     /// <summary>우리 팀 누군가 이 물건을 들고 있는지 (목표 목록 표시용)</summary>
@@ -493,9 +690,8 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     void AnnounceChanges(MissionState s)
     {
         if (_hud == null) return;
-        if (!_shownInit) { _shownInit = true; _shown = s; return; }
+        if (!_shownInit) { _shownInit = true; _shown = s; if (Running(s)) _sirenUntil = 0f; return; }
         int mask = AllClampsMask;
-        if (!_shown.moduleInstalled && s.moduleInstalled) { _hud.Toast("전력 모듈 설치 완료"); PlayAt(moduleSocket, _clankClip); }
         if (!_shown.fuelLinked && s.fuelLinked) { _hud.Toast("연료 라인 연결 완료"); PlayAt(fuelLine, _clankClip); }
         if (s.clamps != _shown.clamps)
         {
@@ -506,43 +702,58 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
                 for (int i = 0; i < clamps.Length; i++)
                     if (((s.clamps ^ _shown.clamps) & (1 << i)) != 0) PlayAt(clamps[i], _clankClip);
         }
-        if (!Prepared(_shown, mask) && Prepared(s, mask)) _hud.Toast("발사 준비 끝 · <b>발사 관제실</b>에서 격납고 문을 여세요");
-        if (!_shown.hangarOpen && s.hangarOpen)
-        {
-            _hud.Toast("격납고 문 열림 · <color=#FCA5A5>경보! 몬스터가 몰려옵니다</color> · 보조 우주선에서 점화하세요");
-            PlayAt(hangarConsole, _alarmClip);
-            if (hangarDoors != null) foreach (var d in hangarDoors) if (d != null && d.leaf != null) GameAudio.PlayAt(_alarmClip, d.leaf.position, 1f);
-        }
+        if (!Prepared(_shown, mask) && Prepared(s, mask)) _hud.Toast("발사 준비 끝 · <b>발사 관제실</b> 콘솔에서 발사 시퀀스를 시작하세요");
         if (_shown.phase != s.phase)
         {
-            if (s.phase == (byte)Phase.Countdown) { _hud.Toast("점화 · <color=#FCA5A5>엔진 소음이 퍼집니다!</color> 발사 준비가 끝날 때까지 버티세요"); PlayAt(ignitionConsole, _alarmClip); }
-            if (s.phase == (byte)Phase.Board) _hud.Banner("발사 준비 완료", "발사 관제실 북쪽 통로로 내려가 격납 베이의 탈출선에 타세요", MissionHud.Green);
-            if (s.phase == (byte)Phase.Escaped) ShowEnding();
+            if (Running(s))
+            {
+                _hud.Banner("발사 시퀀스 시작", "경보! 탈출선이 " + Clock(s.countdown) + " 뒤 출발합니다 · 격납 베이로 달리세요", MissionHud.Red);
+                _sirenUntil = Time.time + alarmSeconds; _nextSiren = 0f;
+                PlayAt(hangarConsole, _alarmClip);
+                _tLaunch = Time.time;
+            }
             if (s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
+        }
+        if (Running(s))
+        {
+            if (_shown.bulkhead == 0 && s.bulkhead != 0 && bulkheadDoors != null)
+            {
+                foreach (var d in bulkheadDoors) if (d != null && d.leaf != null) GameAudio.PlayAt(_clankClip, d.closedPos, 1f);
+                if (_tBulkhead < 0f) _tBulkhead = Time.time;
+            }
+            if (_shown.bulkhead != 0 && s.bulkhead == 0 && bulkheadDoors != null)
+                foreach (var d in bulkheadDoors) if (d != null && d.leaf != null) GameAudio.PlayAt(_clankClip, d.closedPos, 1f);
+            if (!_shown.hatchOpen && s.hatchOpen)
+            {
+                _hud.Toast("탈출선 해치 열림 · <b>안으로 들어가세요</b> (안은 안전해요)");
+                PlayAt(shipHatch, _clankClip);
+                _tHatch = Time.time;
+            }
+            foreach (int mark in new[] { 60, 30, 10 })
+                if (_shown.countdown > mark && s.countdown <= mark) _hud.Toast("<color=#FCA5A5>탈출선 출발까지 " + mark + "초</color>" + (s.hatchOpen ? "" : " · 해치에 배터리를 꽂아야 탈 수 있어요"));
         }
         _shown = s;
     }
 
-    /// <summary>탈출 성공 화면 (살아서 탄 대원 / 남겨진 대원) → 대기실로 돌아간다</summary>
-    void ShowEnding()
+    /// <summary>탈출 결과 화면 (탄 대원 / 남겨진 대원) → 대기실로 돌아간다</summary>
+    void ShowEnding(string escapedText, string leftText, bool missed)
     {
         if (_endingShown) return;
         _endingShown = true;
         FpsHealth.DamageBlocked = true;
-        var escaped = new List<string>();
-        var left = new List<string>();
-        if (Stage2NetworkBootstrap.IsOnline)
-        {
-            foreach (var p in FpsNetworkPlayer.All)
-            {
-                if (p == null || p.Health == null) continue;
-                (p.Health.IsDead ? left : escaped).Add(string.IsNullOrEmpty(p.Nickname) ? "대원" : p.Nickname);
-            }
-        }
-        else escaped.Add(PlayerPrefs.GetString("VL_Nickname", "대원"));
+        var escaped = new List<string>(string.IsNullOrEmpty(escapedText) ? Array.Empty<string>() : escapedText.Split('\n'));
+        var left = new List<string>(string.IsNullOrEmpty(leftText) ? Array.Empty<string>() : leftText.Split('\n'));
         var screen = FindFirstObjectByType<GameOverScreen>();
-        if (screen != null) screen.ShowEscape(escaped, left);
-        else _hud.Banner("탈출 성공", "탈출선이 출발했습니다", MissionHud.Green);
+        if (missed)
+        {
+            if (screen != null) screen.ShowMissed("탈출선이 대원 없이 떠났어요");
+            else if (_hud != null) _hud.Banner("탈출 실패", "탈출선이 대원 없이 떠났습니다", MissionHud.Red);
+        }
+        else
+        {
+            if (screen != null) screen.ShowEscape(escaped, left);
+            else if (_hud != null) _hud.Banner("탈출 성공", "탈출선이 출발했습니다", MissionHud.Green);
+        }
     }
 
     // ================================================================== 목표 목록
@@ -551,26 +762,25 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
         if (_hud == null) return;
         int mask = AllClampsMask;
         _hud.BeginObjectives();
-        if (s.moduleInstalled) _hud.Line(true, "보조 우주선에 전력 모듈 설치");
-        else
+        if (s.phase == (byte)Phase.Prepare)
         {
-            bool module = TeamHas(FarmingItemKind.PowerModule), tool = TeamHas(FarmingItemKind.ToolKit);
-            _hud.Line(module, "연료 접속실에서 전력 모듈 챙기기");
-            _hud.Line(tool, "정비 작업실에서 공구 챙기기");
-            if (module && tool) _hud.Line(false, "보조 우주선에 전력 모듈 설치  <color=#9FB3C2>(모듈과 공구를 한 대원이)</color>");
+            _hud.Line(s.fuelLinked, "연료 접속실에서 연료 라인 연결");
+            string clampNote = AllClamps(s, mask) ? "" : s.clampSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.clampSeconds + "초</color>" : "  <color=#9FB3C2>(화물 적재실 · 지상 정비 구역, 10초 안에 둘 다)</color>";
+            _hud.Line(AllClamps(s, mask), "고정 장치 풀기  <b>" + Count(s.clamps) + " / " + ClampCount + "</b>" + clampNote);
+            _hud.Line(TeamHas(FarmingItemKind.Battery), "탈출선 해치를 열 배터리 1개 남겨 두기  <color=#9FB3C2>(충전에 다 쓰면 못 타요)</color>");
+            if (Prepared(s, mask)) _hud.Line(false, "발사 관제실 콘솔에서 발사 시퀀스 시작  <color=#FCA5A5>(시작하면 " + Clock(Mathf.CeilToInt(launchSeconds)) + " 안에 탈출)</color>");
         }
-        _hud.Line(s.fuelLinked, "연료 접속실에서 연료 라인 연결");
-        string clampNote = AllClamps(s, mask) ? "" : s.clampSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.clampSeconds + "초</color>" : "  <color=#9FB3C2>(화물 적재실 · 지상 정비 구역, 10초 안에 둘 다)</color>";
-        _hud.Line(AllClamps(s, mask), "고정 장치 풀기  <b>" + Count(s.clamps) + " / " + ClampCount + "</b>" + clampNote);
-        if (Prepared(s, mask)) _hud.Line(s.hangarOpen, "발사 관제실에서 격납고 문 열기");
-        if (s.hangarOpen)
+        else if (Running(s))
         {
-            if (s.phase == (byte)Phase.Prepare) _hud.Line(false, "보조 우주선에서 점화");
-            else if (s.phase == (byte)Phase.Countdown) _hud.Line(false, "발사 준비 중  <b>" + Clock(s.countdown) + "</b>  <color=#FCA5A5>버티세요</color>");
-            else _hud.Line(true, "발사 준비 완료");
+            string color = s.countdown <= 30 ? "#FCA5A5" : "#FCD34D";
+            _hud.Raw("<color=" + color + ">▶</color> <b>탈출선 출발까지  <color=" + color + ">" + Clock(s.countdown) + "</color></b>");
+            string bulk = s.bulkhead == 1 ? "  <color=#6EE7B7>열림</color>" : s.bulkhead == 2 ? "  <color=#FCD34D>닫히는 중 " + (s.bulkheadGrace / 10f).ToString("0.0") + "</color>" : "  <color=#9FB3C2>닫힘</color>";
+            _hud.Line(false, "격벽 1 · 레버를 누르는 동안 열림" + bulk);
+            _hud.Line(s.hatchOpen, "격벽 3 · 탈출선 해치에 배터리 1개 꽂기" + (s.hatchOpen || TeamHas(FarmingItemKind.Battery) ? "" : "  <color=#FCA5A5>(배터리 없음!)</color>"));
+            _hud.Line(false, "탈출선 탑승  <b>" + s.boardIn + " / " + s.boardNeed + "명</b>  <color=#9FB3C2>(모두 타면 F로 출발)</color>");
         }
-        if (s.phase == (byte)Phase.Board) _hud.Raw("<color=#FCD34D>▶</color> <b>격납 베이의 탈출선에 탑승</b>  " + s.boardIn + " / " + s.boardNeed + "명  <color=#9FB3C2>(발사 관제실 북쪽 통로)</color>");
         else if (s.phase == (byte)Phase.Escaped) _hud.Raw("<color=#6EE7B7>■ 탈출 성공</color>");
+        else if (s.phase == (byte)Phase.Missed) _hud.Raw("<color=#FCA5A5>■ 탈출선이 떠났습니다</color>");
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#FCA5A5>■ 임무 실패</color>");
         _hud.EndObjectives();
         _hud.Tick();
@@ -581,6 +791,15 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
         int n = 0;
         for (int m = mask; m != 0; m >>= 1) n += m & 1;
         return n;
+    }
+
+    /// <summary>판 기록 마지막 열 "임무 기록" (방장 화면 기준)</summary>
+    void RecordProgress(MissionState s, int escaped, int left)
+    {
+        string Since(float t) => t >= 0f && _tLaunch >= 0f ? Mathf.RoundToInt(t - _tLaunch) + "초" : "-";
+        PlayLog.MissionNote("매복 " + ((Ambush)s.ambush == Ambush.Stairs ? "계단" : (Ambush)s.ambush == Ambush.Hatch ? "해치" : "-") + " (" + _ambushReason + ")" +
+            "; 격벽1 처음 열림 " + Since(_tBulkhead) + "; 해치 " + Since(_tHatch) + "; 출발 " + Since(Time.time) + " 남은 " + s.countdown + "초" +
+            "; 탑승 " + escaped + " 남겨짐 " + left);
     }
 
     void OnDrawGizmosSelected()

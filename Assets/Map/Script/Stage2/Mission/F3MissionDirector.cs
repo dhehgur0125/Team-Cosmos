@@ -889,7 +889,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     }
 
     /// <summary>경보 사이렌: 올라갔다 내려오는 울림 (4초, 경보 소음 간격과 같음)</summary>
-    static AudioClip MakeSiren()
+    internal static AudioClip MakeSiren()
     {
         const int rate = 44100;
         int n = (int)(rate * SirenSeconds);

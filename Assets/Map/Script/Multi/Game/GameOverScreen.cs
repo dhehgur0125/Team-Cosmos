@@ -33,6 +33,7 @@ public sealed class GameOverScreen : MonoBehaviour
     readonly List<string> _crew = new List<string>();
     readonly List<string> _left = new List<string>();
     bool _escape;   // true면 게임 오버 대신 탈출 성공 화면
+    string _message;   // 게임 오버 문구를 바꿀 때 (1층: 탈출선이 대원 없이 떠남)
 
     CanvasGroup _group;
     TMP_Text _title, _status;
@@ -127,6 +128,14 @@ public sealed class GameOverScreen : MonoBehaviour
         _crew.Clear(); _left.Clear();
         if (escaped != null) _crew.AddRange(escaped);
         if (left != null) _left.AddRange(left);
+        Show();
+    }
+
+    /// <summary>1층에서 아무도 탈출선에 못 타고 시간이 끝났을 때: 게임 오버 화면(문구만 다름)</summary>
+    public void ShowMissed(string message)
+    {
+        if (_step != Step.Watching) return;
+        _message = message;
         Show();
     }
 
@@ -225,7 +234,7 @@ public sealed class GameOverScreen : MonoBehaviour
         var tl = Img(root, "TitleLine", titleColor);
         _titleLine = tl.rectTransform;
         Place(_titleLine, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(0, 3));
-        var msg = Txt(root, "Message", _escape ? "탈출선이 출발했어요" : "모든 대원이 사망했어요", 38, LobbyStyle.Text, TextAlignmentOptions.Center, FontStyles.Normal);
+        var msg = Txt(root, "Message", _escape ? "탈출선이 출발했어요" : _message ?? "모든 대원이 사망했어요", 38, LobbyStyle.Text, TextAlignmentOptions.Center, FontStyles.Normal);
         Place(msg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1200, 56));
         string crewText = _crew.Count > 0 ? (_escape ? "탈출한 대원  " : "대원  ") + string.Join("  ·  ", _crew) : "";
         if (_escape && _left.Count > 0) crewText += "      <color=#E0443A>남겨진 대원  " + string.Join("  ·  ", _left) + "</color>";

@@ -19,6 +19,9 @@ namespace VoidLast.Monster
         /// <summary>지금 씬이 층 씬이라 안전 구역이 켜져 있는지</summary>
         public static bool Active { get; private set; }
 
+        /// <summary>계단실 말고도 안전한 곳 (1층 탈출선 안: 해치가 열리면 F1MissionDirector가 켬). 씬이 바뀌면 지움</summary>
+        public static Bounds? ExtraSafe;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Init()
         {
@@ -35,6 +38,7 @@ namespace VoidLast.Monster
             if (mode != LoadSceneMode.Single && scene != SceneManager.GetActiveScene()) return;
             int floor = FloorOf(scene.name);
             Active = floor > 0;
+            ExtraSafe = null;
             if (Active) PlaceDoorBlockers(scene, floor);
         }
 
@@ -50,6 +54,7 @@ namespace VoidLast.Monster
         public static bool Contains(Vector3 position)
         {
             if (!Active) return false;
+            if (ExtraSafe.HasValue && ExtraSafe.Value.Contains(position)) return true;
             float u = Mathf.Abs(position.x);
             return u > InnerU && u < OuterU && Mathf.Abs(position.z) < HalfZ;
         }

@@ -18,6 +18,8 @@ namespace VoidLast.Monster
         [Header("배회 (평소에 맵을 돌아다님)")]
         [Tooltip("비워두면 처음 위치 주변의 무작위 지점을 돌아다닙니다.")]
         [SerializeField] Transform[] wanderPoints;
+        /// <summary>돌아다닐 지점을 실행 중에 바꾼다 (1층: 학습 AI가 고른 매복 구간으로 옮길 때)</summary>
+        public void SetWanderPoints(Transform[] points) { wanderPoints = points; }
         [SerializeField, Min(1)] float roamRadius = 30;
         [SerializeField, Min(0.1f)] float wanderSpeed = 1.6f;
         [SerializeField, Min(0)] float wanderWait = 1.5f;

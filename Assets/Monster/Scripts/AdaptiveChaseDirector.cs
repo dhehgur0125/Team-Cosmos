@@ -157,6 +157,21 @@ namespace VoidLast.Monster
             foreach (var entry in t.zoneEntries) if (entry.Value > maximum) { maximum = entry.Value; d.preferredZone = entry.Key; }
             d.prepareRoutes = maximum >= 3;
         }
+        /// <summary>
+        /// 이번 판에서 지금까지(지난 층들 포함) 팀이 '달려서 돌파'하는 쪽인지, '숨고 조심하는' 쪽인지.
+        /// 달린 시간 > 숨은 시간 + 앉은 시간이면 달리는 팀 (둘을 합쳐 5초 미만이면 조심하는 팀). 1층 탈출 질주의 매복 자리를 고를 때 쓴다 (F1MissionDirector).
+        /// 학습을 끈 판(고정 AI)이면 false와 함께 이유를 돌려준다.
+        /// </summary>
+        public static bool TeamRuns(out string reason)
+        {
+            var d = Enabled ? Ensure() : null;
+            if (d == null) { reason = "고정 AI"; return false; }
+            float run = 0, careful = 0, total = 0;
+            foreach (var t in d.floors.Values) { run += t.runningSeconds; careful += t.hiddenSeconds + t.crouchingSeconds; total += t.playerSeconds; }
+            bool runs = run + careful >= 5f && run > careful;   // 기록이 거의 없으면 조심하는 팀으로 본다
+            reason = "달리기 " + Mathf.RoundToInt(run) + "초 · 숨기/앉기 " + Mathf.RoundToInt(careful) + "초 (기록 " + Mathf.RoundToInt(total) + "초)";
+            return runs;
+        }
         public static void CancelDeparture() { if (instance != null) instance.pendingFloor = 0; }
         void Update()
         {

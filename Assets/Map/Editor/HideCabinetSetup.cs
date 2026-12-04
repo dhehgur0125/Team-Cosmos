@@ -57,6 +57,9 @@ namespace VoidLast.MapTools
         [MenuItem("Tools/VOID LAST/Hiding/1c Place Hide Cabinets (4F)")]
         public static void PlaceMenu4() => Place(4);
 
+        [MenuItem("Tools/VOID LAST/Hiding/1d Place Hide Cabinets (1F)")]
+        public static void PlaceMenu1() => Place(1);
+
         static void Place(int floor)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogWarning("[HideCabinetSetup] play 중에는 실행할 수 없음"); return; }
@@ -267,6 +270,7 @@ namespace VoidLast.MapTools
         {
             switch (floor)
             {
+                case 1: return new Bounds(new Vector3(38f, 2f, -28f), new Vector3(16f, 6f, 20f));   // 발사 관제실 (발사 시퀀스·격벽 1 앞에서 모이는 곳)
                 case 2: { var d = Object.FindAnyObjectByType<F2MissionDirector>(FindObjectsInactive.Include); return d != null ? d.fuelRoom : new Bounds(new Vector3(-62f, 10f, 26f), new Vector3(22f, 6f, 18f)); }
                 case 3: return new Bounds(new Vector3(7f, 18f, -12f), new Vector3(28f, 6f, 20f));   // 중앙 관제실 (최종 전송 콘솔에서 경보를 버티는 곳)
                 case 4: { var d = Object.FindAnyObjectByType<F4MissionDirector>(FindObjectsInactive.Include); return d != null ? d.generatorRoom : (Bounds?)null; }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>VOID LAST 개편 — 남은 구현 목록 (10단계 반영)</title>
+<title>VOID LAST 개편 — 남은 구현 목록 (11단계 반영)</title>
 <style>
   @page { size: A4; margin: 16mm 14mm; }
   body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 10.2pt; line-height: 1.5; color: #1b1f24; }
@@ -28,15 +28,15 @@
 <body>
 
 <h1>VOID LAST 개편 — 남은 구현 목록</h1>
-<p class="sub">2026-12-04 · 7단계 반영본에 <b>8단계(학습 효과 조정·시뮬레이션)</b>, <b>9단계(3층 "관제와 현장")</b>, <b>10단계(5층 배우는 층)</b>를 반영했습니다. 다음 작업은 맨 뒤 <b>"다음 작업: 11단계 시작 안내"</b>부터 보면 됩니다.
+<p class="sub">2026-12-04 · <b>11단계 반영본</b>. 9단계 반영본에 <b>10단계(5층 배우는 층)</b>와 <b>11단계(11-가 4층 정리, 11-나 1층 탈출 질주)</b>를 반영했습니다. 기획서의 구현 순서 1~11이 모두 들어갔고, 남은 것은 실제 접속 시험·체감 조정입니다 (맨 뒤 "11단계 작업 기록"과 "아직 시험 못 한 것").
 수치는 모두 <code>Assets/Resources/GameBalance.asset</code> 한 파일에 있고, 3층 규칙 값은 3층 씬의 <code>F3 Mission Director</code>에 있습니다.</p>
 
 <h2>한눈에 보기</h2>
 <table>
 <tr><th>단계</th><th>내용</th><th>상태</th><th>남은 것</th></tr>
 <tr><td class="n">1</td><td>무전 기본 기능, 직업 고르기, 배터리로 파밍 통일, 장비 충전</td><td class="done">끝남</td><td>—</td></tr>
-<tr><td class="n">2</td><td>몬스터 체력 없음, 스턴·스턴 저항, 새 속도·피해, 고치 F 구출</td><td class="done">끝남 (2·3층)</td><td>4·1층 몬스터 배치표</td></tr>
-<tr><td class="n">3</td><td>캐비닛 숨기, 어그로 풀기, 몬스터가 열어 보기</td><td class="done">끝남 (2층 16개 · 3층 16개)</td><td>4·1층 배치</td></tr>
+<tr><td class="n">2</td><td>몬스터 체력 없음, 스턴·스턴 저항, 새 속도·피해, 고치 F 구출</td><td class="done">끝남 (모든 층)</td><td>—</td></tr>
+<tr><td class="n">3</td><td>캐비닛 숨기, 어그로 풀기, 몬스터가 열어 보기</td><td class="done">끝남 (1·2·3·4층 16개씩 · 5층 16개)</td><td>—</td></tr>
 <tr><td class="n">4</td><td>음성 어그로 (말소리 → 몬스터)</td><td class="part">코드 끝남</td><td>실제 마이크로 시험·기준 맞추기</td></tr>
 <tr><td class="n">5</td><td>학습형 추격 AI, 난이도(공격성) 조절</td><td class="done">구현·단독검증</td><td>실접속·전술 체감 조정</td></tr>
 <tr><td class="n">6</td><td>시연 화면, 로딩 힌트, 판 기록, 학습 끄기 설정</td><td class="done">구현·단독검증</td><td>클라이언트 표시·판 기록 시험</td></tr>
@@ -44,7 +44,7 @@
 <tr><td class="n">8</td><td>고정 AI와 학습 AI 비교 시험, 이용자 시험</td><td class="part">시뮬레이션·조정 끝남</td><td>실제 이용자 시험 (팀별 순서 바꿔)</td></tr>
 <tr><td class="n">9</td><td>3층 새 임무 "관제와 현장"</td><td class="done">구현·단독·에디터 2인 검증 (12-04 보강)</td><td>다른 PC 실접속, 체감 조정</td></tr>
 <tr><td class="n">10</td><td>5층 배우는 층, 몬스터 정보 종이</td><td class="done">구현·단독·에디터 2인 검증 (12-04)</td><td>다른 PC 실접속, 실제 키로 따라 해 보기</td></tr>
-<tr><td class="n">11</td><td>4층 정리, 1층 "탈출 질주"</td><td class="part">11-가 끝남 (12-04), 11-나 시작 안 함</td><td>11-나(1층 탈출 질주) 전부, 4층 실접속·체감</td></tr>
+<tr><td class="n">11</td><td>4층 정리, 1층 "탈출 질주"</td><td class="done">구현·단독검증 (12-04)</td><td>에디터 2인·다른 PC 실접속, 1층 질주 체감(출발 시간 120초)</td></tr>
 </table>
 
 <div class="legend">■ 구현 완료(단독 검증) &nbsp; △ 구현했지만 방식 조정·실접속 미검증 &nbsp; □ 남은 작업</div>
@@ -168,18 +168,18 @@
 <h3>11단계 · 4층 정리, 1층 "탈출 질주"</h3>
 <ul>
 <li>■ 4층: 몬스터 배치표(촉수형 1 · 눈 있는 대형 1), 캐비닛 16개(발전기실 안 2개) — 12-04 완료, 아래 "11-가" 참고</li>
-<li>□ 1층 준비 줄이기: 연료 라인, 고정 장치 2개만 (전력 모듈·공구 설치 삭제)</li>
-<li>□ 발사 시퀀스: 경보, 격납고 문 열림, 눈 없는 대형 풀림, 탈출선 카운트다운 약 150초</li>
-<li>□ 격벽 1: 레버를 누르는 동안만 열림 (마지막 대원은 손을 떼고 3초 안에 통과) — 3층 레버(누르고 있기 + 방장 판정) 코드를 참고하면 빠름</li>
-<li>□ 격벽 2: 두 갈래 길, 학습 AI가 팀이 자주 쓴 길 쪽에 매복을 더 둠</li>
-<li>□ 격벽 3: 배터리 1개를 꽂아야 열림</li>
-<li>□ 탑승: 살아 있는 대원이 모두 타면 F로 출발, 시간이 끝나면 밖의 대원은 남겨짐, 1명 이상 타면 탈출 성공</li>
-<li>□ 점화 3분 버티기 삭제</li>
-<li>□ 추격 연출: 3층 탈출에서 만든 <code>AdaptiveChaseDirector.EscapeRush</code>, <code>EyedMonsterAI.Alert</code>, 계단 문 강제 열기/닫기를 1층 질주에도 그대로 쓸 수 있음</li>
+<li>■ 1층 준비 줄이기: 연료 라인, 고정 장치 2개만 (전력 모듈·공구 설치 삭제)</li>
+<li>■ 발사 시퀀스: 경보, 격납고 문 열림, 눈 없는 대형 풀림, 탈출선 카운트다운 <b>120초</b></li>
+<li>■ 격벽 1: 레버를 누르는 동안만 열림 (마지막 대원은 손을 떼고 3초 안에 통과), 문 양쪽에 레버</li>
+<li>△ 격벽 2: 맵에 두 갈래 길이 없어 <b>한 길 + 매복 구간</b>으로 바꿈(사용자 결정). 학습 AI가 팀 성향으로 촉수형 매복 자리(계단 중간 / 해치 앞)를 고름</li>
+<li>■ 격벽 3: 탈출선 탑승문에 배터리 1개를 꽂아야 열림</li>
+<li>■ 탑승: 살아 있는 대원이 모두 타면 F로 출발, 시간이 끝나면 밖의 대원은 남겨짐, 1명 이상 타면 탈출 성공 (아무도 못 타면 게임 오버)</li>
+<li>■ 점화 3분 버티기 삭제</li>
+<li>■ 추격 연출: 발사부터 출발까지 <code>EscapeRush</code>, 경보 때 <code>EyedMonsterAI.Alert</code></li>
 </ul>
 
 
-<h2 class="page">다음 작업: 11단계 시작 안내 (새 대화·새 작업자용)</h2>
+<h2 class="page">11단계 작업 기록 (12-04)</h2>
 <p>마지막 커밋: <code>c3011d34d</code> "2026/12/04" (9단계 보강 + 10단계, 원격에 올라가 있음). 이 커밋에 실행만 해도 바뀌는 <code>Assets/Map/Fonts/NotoSansKR SDF.asset</code>·<code>Team-Cosmos.slnx</code>가 같이 들어갔습니다. 동작에는 문제없고, 다음부터 이 둘과 <code>LiberationSans SDF - Fallback.asset</code>은 커밋에서 빼 주세요.</p>
 <p>11단계는 크므로 <b>11-가(4층 정리)</b>를 먼저 끝내고 커밋한 뒤 <b>11-나(1층 탈출 질주)</b>로 넘어가는 것을 추천합니다. 시작 전 <code>Backups/before_&lt;작업&gt;_&lt;날짜&gt;/</code>에 바뀌는 씬·스크립트를 복사해 두세요.</p>
 
@@ -200,7 +200,18 @@
 <li>□ 미검사: 2인 접속, 실제 키로 플레이 체감. 순찰 경로가 B 계단으로 내려온 대원의 첫 방(정비 입구)을 지나가므로 너무 빡빡하면 <code>F4MissionSetup.PlaceMonsters</code>의 순찰 지점을 조정.</li>
 </ul>
 
-<h3>11-나 · 1층 "탈출 질주" (큼, 새 대화 추천)</h3>
+<h3>11-나 · 1층 "탈출 질주" — 12-04 완료</h3>
+<p>백업: <code>Backups/before_f1_escape_rush_20261204/</code>. 자세한 규칙: <code>Assets/Map/Scenes/Floors/HANDOFF_floor_missions.md</code> "1층 규칙 — 개편 11-나".</p>
+<ul>
+<li>■ <code>F1MissionDirector.cs</code> 새로 씀: 단계 Prepare → Launch(120초) → Escaped / Missed(아무도 못 탐) / Failed(전멸). 격벽 1 레버(<code>LeverRpc</code>), 해치 배터리(<code>InteractRpc</code> → <code>ConsumeItemRpc</code>), 출발(<code>DepartRpc</code>), 결과 화면 이름 목록(<code>EndingRpc</code>)</li>
+<li>■ <code>F1MissionSetup.cs</code>(메뉴 6d): 전력 모듈·공구·점화 콘솔 삭제, 격벽 1(z −62) + 레버 2, 탈출선 탑승문(<code>Boarding_Door</code> 문짝을 움직이게 정적 표시 끔), 몬스터 배치표(촉수형 2 · 개구리 2 · 눈 있는 대형 1 · 눈 없는 대형 1), 격납고 문·격벽은 무늬가 관제실 쪽을 보게 돌림</li>
+<li>■ 장치 종류 27 BulkheadLever · 28 Bulkhead · 29 ShipHatch. 다음 새 번호는 <b>30</b></li>
+<li>■ 고친 공용 코드: <code>StairSafeZone.ExtraSafe</code>(탈출선 안 안전), <code>GameOverScreen.ShowMissed</code>, <code>BlindMonsterAI.SetWanderPoints</code>, <code>AdaptiveChaseDirector.TeamRuns</code>, <code>F3MissionDirector.MakeSiren</code>을 internal로</li>
+<li>■ 캐비닛: 메뉴 <b>Hiding/1d Place Hide Cabinets (1F)</b> → 16개(발사 관제실 안 2개), 메뉴 9의 6i도 1·2·4층</li>
+<li>확인(1층 혼자 실행, F 대신 같은 코드 직접 호출): 준비 전 발사 막힘 → 준비 → 발사(격납고 문 열림·눈 없는 대형·매복 촉수형 깨어남, 눈 있는 대형·눈 없는 대형이 관제실로), 기록 없을 때 해치 앞 매복, 레버를 누르는 동안 열림 → 놓고 3초 뒤 닫힘, 놓고 걸어서 통과, 닫힌 격벽이 막음, 배터리 없으면 해치 안 열림 → 배터리로 열림·배터리 사라짐, 해치로 걸어 들어가기·안전 구역, 출발 → ESCAPED 화면, 시간 끝 → "탈출선이 대원 없이 떠났어요" 게임 오버. 콘솔 오류 없음</li>
+<li>□ 미검사: <b>에디터 2인·다른 PC</b>(레버 잡고 동료 통과, 일부만 탄 채 출발 → 남겨진 대원 화면, 참가자 배터리 꽂기), 실제 키로 처음부터 끝까지 달리기·120초가 맞는지, 달리는 팀일 때 계단 매복 실제 모습, 계단·발판이 옆이 트여 있어 뛰어내려 지름길이 되는지</li>
+</ul>
+<h3>11-나 처음 계획 (참고용)</h3>
 <p>지금 1층: <code>Assets/Map/Script/Stage2/Mission/F1MissionDirector.cs</code>(591줄, 단계 <code>Phase</code> = Prepare → Countdown(점화 180초) → Board → Escaped), 배치 <code>Assets/Map/Editor/F1MissionSetup.cs</code>(메뉴 <b>6d Build F1 Mission</b>, 메뉴 9에도 연결). 장치 종류 <code>MissionInteractable.Kind</code> 15~20 (ModuleSocket·FuelLine·HoldClamp·HangarConsole·HangarDoor·IgnitionConsole). 다음 새 번호는 <b>27</b>.</p>
 <table>
 <tr><th>기획서</th><th>지금</th><th>바꿀 것 / 참고할 코드</th></tr>
@@ -230,6 +241,10 @@
 <tr><td>감시 지도 위치 (새)</td><td>보안실(관제)에서 지도 보고 무전, 현장 대원이 움직임</td><td>같음 (12-04 보강). 처음 구현은 중앙 관제실이었음</td></tr>
 <tr><td>차단기 복구 실패 (새)</td><td>25초 안에 못 올리면 전송 20% 되돌아감</td><td>20% 깎인 뒤 예비 회로로 자동 재개 (끝까지 막혀 진행 불가가 되지 않게)</td></tr>
 <tr><td>경보 중 몬스터 (새)</td><td>모든 몬스터가 콘솔 쪽으로</td><td>청각형은 60m 경보 소리, 눈 있는 대형은 위치를 알려 줘서 옴. 개구리는 매복 유지. 동시 추격 수 제한은 B 문이 열린 뒤에 풀림</td></tr>
+<tr><td>1층 격벽 2 (새)</td><td>두 갈래 길(짧은 정비 통로 / 긴 화물 통로)</td><td>맵에 두 갈래 길이 없어 한 길 + 계단 중간 매복 구간. 학습 AI가 촉수형 매복 자리(계단 중간 / 탈출선 해치 앞)를 고름</td></tr>
+<tr><td>1층 카운트다운 (새)</td><td>약 150초</td><td>120초 (관제실→탈출선 약 175m)</td></tr>
+<tr><td>1층 격벽 3 (새)</td><td>정해지지 않음</td><td>탈출선 탑승문 자체 (배터리 꽂기)</td></tr>
+<tr><td>1층 아무도 못 탐 (새)</td><td>정해지지 않음</td><td>게임 오버 "탈출선이 대원 없이 떠났어요"</td></tr>
 <tr><td>탈출 (새)</td><td>B 계단 열림</td><td>모두 들어가거나 첫 대원 뒤 15초 → 문 쾅 → 자동 2층. 밖에 남은 대원도 같이 이동 (죽지 않음)</td></tr>
 <tr><td>서버 실패 (새)</td><td>늦으면 다시</td><td>켜 둔 서버가 소리 없이 꺼짐, 다시 켜면 다시 40초</td></tr>
 <tr><td>3층 몬스터 (새)</td><td>촉수 1 · 개구리 1 · 눈 있는 대형 1</td><td>같음. 개구리는 B 계단 길목 쪽을 남김 (탈출 때 긴장)</td></tr>
@@ -246,6 +261,8 @@
 <li>□ 고치 F 5초 구출 (2인 필요)</li>
 <li>□ 무전·음성 어그로를 실제 마이크로</li>
 <li>□ 실제 이용자 시험으로 학습 AI 체감 (8단계)</li>
+<li>□ 4층 11-가: 2인 접속, 눈 있는 대형 순찰 체감 (B 계단으로 내려온 첫 방을 지나감) (새)</li>
+<li>□ 1층 11-나: 에디터 2인·다른 PC (레버 잡아 주기, 일부만 타고 출발, 참가자 배터리), 실제 키로 질주·출발 120초 체감, 계단·발판 옆으로 뛰어내리는 지름길 (새)</li>
 </ul>
 
 <h2>이번 검증 결과와 다음 작업자 안내 (2026-12-04)</h2>
