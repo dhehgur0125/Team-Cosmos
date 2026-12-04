@@ -7,7 +7,7 @@ using UnityEngine;
 ///    헬멧 유리·얼굴은 그대로.
 ///  - 색 바꾼 이미지 파일은 저장소에 두지 않는다(LFS 용량). 처음 대원이 생길 때(맵 로딩 중) 원본 텍스처의 주황색 부분만
 ///    셰이더(Resources/SuitColors/SuitHueShift)로 색을 돌려 2~4P 텍스처를 한 번에 만들고, 게임이 끝날 때까지 다시 쓴다.
-///  - 로비(LobbyManager)가 내 칸 번호를 LocalSlot에 적고, FpsNetworkPlayer가 그 번호를 다른 대원에게 동기화한다.
+///  - 번호는 방장이 정한다(FpsNetworkPlayer.ServerAssignSuitSlot: 방장 = 1P, 들어온 순서대로 비어 있는 가장 작은 번호). LocalSlot은 다시 참가 기록용으로만 남아 있다.
 /// </summary>
 public static class PlayerSuitColor
 {
