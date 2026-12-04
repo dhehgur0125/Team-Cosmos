@@ -32,6 +32,7 @@ namespace VoidLast.Player
         FpsInput input;
         FpsEquipment equipment;
         FpsMotor motor;
+        FpsHiding hiding;
         AudioSource sfx;
         AudioClip clickOn, clickOff;
         MaterialPropertyBlock block;
@@ -57,6 +58,7 @@ namespace VoidLast.Player
             input = GetComponent<FpsInput>();
             equipment = GetComponent<FpsEquipment>();
             motor = GetComponent<FpsMotor>();
+            hiding = GetComponent<FpsHiding>();
             block = new MaterialPropertyBlock();
             var visibility = GetComponent<FpsLocalVisibility>();
             if (visibility != null) visibility.AddRenderers(Concat(worldModel, worldLens), Concat(firstPersonModel, firstPersonLens));
@@ -160,7 +162,9 @@ namespace VoidLast.Player
             else flicker = 1f;
 
             // 손전등은 머리에 달린 것: 칸을 바꿔도 같은 빛 하나(headBeam, 카메라에 고정)만 쓴다 → 무기 흔들림·칸 바꿀 때 빛이 흔들리지 않음
-            lit = On && alive && headBeam != null;
+            // 캐비닛 안에서는 빛을 끈다: 켜 두면 안쪽 문이 하얗게 타서 문틈으로 밖이 안 보임 (스위치 상태는 그대로 → 나오면 다시 켜짐)
+            bool inCabinet = hiding != null && hiding.InCabinet;
+            lit = On && alive && headBeam != null && !inCabinet;
             if (headBeam != null)
             {
                 if (headBeam.enabled != lit) headBeam.enabled = lit;

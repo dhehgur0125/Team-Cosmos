@@ -44,6 +44,8 @@ public sealed class Floor5Intro : MonoBehaviour
     public void Init(TMP_FontAsset font, bool gameStart)
     {
         _hud = new MissionHud(transform, font, "5층 · 승무원 구역");
+        // 5층은 왼쪽 목표 목록이 길어서, 위쪽 가운데 알림(함내 방송)이 목록과 겹친다 → 화면 아래 가운데(혼잣말 자막 위)로
+        _hud.PlaceToast(new Vector2(0.5f, 0f), new Vector2(0, 310), 1400);
         BuildSubtitle();
         RemoveMonsters();
         MonsterNotes.Learned += OnLearned;

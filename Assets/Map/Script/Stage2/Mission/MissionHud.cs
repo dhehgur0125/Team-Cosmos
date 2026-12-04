@@ -116,6 +116,13 @@ public sealed class MissionHud
 
     public void Toast(string message) { _toast.text = message; _toastUntil = Time.unscaledTime + 6f; }
 
+    /// <summary>알림 글자 자리를 옮긴다 (예: 5층처럼 왼쪽 목표가 길어 위쪽 가운데와 겹치는 층)</summary>
+    public void PlaceToast(Vector2 anchor, Vector2 position, float width)
+    {
+        var r = (RectTransform)_toastGroup.transform;
+        Anchor(r, anchor, new Vector2(0.5f, anchor.y), position, new Vector2(width, r.sizeDelta.y));
+    }
+
     /// <summary>가운데 큰 글자. 빨강(실패·위험)이 아니면 기본 흰색으로 보여 준다.</summary>
     public void Banner(string title, string sub, Color color)
     {
