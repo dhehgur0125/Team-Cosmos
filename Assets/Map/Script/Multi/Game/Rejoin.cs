@@ -16,7 +16,7 @@ using VoidLast.Player;
 ///  - 이 PC의 플레이어 ID는 게임을 껐다 켜도 같다 (LocalProfile). 강제 종료로 방에 예전 자리가 남아 있으면 다시 참가할 때 먼저 그 자리를 비운다.
 ///  - 방장: 이번 게임의 대원 명단(표식)을 기억한다. 명단에 없는 사람이 게임 중에 들어오면 내보낸다.
 ///    대원이 나가면 그 대원의 HP·사망 여부를 기억하고, 잠시 뒤 세션에서도 빼서 자리를 비워 둔다.
-///    다시 들어오면 지금 층의 A 계단 도착 지점에 대원을 만들고, 기억해 둔 HP·사망 여부를 되돌린다.
+///    다시 들어오면 HP·사망 여부를 복원하고, 같은 층 캐비닛에서 끊겼다면 같은 칸(사용 중이면 문 앞)으로 복귀한다.
 ///    예전 연결이 아직 남아 있으면(강제 종료 직후) 그 연결은 바로 끊는다 → 유령 대원이 남지 않는다.
 ///    가지고 있던 물건은 나갈 때 그 자리에 떨어졌으므로(NetworkPickupRegistry) 다시 주우면 된다.
 ///  - 인원별 밸런스는 시작 인원 그대로 (나가도·다시 들어와도 바꾸지 않음).
@@ -223,6 +223,9 @@ public static class Rejoin
         public bool left;
         public DateTime leftUtc;
         public DateTime seatJoined;          // 이 대원이 등록될 때의 세션 자리 (들어온 시각). 나간 뒤 같은 자리만 비운다
+        public int cabinetId = -1;
+        public string cabinetScene = "";
+        public Vector3 cabinetOutside;
         public int medUses = -1, flashSpent = -1;   // 고유 아이템 남은 횟수 (층 이동·다시 참가 때 되돌림)
     }
 
@@ -249,6 +252,7 @@ public static class Rejoin
             {
                 Debug.Log($"[Rejoin] 대원이 다시 들어옴 (client {oldClient} → {clientId}, HP {e.health})");
                 if (e.health >= 0) player.RestoreAfterRejoin(e.health);
+                if (e.health > 0 && e.cabinetId >= 0) player.QueueRejoinHiding(e.cabinetScene, e.cabinetId, e.cabinetOutside);
                 // 강제 종료 직후라 예전 연결이 아직 남아 있으면 바로 끊는다 (유령 대원 · 계단 준비 인원에 섞이지 않게)
                 if (oldClient != clientId && oldClient != NetworkManager.ServerClientId && nm.ConnectedClients.ContainsKey(oldClient))
                 {
@@ -256,6 +260,7 @@ public static class Rejoin
                     nm.DisconnectClient(oldClient, "같은 대원이 다시 접속했어요.");
                 }
             }
+            if (!returning) { e.cabinetId = -1; e.cabinetScene = ""; } // normal floor spawn is not a rejoin
             return returning;
         }
         if (_roster.Count >= GameBalance.Players && clientId != NetworkManager.ServerClientId)
@@ -308,6 +313,16 @@ public static class Rejoin
         var flash = player.GetComponent<FpsFlashEmitterNetwork>();
         if (med != null && med.IsSpawned) e.medUses = med.RemainingUses;
         if (flash != null && flash.IsSpawned) e.flashSpent = flash.Spent;
+    }
+
+    // Called on every authoritative hide change, before despawn/disconnect can remove the player.
+    public static void ServerTrackHiding(FpsNetworkPlayer player, int cabinetId)
+    {
+        var e = Find(player); if (e == null) return;
+        e.cabinetId = cabinetId;
+        e.cabinetScene = player.gameObject.scene.name;
+        var cabinet = HideCabinet.Find(cabinetId);
+        if (cabinet != null) e.cabinetOutside = cabinet.OutsidePoint;
     }
 
     static Entry Find(FpsNetworkPlayer player)

@@ -115,7 +115,7 @@ namespace VoidLast.Player
         /// <summary>층 이동 후: 이전 층의 탄약을 그대로 이어받는다</summary>
         public void RestoreAmmo(int magazine, int reserve)
         {
-            Magazine = Mathf.Clamp(magazine, 0, magazineCapacity); Reserve = Mathf.Max(0, reserve);
+            Magazine = Mathf.Clamp(magazine, 0, magazineCapacity); Reserve = 0; // old tickets cannot restore retired reserve ammo
             IsReloading = false; reloadElapsed = 0; Changed?.Invoke();
         }
         /// <summary>배터리 충전: 탄을 더한다 (최대까지)</summary>
@@ -127,24 +127,12 @@ namespace VoidLast.Player
         /// <summary>탄약 팩: 예비 탄약을 늘린다</summary>
         public void AddReserve(int rounds)
         {
-            if (rounds <= 0) return;
-            Reserve += rounds; Changed?.Invoke();
+            // Compatibility entry point for old prefabs/tests; equipment now uses AddCharge.
+            Reserve = 0;
         }
-        public bool TryReload()
-        {
-            // 스턴 총은 예비 탄이 없어(Reserve 0) 재장전하지 않는다 (배터리로 충전)
-            if (!Equipped || IsReloading || !view.IsEquipped || Magazine >= magazineCapacity || Reserve <= 0) return false;
-            IsReloading = true; reloadElapsed = 0; equipment.Process(0, false, false); Changed?.Invoke(); return true;
-        }
-        public void TickReload(float deltaTime)
-        {
-            if (!IsReloading) return;
-            if (!Equipped) { CancelReload(); return; }
-            reloadElapsed += Mathf.Max(0, deltaTime);
-            if (reloadElapsed < reloadDuration) return;
-            int amount = Mathf.Min(magazineCapacity - Magazine, Reserve);
-            Magazine += amount; Reserve -= amount; IsReloading = false; reloadElapsed = 0; Changed?.Invoke();
-        }
+        // Keep API names for old presentation components; R is exclusively battery charging.
+        public bool TryReload() => false;
+        public void TickReload(float deltaTime) { }
         public void CancelReload()
         {
             if (!IsReloading) return;

@@ -64,10 +64,12 @@ public sealed class Floor5Intro : MonoBehaviour
         string tip = "<color=#7DD3FC>도움말</color>  ";
         string[] tips =
         {
-            tip + "권총을 든 채 <b>[" + GameKeys.Label(GameAction.Flashlight) + "]</b> 손전등 켜기·끄기",
+            tip + "어느 칸을 들고 있어도 <b>[" + GameKeys.Label(GameAction.Flashlight) + "]</b> 손전등 켜기·끄기",
             tip + "<b>[" + GameKeys.Label(GameAction.Interact) + "]</b> 줍기·장치 사용 · <b>[" + GameKeys.Label(GameAction.Crouch) + "]</b> 앉으면 발소리가 나지 않아요",
             tip + "달리면 지구력이 줄어요 (HP 아래 막대). 다 쓰면 잠시 달릴 수 없어요",
             tip + MonsterDownTip(),
+            tip + "1번 직업 장비를 들고 <b>[" + GameKeys.Label(GameAction.Reload) + "]</b>를 길게 누르면 배터리로 충전해요. 2~4번은 물건 칸이에요",
+            tip + "마이크 막대 옆 목소리 거리는 몬스터에게 들리는 범위예요. 캐비닛에서는 절반이에요",
             tip + "계단에서 살아 있는 대원이 모두 모여 <b>[" + GameKeys.Label(GameAction.Interact) + "]</b>를 누르면 함께 이동해요",
         };
         foreach (var t in tips)
@@ -82,6 +84,7 @@ public sealed class Floor5Intro : MonoBehaviour
     static string MonsterDownTip()
     {
         var b = GameBalance.Current;
+        if (b != null && b.monstersImmortal) return "몬스터는 죽지 않아요. 스턴으로 틈을 만들고 숨거나 도망가세요";
         if (b == null || !b.monstersRevive)
             return b != null && b.monsterRegen
                 ? "쓰러진 몬스터는 다시 일어나지 않아요. 안 맞으면 체력이 차오르니 한 번에 몰아서 쏘세요"

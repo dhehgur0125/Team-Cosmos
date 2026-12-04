@@ -8,7 +8,7 @@ using VoidLast.Player;
 /// <summary>
 /// 판 기록 (밸런스 시험용). 층을 떠날 때·게임이 끝날 때 한 줄씩 CSV 파일에 쓴다.
 /// 파일: Application.persistentDataPath/PlayLogs/VOIDLAST_날짜_시각.csv (한 판 = 한 파일, 엑셀로 열 수 있음)
-///  - 내 대원: 받은 피해, 죽음, 쏜 총알, 주운·쓴 탄알집과 주사기 (대원마다 자기 PC에 남는다)
+///  - 내 대원: 받은 피해, 죽음, 쏜 총알, 주운·쓴 배터리 (대원마다 자기 PC에 남는다)
 ///  - 방장(또는 혼자 실행): 몬스터 종류별로 대원에게 준 피해, 쓰러진 횟수 (몬스터는 방장 PC에서 돌기 때문)
 /// GameBalance.writePlayLogs를 끄면 쓰지 않는다.
 /// </summary>
@@ -19,7 +19,7 @@ public static class PlayLog
         public int floor;
         public float start;
         public float damageTaken;
-        public int deaths, shots, ammoPicked, ammoUsed, syringePicked, syringeUsed;
+        public int deaths, shots, batteryPicked, batteryUsed;
         public readonly Dictionary<GameBalance.MonsterKind, float> monsterDamage = new Dictionary<GameBalance.MonsterKind, float>();
         public readonly Dictionary<GameBalance.MonsterKind, int> monsterDowns = new Dictionary<GameBalance.MonsterKind, int>();
     }
@@ -75,16 +75,14 @@ public static class PlayLog
     static void OnCollected(FpsWorldPickup pickup, FpsInventory inventory)
     {
         if (_floor == null || pickup == null || inventory == null || inventory != _inventory) return;
-        if (pickup.Item == FarmingItemKind.AmmoPack) _floor.ammoPicked++;
-        else if (pickup.Item == FarmingItemKind.Syringe) _floor.syringePicked++;
+        if (pickup.Item == FarmingItemKind.Battery) _floor.batteryPicked++;
     }
 
-    /// <summary>내 대원이 탄알집·주사기를 다 썼을 때 (FpsInventory)</summary>
+    /// <summary>내 대원이 배터리를 썼을 때 (FpsInventory)</summary>
     public static void ItemUsed(FpsInventory inventory, FarmingItemKind kind)
     {
         if (_floor == null || inventory == null || inventory != _inventory) return;
-        if (kind == FarmingItemKind.AmmoPack) _floor.ammoUsed++;
-        else if (kind == FarmingItemKind.Syringe) _floor.syringeUsed++;
+        if (kind == FarmingItemKind.Battery) _floor.batteryUsed++;
     }
 
     /// <summary>방장: 몬스터가 대원을 때렸을 때</summary>
@@ -124,16 +122,16 @@ public static class PlayLog
             var kinds = new[] { GameBalance.MonsterKind.Small, GameBalance.MonsterKind.Frog, GameBalance.MonsterKind.Tentacle, GameBalance.MonsterKind.EyedLarge, GameBalance.MonsterKind.BlindLarge };
             if (header)
             {
-                sb.Append("시각,층,인원,걸린 시간(분),결과,받은 피해,죽음,쏜 총알,주운 탄알집,쓴 탄알집,주운 주사기,쓴 주사기");
+                sb.Append("시각,층,인원,걸린 시간(분),결과,받은 피해,죽음,쏜 총알,주운 배터리,쓴 배터리");
                 foreach (var k in kinds) sb.Append(",피해:" + GameBalance.KindName(k));
                 foreach (var k in kinds) sb.Append(",쓰러뜨림:" + GameBalance.KindName(k));
                 sb.Append(VoidLast.Monster.AdaptiveChaseDirector.LogHeader());
                 sb.AppendLine();
             }
             sb.Append(DateTime.Now.ToString("HH:mm:ss")).Append(',').Append(f.floor).Append(',').Append(GameBalance.Players).Append(',')
-              .Append(((Time.time - f.start) / 60f).ToString("0.0")).Append(',').Append(result).Append(',')
+              .Append(((Time.time - f.start) / 60f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(result).Append(',')
               .Append(Mathf.RoundToInt(f.damageTaken)).Append(',').Append(f.deaths).Append(',').Append(f.shots).Append(',')
-              .Append(f.ammoPicked).Append(',').Append(f.ammoUsed).Append(',').Append(f.syringePicked).Append(',').Append(f.syringeUsed);
+              .Append(f.batteryPicked).Append(',').Append(f.batteryUsed);
             foreach (var k in kinds) { f.monsterDamage.TryGetValue(k, out float d); sb.Append(',').Append(Mathf.RoundToInt(d)); }
             foreach (var k in kinds) { f.monsterDowns.TryGetValue(k, out int d); sb.Append(',').Append(d); }
             sb.Append(VoidLast.Monster.AdaptiveChaseDirector.LogValues());

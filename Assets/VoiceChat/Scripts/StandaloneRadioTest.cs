@@ -47,6 +47,12 @@ public class StandaloneRadioTest : MonoBehaviour
 
     private async void Start()
     {
+        // Legacy itemtest tool only. Production floors use InGameVoiceChat.
+        if (gameObject.scene.name.StartsWith("Stage2_Ship"))
+        {
+            var ui = GetComponent<UIDocument>(); if (ui != null) ui.enabled = false;
+            enabled = false; return;
+        }
         BindUI();
         SetHudState(HudState.Connecting);
 

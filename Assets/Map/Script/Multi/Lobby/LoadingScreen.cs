@@ -20,12 +20,14 @@ public sealed class LoadingScreen : MonoBehaviour
     [TextArea]
     public string[] tips =
     {
-        "<b>E</b> 키로 권총에 달린 손전등을 켜고 끌 수 있어요.",
+        "<b>E</b> 키로 헬멧 손전등을 켜고 끌 수 있어요. 어느 칸을 들고 있어도 사용할 수 있어요.",
         "<b>F</b> 키로 장치를 조작하고, 계단 반쯤에서 층을 옮길 수 있어요. 모두 F를 눌러야 함께 이동해요.",
         "가까이 있는 대원끼리는 목소리가 들려요. <b>M</b> 키로 마이크를 끄고 켤 수 있어요.",
-        "무전기를 들고 <b>V</b> 키를 누르고 있으면 멀리 있는 대원과도 대화할 수 있어요.",
+        "<b>V</b> 키를 누르고 있으면 멀리 있는 대원과도 대화할 수 있어요.",
         "괴물은 소리에 반응해요. 시끄러운 장치를 돌릴 때는 주변을 살피세요.",
         "흩어지면 위험해요. 서로의 위치를 자주 알려 주세요.",
+        "마이크 막대 옆 <b>목소리 거리</b>는 몬스터에게 들리는 범위예요. 캐비닛 안에서는 절반이에요.",
+        "<b>1번</b> 직업 장비를 들고 <b>R</b>을 길게 누르면 배터리로 충전해요. <b>2~4번</b>은 물건 칸이에요.",
     };
 
     public static LoadingScreen Instance { get; private set; }
@@ -93,6 +95,13 @@ public sealed class LoadingScreen : MonoBehaviour
     {
         if (Instance != null && Instance != this && Instance._showing) { Destroy(gameObject); return; }
         Instance = this;
+        // Migrate serialized scene tips as well as newly created defaults.
+        var currentTips = new System.Collections.Generic.List<string>(tips ?? new string[0]);
+        for (int i = 0; i < currentTips.Count; i++)
+            currentTips[i] = (currentTips[i] ?? "").Replace("권총에 달린 손전등", "헬멧 손전등").Replace("무전기를 들고 <b>V</b>", "<b>V</b>");
+        if (!currentTips.Exists(t => t.Contains("목소리 거리"))) currentTips.Add("마이크 막대 옆 목소리 거리는 몬스터에게 들리는 범위예요. 캐비닛 안에서는 절반이에요.");
+        if (!currentTips.Exists(t => t.Contains("배터리로 충전"))) currentTips.Add("1번 직업 장비를 들고 R을 길게 누르면 배터리로 충전해요. 2~4번은 물건 칸이에요.");
+        tips = currentTips.ToArray();
     }
 
     void OnDestroy()

@@ -208,7 +208,7 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
     void Update()
     {
         if (!IsSpawned) return;
-        if (IsServer) ServerUniqueCounts();
+        if (IsServer) { ServerRejoinHiding(); ServerUniqueCounts(); }
         if (IsOwner)
         {
             WriteState();

@@ -42,6 +42,8 @@ namespace VoidLast.Player
         int localCabinet = -1;            // 혼자 시험(네트워크 없음)일 때의 번호
         float serverEnteredAt, serverLeftAt = -10f;
         bool serverSealed;                // 방장: 다 들어가 몬스터에게서 숨겨졌는지
+        int restoreViewCabinet = -1;
+        float restoreViewUntil;
         int observed = -1;
         float observedAt;
 
@@ -113,6 +115,19 @@ namespace VoidLast.Player
         void Update()
         {
             if (net == null) net = GetComponent<FpsNetworkPlayer>();
+            if (restoreViewCabinet >= 0 && IsLocalOwner)
+            {
+                var restored = HideCabinet.Find(restoreViewCabinet);
+                if (restored != null && Cabinet == restoreViewCabinet)
+                {
+                    observed = Cabinet; observedAt = Time.time - EnterSeconds;
+                    anim = Anim.Hidden; animCabinet = restored; HideBody(true);
+                    look?.SetView(restored.Yaw, 0); look?.SetLimit(restored.Yaw, 35f, -22f, 14f);
+                    FpsInput.HideLock = true; restoreViewCabinet = -1;
+                }
+                else if (Time.unscaledTime < restoreViewUntil) return;
+                else { if (restored != null) Teleport(restored.OutsidePoint); restoreViewCabinet = -1; ReleaseLocal(); }
+            }
             int now = Cabinet;
             if (now != observed)
             {
@@ -141,6 +156,28 @@ namespace VoidLast.Player
             Notice(cabinet, true);
             Debug.Log("[Hide] " + name + " → 캐비닛 " + cabinetId + " (" + cabinet.name + ")");
             return true;
+        }
+
+        /// <summary>Server-only rejoin reservation: no new entry sound or learning reward.</summary>
+        public bool ServerRestoreCabinet(int cabinetId)
+        {
+            if (net == null) net = GetComponent<FpsNetworkPlayer>();
+            if (!IsServerSide || InCabinet || health == null || health.IsDead) return false;
+            var cabinet = HideCabinet.Find(cabinetId);
+            if (cabinet == null || !cabinet.isActiveAndEnabled || cabinet.gameObject.scene != gameObject.scene || OccupantOf(cabinetId) != null) return false;
+            SetCabinet(cabinetId); serverEnteredAt = Time.time - EnterSeconds; serverSealed = true;
+            return true;
+        }
+
+        public void ReceiveRejoinPosition(int cabinetId, Vector3 position)
+        {
+            if (net == null) net = GetComponent<FpsNetworkPlayer>();
+            if (!IsLocalOwner || health == null || health.IsDead) return;
+            Teleport(position);
+            restoreViewCabinet = cabinetId;
+            restoreViewUntil = Time.unscaledTime + 2f;
+            if (cabinetId < 0) ReleaseLocal();
+            else FpsInput.HideLock = true;
         }
 
         /// <summary>방장: 캐비닛에서 내보낸다. pulled = 몬스터가 열어 끌어냄</summary>

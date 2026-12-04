@@ -18,7 +18,9 @@ public sealed partial class FpsNetworkPlayer
     /// <summary>방장 전용: 숨은 캐비닛 번호를 바꾼다</summary>
     public void ServerSetHideCabinet(int id)
     {
-        if (IsServer && _hideCabinet.Value != id) _hideCabinet.Value = (short)id;
+        if (!IsServer) return;
+        if (_hideCabinet.Value != id) _hideCabinet.Value = (short)id;
+        Rejoin.ServerTrackHiding(this, id);
     }
 
     public void RequestHideEnter(int cabinetId) => HideEnterRpc((short)cabinetId);

@@ -120,10 +120,13 @@ namespace VoidLast.Player
             Changed?.Invoke(); ShowHotbar();
             return true;
         }
+        bool RetiredItem(FarmingItemKind item) => gameObject.scene.name.StartsWith("Stage2_Ship") &&
+            (item == FarmingItemKind.AmmoPack || item == FarmingItemKind.Syringe);
+
         public bool TryAdd(FarmingItemKind item)
         {
             if (IsNetworkProxy) return false;
-            if (!IsAlive || item == FarmingItemKind.None) return false;
+            if (!IsAlive || item == FarmingItemKind.None || RetiredItem(item)) return false;
             if (FarmingItems.IsHeavy(item) && HasHeavyItem) return false;   // 무거운 물건은 한 번에 하나만
             int empty = Array.IndexOf(items, FarmingItemKind.None);
             if (empty < 0) return false;
@@ -166,6 +169,7 @@ namespace VoidLast.Player
         {
             target = target == null ? health : target;
             var kind = ItemAt(SelectedIndex);
+            if (RetiredItem(kind)) return false;
             // 배터리는 손에 들고 쓰지 않는다: 직업 장비(1번)를 든 채 R 길게 (FpsBatteryCharge)
             if (kind == FarmingItemKind.Battery) return false;
             if (kind == FarmingItemKind.AmmoPack)

@@ -176,6 +176,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
     void Awake()
     {
         Instance = this;
+        EnsureBatteryReward();
         // 밸런스 설정: 충전 시간 × 인원 배율, 소음 반경·간격 (GameBalance)
         fuelSeconds *= GameBalance.HoldoutScale;
         pumpNoiseRadius = GameBalance.Current.holdoutNoiseRadius;
@@ -196,6 +197,20 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
         ApplyVisuals(State, true);
     }
 
+
+    // Older floor exports lost this serialized reference. Create the same inactive reward on every peer.
+    void EnsureBatteryReward()
+    {
+        if (batteryReward != null || intrusionLog == null) return;
+        var prefab = FarmingItems.PickupPrefab(FarmingItemKind.Battery);
+        if (prefab == null) return;
+        var reward = Instantiate(prefab, transform);
+        reward.name = "Battery Reward";
+        reward.transform.position = intrusionLog.transform.position + new Vector3(1.3f, 0f, -1f);
+        batteryReward = reward.GetComponent<FpsWorldPickup>();
+        var body = reward.GetComponent<Rigidbody>(); if (body != null) { body.isKinematic = true; body.useGravity = false; }
+        reward.gameObject.SetActive(false);
+    }
 
     void SetState(MissionState s)
     {
