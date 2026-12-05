@@ -51,7 +51,7 @@ public class LobbyPlayerSlot : MonoBehaviour
         string role = roleText.text;
         int cut = role.IndexOf("  ·  ", StringComparison.Ordinal);
         if (cut >= 0) role = role.Substring(0, cut);
-        roleText.text = role + "  ·  " + (string.IsNullOrEmpty(itemName) ? "<color=#8A949E>아이템 고르는 중</color>" : "<color=#7FD6F0>" + itemName + "</color>");
+        roleText.text = role + "  ·  " + (string.IsNullOrEmpty(itemName) ? "<color=#8A949E>직업 고르는 중</color>" : "<color=#7FD6F0>" + itemName + "</color>");
         roleText.richText = true;
     }
 

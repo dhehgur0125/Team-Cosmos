@@ -75,6 +75,47 @@ public class ItemDetector : MonoBehaviour
         public MissionInteractable device;
         public string label;
         public float startsAt, expiresAt;
+        public bool goal;          // 지금 할 일 (길 안내, 거리 제한 없음)
+        public bool fixedPoint;    // target 없이 point 위치 (계단·탑승 구역)
+        public Vector3 point;
+        public Vector3 Position => fixedPoint ? point : target.position;
+    }
+
+    [Header("길 안내 (스캐너)")]
+    [Tooltip("스캔하면 '지금 할 일' 쪽을 거리와 상관없이 가리키는 시간(초)")]
+    [Min(1f)] public float goalGuideSeconds = 10f;
+    [Tooltip("한 번에 가리키는 '지금 할 일' 최대 개수 (가까운 순)")]
+    [Min(1)] public int goalGuideMax = 3;
+    private GUIStyle goalStyle;
+    private static readonly Color GoalColor = new Color(1f, 0.82f, 0.3f);
+    private readonly List<MissionGoal> goalBuffer = new List<MissionGoal>();
+
+    /// <summary>
+    /// 길 안내: 층 임무가 알려 주는 '지금 할 일'(장치·필요한 물건·지킬 곳, 임무가 끝났으면 내려갈 계단)을
+    /// 가까운 순으로 몇 개 골라 화면에 노란 표시·화살표로 보여 준다 (내 화면만). 넣은 수
+    /// </summary>
+    public int ShowGoals()
+    {
+        var me = GetComponent<FpsHealth>();
+        FloorMission.CollectGoals(me, goalBuffer);
+        Vector3 from = transform.position;
+        goalBuffer.Sort((a, b) => (a.Position - from).sqrMagnitude.CompareTo((b.Position - from).sqrMagnitude));
+        missionMarkers.RemoveAll(m => m.goal);
+        int n = 0;
+        for (int i = 0; i < goalBuffer.Count && n < goalGuideMax; i++)
+        {
+            var g = goalBuffer[i];
+            // 같은 대상이 50m 안 일반 표시에도 있으면 그것은 지우고 길 안내로 (노란색)
+            if (g.target != null) missionMarkers.RemoveAll(m => !m.goal && m.target == g.target);
+            missionMarkers.Add(new MissionMarker
+            {
+                target = g.target, fixedPoint = g.target == null, point = g.point, goal = true,
+                label = "목표 · " + g.label, startsAt = Time.time + 0.3f, expiresAt = Time.time + 0.3f + goalGuideSeconds,
+            });
+            n++;
+        }
+        Debug.Log($"<color=cyan>[탐지기] 길 안내: 지금 할 일 {goalBuffer.Count}곳 중 {n}곳 표시</color>");
+        return n;
     }
     private readonly List<MissionMarker> missionMarkers = new List<MissionMarker>();
     private Camera markerCamera;
@@ -111,36 +152,42 @@ public class ItemDetector : MonoBehaviour
             markerStyle.alignment = TextAnchor.MiddleCenter;
             markerStyle.fontStyle = FontStyle.Bold;
             markerStyle.normal.textColor = new Color(0.35f, 1f, 1f);
+            goalStyle = new GUIStyle(markerStyle);
+            goalStyle.normal.textColor = GoalColor;
         }
         markerStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 14, 24);
+        goalStyle.fontSize = markerStyle.fontSize;
         for (int i = missionMarkers.Count - 1; i >= 0; i--)
         {
             var marker = missionMarkers[i];
             var pickup = marker.pickup;
-            if (marker.target == null || !marker.target.gameObject.activeInHierarchy || (pickup != null && pickup.IsClaimed) || (marker.container != null && !marker.container.CanScan) || Time.time > marker.expiresAt)
+            bool gone = marker.fixedPoint ? false : marker.target == null || !marker.target.gameObject.activeInHierarchy;
+            if (gone || (pickup != null && pickup.IsClaimed) || (marker.container != null && !marker.container.CanScan) || Time.time > marker.expiresAt)
             {
                 missionMarkers.RemoveAt(i);
                 continue;
             }
             if (Time.time < marker.startsAt) continue;
-            Vector3 point = markerCamera.WorldToViewportPoint(marker.target.position);
+            Vector3 world = marker.Position;
+            Vector3 point = markerCamera.WorldToViewportPoint(world);
+            var style = marker.goal ? goalStyle : markerStyle;
             string label = marker.label + "\n" +
-                Mathf.RoundToInt(Vector3.Distance(transform.position, marker.target.position)) + " m";
+                Mathf.RoundToInt(Vector3.Distance(transform.position, world)) + " m";
             // 화면 밖·뒤에 있으면 화면 가장자리에 그 방(목표)이 있는 쪽을 가리키는 화살표를 띄운다
             if (point.z <= 0f || point.x < 0f || point.x > 1f || point.y < 0f || point.y > 1f)
             {
-                DrawEdgeArrow(point, label);
+                DrawEdgeArrow(point, label, style, marker.goal ? GoalColor : new Color(0.35f, 1f, 1f));
                 continue;
             }
-            float width = 220f, height = markerStyle.fontSize * 2f + 16f;
+            float width = marker.goal ? 280f : 220f, height = style.fontSize * 2f + 16f;
             float x = Mathf.Clamp(point.x * Screen.width - width * 0.5f, 8f, Mathf.Max(8f, Screen.width - width - 8f));
             float y = Mathf.Clamp((1f - point.y) * Screen.height - height - 12f, 8f, Mathf.Max(8f, Screen.height - height - 8f));
-            GUI.Label(new Rect(x, y, width, height), label, markerStyle);
+            GUI.Label(new Rect(x, y, width, height), label, style);
         }
     }
 
     /// <summary>화면 밖 목표: 화면 가운데에서 목표 쪽으로 향하는 가장자리 위치에 화살표 + 이름·거리</summary>
-    private void DrawEdgeArrow(Vector3 viewport, string label)
+    private void DrawEdgeArrow(Vector3 viewport, string label, GUIStyle style, Color arrowColor)
     {
         Vector2 dir = new Vector2(viewport.x - 0.5f, viewport.y - 0.5f);
         if (viewport.z <= 0f) dir = -dir;   // 카메라 뒤쪽이면 투영이 뒤집힌다
@@ -157,17 +204,17 @@ public class ItemDetector : MonoBehaviour
         float arrowSize = Mathf.Clamp(Screen.height / 14f, 40f, 90f);
 
         // 이름·거리는 화살표 안쪽(화면 가운데 쪽)에, 화살표와 겹치지 않게 축마다 따로 밀어 넣는다
-        float width = 220f, height = markerStyle.fontSize * 2f + 16f;
+        float width = style == goalStyle ? 280f : 220f, height = style.fontSize * 2f + 16f;
         Vector2 labelCenter = pos - new Vector2(guiDir.x * (width * 0.5f + arrowSize * 0.6f), guiDir.y * (height * 0.5f + arrowSize * 0.6f));
         float x = Mathf.Clamp(labelCenter.x - width * 0.5f, 8f, Mathf.Max(8f, Screen.width - width - 8f));
         float y = Mathf.Clamp(labelCenter.y - height * 0.5f, 8f, Mathf.Max(8f, Screen.height - height - 8f));
-        GUI.Label(new Rect(x, y, width, height), label, markerStyle);
+        GUI.Label(new Rect(x, y, width, height), label, style);
 
         // 화살표: 방향(10° 단위)마다 삼각형 텍스처를 만들어 두고 그린다 (폰트·GUI 회전에 의존하지 않음)
         int bucket = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(guiDir.y, guiDir.x) * Mathf.Rad2Deg, 360f) / 10f) % 36;
         if (arrowTextures[bucket] == null) arrowTextures[bucket] = BuildArrowTexture(bucket * 10f);
         Color savedColor = GUI.color;
-        GUI.color = new Color(0.35f, 1f, 1f, 0.95f);
+        GUI.color = new Color(arrowColor.r, arrowColor.g, arrowColor.b, 0.95f);
         GUI.DrawTexture(new Rect(pos.x - arrowSize * 0.5f, pos.y - arrowSize * 0.5f, arrowSize, arrowSize), arrowTextures[bucket]);
         GUI.color = savedColor;
     }
@@ -307,6 +354,7 @@ private void Update()
         scannerUses = ScannerUsesRemaining - 1;
         Scan(GameBalance.Current.scanCooldown, 50f);
         RevealMonsters(transform.position);
+        ShowGoals();   // 길 안내: 지금 할 일 쪽 (거리 제한 없음)
         return true;
     }
 
@@ -355,7 +403,7 @@ private void Update()
             item.StartGlow(duration, delay);
             if (pickup!=null || container!=null || device!=null)
                 missionMarkers.Add(new MissionMarker { pickup=pickup, container=container, device=device, target=item.transform,
-                    label=container!=null ? "CRATE: "+FarmingItems.HudLabel(container.MissionReward.Item) : device!=null ? "MISSION: "+device.kind : FarmingItems.HudLabel(pickup.Item),
+                    label=container!=null ? "상자: "+FarmingItems.KoreanName(container.MissionReward.Item) : device!=null ? device.actionLabel : FarmingItems.KoreanName(pickup.Item),
                     startsAt=Time.time+delay, expiresAt=Time.time+delay+duration });
             found++;
         }

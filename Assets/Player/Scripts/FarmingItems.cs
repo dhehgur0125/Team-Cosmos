@@ -32,6 +32,27 @@ namespace VoidLast.Player
         public static bool IsMap(FarmingItemKind kind) => MapFloor(kind) > 0;
         public static bool CanLootOnFloor(FarmingItemKind kind, string sceneName)
             => !IsMap(kind) || sceneName == "Stage2_Ship_" + MapFloor(kind) + "f";
+        /// <summary>화면에 보이는 한글 이름 (줍기 안내·스캔 표시)</summary>
+        public static string KoreanName(FarmingItemKind kind)
+        {
+            switch (kind)
+            {
+                case FarmingItemKind.Syringe: return "주사기";
+                case FarmingItemKind.Radio: return "무전기";
+                case FarmingItemKind.Battery: return "배터리";
+                case FarmingItemKind.QuarantineCard: return "검역 카드";
+                case FarmingItemKind.Cutter: return "절단기";
+                case FarmingItemKind.PowerModule: return "전력 모듈";
+                case FarmingItemKind.FuelCoupler: return "연료 커플러";
+                case FarmingItemKind.Scanner: return "스캐너";
+                case FarmingItemKind.AdminCard: return "관리자 카드";
+                case FarmingItemKind.ToolKit: return "공구";
+                case FarmingItemKind.PowerCell: return "전력 셀";
+                case FarmingItemKind.AmmoPack: return "탄알집";
+                default: return IsMap(kind) ? "지도" : HudLabel(kind);
+            }
+        }
+
         public static string HudLabel(FarmingItemKind kind)
         {
             switch (kind)

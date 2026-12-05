@@ -316,24 +316,6 @@ namespace VoidLast.Player
             RefreshAmmo();
         }
 
-        static string KoreanName(FarmingItemKind kind)
-        {
-            switch (kind)
-            {
-                case FarmingItemKind.Syringe: return "주사기";
-                case FarmingItemKind.Radio: return "무전기";
-                case FarmingItemKind.Battery: return "배터리";
-                case FarmingItemKind.QuarantineCard: return "검역 카드";
-                case FarmingItemKind.Cutter: return "절단기";
-                case FarmingItemKind.PowerModule: return "전력 모듈";
-                case FarmingItemKind.FuelCoupler: return "연료 커플러";
-                case FarmingItemKind.Scanner: return "스캐너";
-                case FarmingItemKind.AdminCard: return "관리자 카드";
-                case FarmingItemKind.ToolKit: return "공구";
-                case FarmingItemKind.PowerCell: return "전력 셀";
-                case FarmingItemKind.AmmoPack: return "탄알집";
-                default: return FarmingItems.IsMap(kind) ? "지도" : FarmingItems.HudLabel(kind);
-            }
-        }
+        static string KoreanName(FarmingItemKind kind) => FarmingItems.KoreanName(kind);
     }
 }

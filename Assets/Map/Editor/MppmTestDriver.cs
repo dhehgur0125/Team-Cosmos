@@ -3,6 +3,8 @@
 // 임시 폴더의 명령 파일(%TEMP%/VL_MppmTest/cmd.txt)을 읽어 로비 참가·고유 아이템·준비·다시 참가 등을 대신 누르고,
 // 1초마다 상태(clone_status.txt)를 적는다. 가상 접속자(복제 프로젝트)에서만 동작한다.
 // 명령 파일이 없으면 아무것도 하지 않는다. 시험이 끝나면 이 파일은 지워도 된다.
+// 3인 시험(가상 접속자 2명): cmd.txt는 먼저 읽은 한 명만 실행한다. 한 명에게만 보내려면 cmd_<복제본 이름>.txt
+// (복제본 이름 = Library/VP/ 아래 폴더 이름, 예: mppm5e1e1022. 각자의 상태는 clone_status_<이름>.txt 첫 줄에도 적힘)
 #if UNITY_EDITOR
 using System;
 using System.IO;
@@ -25,6 +27,17 @@ namespace VoidLast.MapTools
         static readonly string StatusPath = Path.Combine(Dir, "clone_status.txt");
         static readonly string LogPath = Path.Combine(Dir, "clone_log.txt");
         static double _nextStatus;
+        /// <summary>이 가상 접속자의 복제본 폴더 이름 (Library/VP/<이름>/…)</summary>
+        static readonly string CloneId = CloneName();
+        static string CloneName()
+        {
+            string path = Application.dataPath.Replace('\\', '/');
+            int i = path.IndexOf("/Library/VP/", StringComparison.Ordinal);
+            if (i < 0) return "";
+            string rest = path.Substring(i + "/Library/VP/".Length);
+            int slash = rest.IndexOf('/');
+            return slash > 0 ? rest.Substring(0, slash) : rest;
+        }
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
         public static bool IsClone => Application.dataPath.Replace('\\', '/').Contains("/Library/VP/");
@@ -46,16 +59,24 @@ namespace VoidLast.MapTools
         static void Tick()
         {
             if (!Directory.Exists(Dir)) return;
-            if (File.Exists(CmdPath))
+            string own = Path.Combine(Dir, "cmd_" + CloneId + ".txt");
+            foreach (var path in new[] { own, CmdPath })
             {
+                if (!File.Exists(path)) continue;
                 string[] lines;
-                try { lines = File.ReadAllLines(CmdPath); File.Delete(CmdPath); } catch { return; }
+                try { lines = File.ReadAllLines(path); File.Delete(path); } catch { continue; }
                 foreach (var l in lines) if (!string.IsNullOrWhiteSpace(l)) Run(l.Trim());
             }
             if (EditorApplication.timeSinceStartup >= _nextStatus)
             {
                 _nextStatus = EditorApplication.timeSinceStartup + 1.0;
-                try { File.WriteAllText(StatusPath, Status()); } catch { }
+                try
+                {
+                    string status = "clone " + CloneId + "\n" + Status();
+                    File.WriteAllText(StatusPath, status);
+                    File.WriteAllText(Path.Combine(Dir, "clone_status_" + CloneId + ".txt"), status);
+                }
+                catch { }
             }
         }
 

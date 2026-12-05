@@ -26,6 +26,7 @@ public class LobbyManager : MonoBehaviour
     const string KeyHostName = "host";
     const string KeyState = "state";
     const string KeyUnique = "unique";   // 고른 고유 아이템 (UniqueItems.Code)
+    const string KeyJobs = "jobs";       // 방장이 정한 직업 주인 명단 "플레이어ID=직업코드;…" (먼저 고른 순서, 정원 안만)
     const string PrefsNickname = "VL_Nickname";
 
     [Header("설정")]
@@ -102,10 +103,18 @@ public class LobbyManager : MonoBehaviour
     // 고유 아이템 고르기 (대기방 오른쪽 아래 카드에 코드로 만든다)
     Button[] _uniqueButtons;
     TMP_Text[] _uniqueLabels;
-    readonly Dictionary<UniqueItemKind, List<string>> _uniqueOwners = new Dictionary<UniqueItemKind, List<string>>();   // 직업 → 고른 대원 (먼저 차지한 순서)
-    /// <summary>직업 자리를 차지한 대원들 (정원 안의 사람만)</summary>
+    readonly Dictionary<UniqueItemKind, List<string>> _uniqueOwners = new Dictionary<UniqueItemKind, List<string>>();   // 직업 → 고른 대원 (화면 표시용: 확정 + 아직 방장 확인 전)
+    readonly Dictionary<UniqueItemKind, List<string>> _confirmedOwners = new Dictionary<UniqueItemKind, List<string>>(); // 직업 → 방장이 확정한 주인
+    /// <summary>직업 자리를 차지한 대원들 (정원 안의 사람만, 화면 표시용)</summary>
     List<string> JobOwners(UniqueItemKind kind) => _uniqueOwners.TryGetValue(kind, out var l) ? l : null;
     bool JobFullFor(UniqueItemKind kind, string myId) { var l = JobOwners(kind); return l != null && !l.Contains(myId) && l.Count >= UniqueItems.Capacity(kind); }
+    /// <summary>방장이 확정한 명단으로 이 직업이 다른 대원들로 꽉 찼는지 (내 선택을 지울지 판단할 때만 씀)</summary>
+    bool ConfirmedFullFor(UniqueItemKind kind, string myId) { return _confirmedOwners.TryGetValue(kind, out var l) && !l.Contains(myId) && l.Count >= UniqueItems.Capacity(kind); }
+    bool IsConfirmedOwner(UniqueItemKind kind, string id) => _confirmedOwners.TryGetValue(kind, out var l) && l.Contains(id);
+    // 방장: 대원마다 지금 고른 직업과 그것을 처음 본 순서 → 먼저 누른 사람이 자리를 가진다
+    readonly Dictionary<string, (UniqueItemKind kind, int order)> _jobClaims = new Dictionary<string, (UniqueItemKind, int)>();
+    int _jobClaimCounter;
+    string _publishedJobs;
     /// <summary>게임을 시작할 수 있는 최소 인원 (개편: 2~4인)</summary>
     const int MinPlayersToStart = 2;
     bool _savingUnique;
@@ -273,6 +282,7 @@ public class LobbyManager : MonoBehaviour
     void Update()
     {
         if (_backToStart != null && _backToStart.activeSelf != mainPanel.activeSelf) _backToStart.SetActive(mainPanel.activeSelf);
+        if (_ongoingRoom != null && _session != null) HideOngoingRoom();   // 방에 들어간 뒤에는 예전 판 창을 덮어 두지 않음
         bool showRejoin = _hasTicket && _session == null && mainPanel.activeSelf;
         if (_rejoinButton != null && _rejoinButton.activeSelf != showRejoin) _rejoinButton.SetActive(showRejoin);
         if (_session == null && mainPanel.activeSelf && !_busy && Time.unscaledTime >= _nextListRefresh)
@@ -516,6 +526,11 @@ public class LobbyManager : MonoBehaviour
     void EnterRoom(ISession session)
     {
         _session = session;
+        _jobClaims.Clear(); _jobClaimCounter = 0; _publishedJobs = null;
+        // 새 방(대기방)에 들어왔으면 예전 판의 '진행 중인 게임' 창은 닫고, 다른 방의 다시 참가 표는 지운다 (그 게임을 떠난 것)
+        HideOngoingRoom();
+        if (Rejoin.TryLoadTicket(out var oldTicket) && oldTicket.sessionId != session.Id) { Rejoin.ClearTicket(); Debug.Log("[Lobby] 다른 방에 들어와 예전 판의 다시 참가 표를 지움"); }
+        _hasTicket = false;
         _uniqueSaveSession = null;
         _savingUnique = false;
         _pendingClearReady = false;
@@ -636,15 +651,7 @@ public class LobbyManager : MonoBehaviour
             return a.Joined.CompareTo(b.Joined);
         });
 
-        // 고유 아이템 주인: 같은 아이템을 둘이 동시에 골랐으면 방장 → 먼저 들어온 대원이 가진다
-        _uniqueOwners.Clear();
-        foreach (var p in players)
-        {
-            var kind = PlayerUnique(p);
-            if (kind == UniqueItemKind.None || UniqueItems.Capacity(kind) <= 0) continue;
-            if (!_uniqueOwners.TryGetValue(kind, out var list)) _uniqueOwners[kind] = list = new List<string>();
-            if (list.Count < UniqueItems.Capacity(kind)) list.Add(p.Id);   // 정원이 넘치면 방장 → 먼저 들어온 대원 순서로 자리를 가진다
-        }
+        BuildJobOwners(players);
 
         string myId = AuthenticationService.Instance.PlayerId;
         for (int i = 0; i < slots.Length; i++)
@@ -671,7 +678,7 @@ public class LobbyManager : MonoBehaviour
         if (me != null && !_savingUnique)
         {
             var mine = PlayerUnique(me);
-            if (mine != UniqueItemKind.None && (UniqueItems.Capacity(mine) <= 0 || JobFullFor(mine, myId)))
+            if (mine != UniqueItemKind.None && (UniqueItems.Capacity(mine) <= 0 || ConfirmedFullFor(mine, myId)))
             {
                 SetStatus($"'{UniqueItems.DisplayName(mine)}' 직업 자리가 이미 찼어요. 다른 직업을 골라 주세요.", true);
                 _ = SaveUniqueAsync(UniqueItemKind.None, true);
@@ -679,6 +686,88 @@ public class LobbyManager : MonoBehaviour
             else UniqueItems.LocalChoice = mine;
         }
         UpdateRoomButtons();
+    }
+
+    /// <summary>
+    /// 직업 주인 정하기. 정원 1명짜리 직업을 두 명이 거의 동시에 누르면, 예전엔 각자 PC가 '들어온 순서'로 따로 판정했는데
+    /// 참가자 PC는 다른 참가자의 들어온 시각을 몰라 서로 상대가 먼저라고 보고 둘 다 선택을 지울 수 있었다.
+    /// 이제 방장이 먼저 누른 사람(방장 PC에 먼저 도착한 선택)에게 자리를 주고 명단(KeyJobs)을 방 정보에 올린다.
+    /// 참가자는 그 명단에서 밀려났을 때만 자기 선택을 지운다.
+    /// </summary>
+    void BuildJobOwners(List<IReadOnlyPlayer> players)
+    {
+        _confirmedOwners.Clear();
+        if (_session.IsHost)
+        {
+            var present = new HashSet<string>();
+            foreach (var p in players)
+            {
+                present.Add(p.Id);
+                var kind = PlayerUnique(p);
+                if (kind == UniqueItemKind.None || UniqueItems.Capacity(kind) <= 0) { _jobClaims.Remove(p.Id); continue; }
+                if (!_jobClaims.TryGetValue(p.Id, out var c) || c.kind != kind) _jobClaims[p.Id] = (kind, ++_jobClaimCounter);
+            }
+            foreach (var id in new List<string>(_jobClaims.Keys)) if (!present.Contains(id)) _jobClaims.Remove(id);
+            var ordered = new List<KeyValuePair<string, (UniqueItemKind kind, int order)>>(_jobClaims);
+            ordered.Sort((a, b) => a.Value.order.CompareTo(b.Value.order));
+            var parts = new List<string>();
+            foreach (var c in ordered)
+            {
+                if (!_confirmedOwners.TryGetValue(c.Value.kind, out var list)) _confirmedOwners[c.Value.kind] = list = new List<string>();
+                if (list.Count >= UniqueItems.Capacity(c.Value.kind)) continue;
+                list.Add(c.Key);
+                parts.Add(c.Key + "=" + UniqueItems.Code(c.Value.kind));
+            }
+            PublishJobs(parts.Count > 0 ? string.Join(";", parts) : "-");
+        }
+        else if (_session.Properties != null && _session.Properties.TryGetValue(KeyJobs, out var jp) && !string.IsNullOrEmpty(jp.Value))
+        {
+            foreach (var part in jp.Value.Split(';'))
+            {
+                int eq = part.IndexOf('=');
+                if (eq <= 0) continue;
+                string id = part.Substring(0, eq);
+                var kind = UniqueItems.Parse(part.Substring(eq + 1));
+                var p = players.Find(x => x.Id == id);
+                if (kind == UniqueItemKind.None || p == null || PlayerUnique(p) != kind) continue;   // 그새 바꾸거나 나간 대원은 빼고
+                if (!_confirmedOwners.TryGetValue(kind, out var list)) _confirmedOwners[kind] = list = new List<string>();
+                if (list.Count < UniqueItems.Capacity(kind)) list.Add(id);
+            }
+        }
+
+        // 화면 표시: 확정된 주인 + 아직 방장이 확인하지 않은 선택 (정원 안에서)
+        _uniqueOwners.Clear();
+        foreach (var kv in _confirmedOwners) _uniqueOwners[kv.Key] = new List<string>(kv.Value);
+        foreach (var p in players)
+        {
+            var kind = PlayerUnique(p);
+            if (kind == UniqueItemKind.None || UniqueItems.Capacity(kind) <= 0) continue;
+            if (!_uniqueOwners.TryGetValue(kind, out var list)) _uniqueOwners[kind] = list = new List<string>();
+            if (!list.Contains(p.Id) && list.Count < UniqueItems.Capacity(kind)) list.Add(p.Id);
+        }
+    }
+
+    /// <summary>방장: 직업 주인 명단이 바뀌었으면 방 정보에 올린다</summary>
+    void PublishJobs(string value)
+    {
+        if (value == _publishedJobs || _session == null || !_session.IsHost) return;
+        _publishedJobs = value;
+        _ = SaveJobsAsync(_session, value);
+    }
+
+    async Task SaveJobsAsync(ISession session, string value)
+    {
+        try
+        {
+            var host = session.AsHost();
+            host.SetProperty(KeyJobs, new SessionProperty(value, VisibilityPropertyOptions.Member));
+            await host.SavePropertiesAsync();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Lobby] 직업 명단 저장 경고: " + e.Message);
+            if (_publishedJobs == value) _publishedJobs = null;   // 다음 새로 고침 때 다시 올림
+        }
     }
 
     bool AllGuestsReady(out int notReady)
@@ -703,7 +792,7 @@ public class LobbyManager : MonoBehaviour
         {
             readyButton.interactable = false;
             startButton.interactable = false;
-            startHintText.text = "선택을 저장하는 중… 다른 아이템으로 바꿀 수 있어요.";
+            startHintText.text = "선택을 저장하는 중… 다른 직업으로 바꿀 수 있어요.";
             return;
         }
 
@@ -736,12 +825,10 @@ public class LobbyManager : MonoBehaviour
     bool AllPickedUniqueItems(out int notPicked)
     {
         notPicked = 0;
-        var used = new Dictionary<UniqueItemKind, int>();
         foreach (var p in _session.Players)
         {
             var kind = PlayerUnique(p);
-            used.TryGetValue(kind, out int n); used[kind] = ++n;
-            if (kind == UniqueItemKind.None || n > UniqueItems.Capacity(kind)) notPicked++;
+            if (kind == UniqueItemKind.None || !IsConfirmedOwner(kind, p.Id)) notPicked++;   // 방장이 확정한 주인만
         }
         return notPicked == 0;
     }
@@ -853,7 +940,7 @@ public class LobbyManager : MonoBehaviour
     /// </summary>
     void ShowOngoingRoom()
     {
-        if (_busy || _session != null) return;
+        if (_busy || _session != null || !mainPanel.activeSelf) return;   // 방 목록 화면에서만 (이미 방에 들어와 있으면 띄우지 않음)
         if (!Rejoin.TryLoadTicket(out var t)) { _hasTicket = false; HideOngoingRoom(); return; }
         HideOngoingRoom();
 
@@ -898,6 +985,13 @@ public class LobbyManager : MonoBehaviour
             SetStatus("방에서 나왔어요. 다른 방을 만들거나 목록에서 들어갈 수 있어요.");
         });
         Line(leave, 64);
+        var close = UiKit.NewButton(win.transform, "닫기 (방 목록·코드로 다른 방 들어가기)", 22, () =>
+        {
+            HideOngoingRoom();
+            SetStatus("나중에 오른쪽 위 '진행 중인 게임 대기실'에서 다시 열 수 있어요. 다른 방에 들어가면 이 게임에는 다시 참가할 수 없어요.");
+        });
+        UiKit.SetColor(close, LobbyStyle.ButtonDark);
+        Line(close, 54);
         var note = UiKit.NewText(win.transform, "방에서 나가면 이 게임에는 다시 들어갈 수 없어요.\n게임을 껐다 켜도 나온 뒤 3시간 안에는 이 창에서 다시 참가할 수 있어요.", 18, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Line(note, 56);
     }

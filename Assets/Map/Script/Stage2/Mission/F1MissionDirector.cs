@@ -27,7 +27,7 @@ using VoidLast.Player;
 /// 장치·문·몬스터 배치는 메뉴 Tools/VOID LAST/Multiplayer/6d Build F1 Mission (F1MissionSetup).
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
+public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorMissionGoals
 {
     public enum Phase : byte { Prepare = 0, Launch = 1, Escaped = 3, Failed = 4, Missed = 5 }
     public enum Ambush : byte { None = 0, Stairs = 1, Hatch = 2 }
@@ -149,6 +149,22 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission
     /// <summary>1층에는 내려갈 층이 없다</summary>
     public bool ExitUnlocked => false;
     public bool IsInLockedArea(Vector3 point) => false;
+
+    /// <summary>스캐너 길 안내: 준비 중엔 할 수 있는 장치, 발사 시퀀스 중엔 탈출선 해치(배터리 필요) → 탑승 구역</summary>
+    public void CollectGoals(FpsHealth me, List<MissionGoal> goals)
+    {
+        var s = State;
+        if (Running(s))
+        {
+            if (s.hatchOpen) { goals.Add(new MissionGoal { point = boardZone.center, label = "탈출선 탑승" }); return; }
+            FloorMission.AddDevices(this, goals, d => d.kind == MissionInteractable.Kind.ShipHatch, "탈출선 해치 (배터리)");
+            var inv = me != null ? me.GetComponent<FpsInventory>() : null;
+            if (inv == null || !inv.HasItem(FarmingItemKind.Battery)) FloorMission.AddPickups(this, goals, FarmingItemKind.Battery, "배터리 (해치용)");
+            return;
+        }
+        if (s.phase != (byte)Phase.Prepare) return;
+        FloorMission.AddDevices(this, goals, d => Available(d, s, me, out _));
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { Instance = null; }

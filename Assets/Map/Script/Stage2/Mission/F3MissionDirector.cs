@@ -27,7 +27,7 @@ using VoidLast.Player;
 /// 장치·문·차단기 배치는 메뉴 Tools/VOID LAST/Multiplayer/6c Build F3 Mission (F3MissionSetup).
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
+public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorMissionGoals
 {
     public enum Phase : byte { Objectives = 0, Exit = 1, Failed = 2 }
 
@@ -206,6 +206,22 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission
     bool IsTransmitDevice(MissionInteractable d) => d != null && d == TransmitPoint && (d.kind == MissionInteractable.Kind.FinalTransmit || transmitConsole == null);
 
     public bool ExitUnlocked => State.phase == (byte)Phase.Exit;
+
+    /// <summary>스캐너 길 안내: 지금 쓸 수 있는 장치 (감시 지도·이미 본 상태 화면은 뺌), 없으면 지켜야 할 곳</summary>
+    public void CollectGoals(FpsHealth me, List<MissionGoal> goals)
+    {
+        var s = State;
+        if (s.phase != (byte)Phase.Objectives) return;
+        FloorMission.AddDevices(this, goals, d =>
+        {
+            if (d.kind == MissionInteractable.Kind.MonsterMonitor) return IsTransmitDevice(d) && TransmitReady(s);
+            if (d.kind == MissionInteractable.Kind.BridgeStatus) return s.bridgeOpen && !s.statusChecked;
+            return Available(d, s, out _);
+        });
+        if (goals.Count > 0) return;
+        if (s.download == 1) FloorMission.AddDevices(this, goals, d => d.kind == MissionInteractable.Kind.RouteDownload, "항로 데이터 전송 지키기");
+        else if (s.transmit == 1) FloorMission.AddDevices(this, goals, IsTransmitDevice, "최종 전송 · 버티기");
+    }
 
     public bool IsInLockedArea(Vector3 point)
     {

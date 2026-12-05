@@ -25,7 +25,7 @@ using VoidLast.Player;
 /// 장치·물건·몬스터 배치는 메뉴 Tools/VOID LAST/Multiplayer/6e Build F4 Mission (F4MissionSetup).
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
+public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorMissionGoals
 {
     public enum Phase : byte { Objectives = 0, Exit = 1, Failed = 2 }
 
@@ -109,6 +109,28 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission
     bool Fueled(MissionState s) => s.cells >= cellsNeeded && All(s.valves, ValveMask);
 
     public bool ExitUnlocked => State.phase == (byte)Phase.Exit;
+
+    /// <summary>스캐너 길 안내: 지금 쓸 수 있는 장치, 없으면 필요한 물건(전력 셀·공구) 또는 지켜야 할 발전기</summary>
+    public void CollectGoals(FpsHealth me, List<MissionGoal> goals)
+    {
+        var s = State;
+        if (s.phase != (byte)Phase.Objectives) return;
+        foreach (var d in FindObjectsByType<MissionInteractable>(FindObjectsSortMode.None))
+            if (d != null && d.isActiveAndEnabled && d.gameObject.scene == gameObject.scene && Available(d, s, me, out var label, out _))
+                goals.Add(new MissionGoal { target = d.transform, label = label });
+        void NeedItem(FarmingItemKind kind, string label) { if (FloorMission.AddPickups(this, goals, kind, label) == 0) FloorMission.AddCarriers(me, goals, kind, label); }
+        // 전력 셀과 냉각 밸브는 순서가 없다 → 밸브가 남아 있어도 셀이 모자라면 셀도 가리킨다 (화면에는 가까운 것 몇 개만)
+        var inv = me != null ? me.GetComponent<FpsInventory>() : null;
+        if (goals.Count > 0)
+        {
+            if (s.generator == 0 && !s.genBroken && s.cells < cellsNeeded && (inv == null || !inv.HasItem(FarmingItemKind.PowerCell)))
+                FloorMission.AddPickups(this, goals, FarmingItemKind.PowerCell, "전력 셀 줍기 (" + s.cells + "/" + cellsNeeded + ")");
+            return;
+        }
+        if (s.genBroken) NeedItem(FarmingItemKind.ToolKit, "공구 줍기 (발전기 수리)");
+        else if (s.generator == 0 && s.cells < cellsNeeded) NeedItem(FarmingItemKind.PowerCell, "전력 셀 줍기 (" + s.cells + "/" + cellsNeeded + ")");
+        else if (s.generator == 1) FloorMission.AddDevices(this, goals, d => d.kind == MissionInteractable.Kind.Generator, "발전기 지키기");
+    }
     public bool IsInLockedArea(Vector3 point) => false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

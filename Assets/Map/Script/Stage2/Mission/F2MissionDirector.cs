@@ -32,7 +32,7 @@ using UnityEngine.InputSystem;
 /// 오프라인(씬을 바로 실행): 같은 규칙을 이 컴퓨터에서 그대로 진행한다.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
+public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission, IFloorMissionGoals
 {
     public enum Phase : byte { Objectives = 0, Rally = 1, Cleared = 2, Failed = 3 }
 
@@ -169,6 +169,21 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission
     public bool IsInLockedArea(Vector3 point) => !State.lockdownLifted && lockedArea.Contains(point);
     /// <summary>탈출 준비가 끝나 계단으로 내려갈 수 있는지</summary>
     public bool ExitUnlocked => State.phase == (byte)Phase.Rally || State.phase == (byte)Phase.Cleared;
+
+    /// <summary>스캐너 길 안내: 지금 쓸 수 있는 장치, 없으면 다음에 필요한 물건 (기록 보기는 선택이라 뺌)</summary>
+    public void CollectGoals(FpsHealth me, List<MissionGoal> goals)
+    {
+        var s = State;
+        if (s.phase != (byte)Phase.Objectives) return;
+        FloorMission.AddDevices(this, goals, d => d.kind != MissionInteractable.Kind.IntrusionLog && Available(d, s, me, out _));
+        if (goals.Count > 0) return;
+        void NeedItem(FarmingItemKind kind, string label) { if (FloorMission.AddPickups(this, goals, kind, label) == 0) FloorMission.AddCarriers(me, goals, kind, label); }
+        if (!s.lockdownLifted) NeedItem(FarmingItemKind.QuarantineCard, "검역 카드 줍기");
+        else if (s.module == 0) NeedItem(FarmingItemKind.Cutter, "절단기 줍기");
+        else if (s.module == 1) NeedItem(FarmingItemKind.PowerModule, "전력 모듈 → 화물 리프트");
+        else if (s.fuel == 0) NeedItem(FarmingItemKind.FuelCoupler, "연료 커플러 줍기");
+        else if (s.fuel == 1) FloorMission.AddDevices(this, goals, d => d.kind == MissionInteractable.Kind.FuelPump, "연료 공급 지키기");
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { Instance = null; FloorCleared = null; }
