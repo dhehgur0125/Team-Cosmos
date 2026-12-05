@@ -471,7 +471,6 @@ namespace VoidLast.MapTools
             var integration = GameObject.Find("VOID_LAST_Integration_Test");
             if (integration == null) throw new InvalidOperationException("VOID_LAST_Integration_Test not found");
             var offlinePlayer = integration.GetComponentsInChildren<FpsHealth>(true).Select(h => h.gameObject).FirstOrDefault(g => g.GetComponent<FpsNetworkPlayer>() == null);
-            var prototypeVoice = integration.GetComponentInChildren<StandaloneRadioTest>(true)?.gameObject;
 
             var old = GameObject.Find(MultiRootName);
             if (old != null) Object.DestroyImmediate(old);
@@ -518,7 +517,7 @@ namespace VoidLast.MapTools
 
             var bootGo = new GameObject("Stage2 Network Bootstrap"); bootGo.transform.SetParent(root.transform, false);
             var boot = bootGo.AddComponent<Stage2NetworkBootstrap>();
-            boot.offlineOnly = new[] { offlinePlayer, prototypeVoice }.Where(g => g != null).ToArray();
+            boot.offlineOnly = new[] { offlinePlayer }.Where(g => g != null).ToArray();
             boot.onlineOnly = new[] { voiceGo };
             log.Add("bootstrap offlineOnly=" + string.Join(",", boot.offlineOnly.Select(g => g.name)));
 

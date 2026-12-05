@@ -90,7 +90,7 @@ public sealed class Floor5Intro : MonoBehaviour
     {
         string K(GameAction a) => "[" + GameKeys.Label(a) + "]";
         _hud.BeginObjectives();
-        _hud.Raw("목표 — 1층 격납고의 탈출선까지 내려가기 · <color=#9FB3C2>5층에는 몬스터가 없어요. 천천히 익혀 두세요</color>");
+        _hud.Raw("목표 — 1층 격납고의 탈출선까지 내려가기 · <color=#9FB3C2>5층에는 몬스터가 없습니다. 천천히 익혀 두십시오</color>");
         _hud.Line(_light, K(GameAction.Flashlight) + " 손전등 켜기");
         _hud.Line(_radio, K(GameAction.Radio) + "를 누르고 무전으로 말해 보기");
         _hud.Raw("오른쪽 위 마이크 막대 = 지금 내 목소리가 몬스터에게 들리는 거리");
@@ -169,7 +169,7 @@ public sealed class Floor5Intro : MonoBehaviour
     void OnLearned(int index)
     {
         if (index < 0 || index >= MonsterNotes.Total) return;
-        _hud.Toast("<color=#7DD3FC>자료 추가</color>  " + MonsterNotes.All[index].monster + " 메모 · ESC 메뉴 → 자료에서 다시 볼 수 있어요  (" + MonsterNotes.Count + "/" + MonsterNotes.Total + ")");
+        _hud.Toast("<color=#7DD3FC>자료 추가</color>  " + MonsterNotes.All[index].monster + " 메모 · ESC 메뉴 → 자료에서 다시 볼 수 있습니다  (" + MonsterNotes.Count + "/" + MonsterNotes.Total + ")");
     }
 
     // ------------------------------------------------------------------ 캐비닛 혼잣말 (자막만, 한 판에 한 번)

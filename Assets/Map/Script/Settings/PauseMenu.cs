@@ -83,7 +83,7 @@ public sealed class PauseMenu : MonoBehaviour
         Size(UiKit.NewButton(list, "자료  " + MonsterNotes.Count + "/" + MonsterNotes.Total, 28, OpenNotes).transform, 76);
         var exit = UiKit.NewButton(list, "게임 종료", 28, () => { _panel.SetActive(false); _confirm.SetActive(true); });
         Size(exit.transform, 76);
-        var note = UiKit.NewText(list, "멀티플레이 중에는 메뉴를 열어도 게임이 멈추지 않아요.", 19, LobbyStyle.TextDim, TextAlignmentOptions.Center);
+        var note = UiKit.NewText(list, "멀티플레이 중에는 메뉴를 열어도 게임이 멈추지 않습니다.", 19, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Size(note.rectTransform, 40);
 
         // 게임 종료 = 프로그램을 끄지 않고 대기실로 (참가자는 나중에 다시 참가할 수 있음)
@@ -91,12 +91,12 @@ public sealed class PauseMenu : MonoBehaviour
         bool online = Stage2NetworkBootstrap.IsOnline;
         bool host = online && nm.IsServer;
         _confirm = BuildPanel("Confirm Exit", 640, out var c);
-        var q = UiKit.NewText(c, host || !online ? "게임을 끝낼까요?" : "게임에서 나갈까요?", 34, LobbyStyle.Text, TextAlignmentOptions.Center);
+        var q = UiKit.NewText(c, host || !online ? "게임을 끝내시겠습니까?" : "게임에서 나가시겠습니까?", 34, LobbyStyle.Text, TextAlignmentOptions.Center);
         q.fontStyle = FontStyles.Bold;
         Size(q.rectTransform, 60);
-        string message = !online ? "대기실로 돌아가요."
-            : host ? "방장이 게임을 끝내면 모든 대원이\n함께 대기실로 돌아가요."
-            : "대기실로 이동해요. 대기실에서 게임에\n다시 참가하거나 방에서 나갈 수 있어요.\n가지고 있던 물건은 그 자리에 떨어져요.";
+        string message = !online ? "대기실로 돌아갑니다."
+            : host ? "방장이 게임을 끝내면 모든 대원이\n함께 대기실로 돌아갑니다."
+            : "대기실로 이동합니다. 대기실에서 게임에\n다시 참가하거나 방에서 나갈 수 있습니다.\n가지고 있던 물건은 그 자리에 떨어집니다.";
         var warn = UiKit.NewText(c, message, 22, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Size(warn.rectTransform, online && !host ? 110 : 76);
         var quit = UiKit.NewButton(c, host || !online ? "끝내기" : "나가기", 28, () => ExitToRoom(online, host));
@@ -150,7 +150,7 @@ public sealed class PauseMenu : MonoBehaviour
         }
         if (FpsNetworkPlayer.Local != null) Rejoin.SaveCarry(FpsNetworkPlayer.Local.gameObject);   // 탄약·손전등
         Rejoin.RefreshTicketTime();   // 로비에 가면 이 표로 "진행 중인 게임" 대기실 창이 뜬다
-        if (boot != null) _ = boot.ReturnToLobbyAsync("게임에서 나와 대기실로 왔어요.");
+        if (boot != null) _ = boot.ReturnToLobbyAsync("게임에서 나와 대기실로 왔습니다.");
         else SceneManager.LoadScene("Lobby");
         _exiting = false;
     }
@@ -175,7 +175,7 @@ public sealed class PauseMenu : MonoBehaviour
         if (status != Unity.Netcode.SceneEventProgressStatus.Started)
         {
             if (boot == null) boot = FindAnyObjectByType<Stage2NetworkBootstrap>();
-            if (boot != null) _ = boot.ReturnToLobbyAsync("게임을 끝냈어요. 대원들을 대기실로 옮기지 못해 방을 닫았어요.");
+            if (boot != null) _ = boot.ReturnToLobbyAsync("게임을 끝냈습니다. 대원들을 대기실로 옮기지 못해 방을 닫았습니다.");
         }
         _exiting = false;
     }
@@ -190,7 +190,7 @@ public sealed class PauseMenu : MonoBehaviour
         var title = UiKit.NewText(list, "자료 · 몬스터 정보", 36, LobbyStyle.Text, TextAlignmentOptions.Center);
         title.fontStyle = FontStyles.Bold;
         Size(title.rectTransform, 56);
-        var sub = UiKit.NewText(list, "5층 연구원 메모 " + MonsterNotes.Total + "장 · 한 명이 읽으면 모두의 자료에 들어가요", 19, LobbyStyle.TextDim, TextAlignmentOptions.Center);
+        var sub = UiKit.NewText(list, "5층 연구원 메모 " + MonsterNotes.Total + "장 · 한 명이 읽으면 모두의 자료에 들어갑니다", 19, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Size(sub.rectTransform, 52);
         for (int i = 0; i < MonsterNotes.Total; i++)
         {

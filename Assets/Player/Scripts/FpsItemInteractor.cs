@@ -41,7 +41,7 @@ namespace VoidLast.Player
             if(inventory.IsFull)
             {
                 containerHold=0;
-                if(pressed)LootFeedback.Show("인벤토리가 가득 찼습니다. 칸을 비우고 다시 시도해 주세요.");
+                if(pressed)LootFeedback.Show("인벤토리가 가득 찼습니다. 칸을 비우고 다시 시도해 주십시오.");
                 return;
             }
             if(!ContainerTarget.seedReady){containerHold=0;return;}

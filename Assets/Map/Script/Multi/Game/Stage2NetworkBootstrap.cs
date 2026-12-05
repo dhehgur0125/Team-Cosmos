@@ -80,7 +80,7 @@ public sealed class Stage2NetworkBootstrap : MonoBehaviour
         if (reason == Rejoin.RoomClosedReason || reason == Rejoin.GameInProgressReason)
             Rejoin.ClearTicket();         // 방장이 방을 닫음 / 이미 다른 게임이 진행 중 → 다시 들어갈 곳이 없다
         else Rejoin.RefreshTicketTime();  // 연결이 끊김 → 대기실 창에서 다시 참가할 수 있게
-        _ = ReturnToLobbyAsync(!string.IsNullOrEmpty(reason) ? reason : "방장과의 연결이 끊어졌어요. 대기실에서 다시 참가할 수 있어요.");
+        _ = ReturnToLobbyAsync(!string.IsNullOrEmpty(reason) ? reason : "방장과의 연결이 끊어졌습니다. 대기실에서 다시 참가할 수 있습니다.");
     }
 
     /// <summary>참가자: 끊김 알림 없이 네트워크가 멈춘 경우에도 로비로 (화면이 게임 안에 멈춰 있지 않게)</summary>
@@ -99,7 +99,7 @@ public sealed class Stage2NetworkBootstrap : MonoBehaviour
     {
         if (_leaving || _quitting) return;
         Debug.LogWarning("[Stage2] 방장 네트워크가 멈춤 → 로비로");
-        _ = ReturnToLobbyAsync("인터넷 연결이 끊어져 게임이 끝났어요.");
+        _ = ReturnToLobbyAsync("인터넷 연결이 끊어져 게임이 끝났습니다.");
     }
 
     /// <summary>방장: 방을 닫기 전에 참가자들에게 "방이 닫혔다"고 알리고 끊는다 (참가자 PC의 다시 참가 표가 지워지도록)</summary>

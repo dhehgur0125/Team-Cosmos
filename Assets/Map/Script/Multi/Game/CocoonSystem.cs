@@ -368,8 +368,8 @@ public sealed class CocoonSystem : NetworkBehaviour
         if (!_seen.Add(entry.playerId)) return;
         var local = FpsNetworkPlayer.Local;
         if (local != null && local.NetworkObjectId == entry.playerId) Toast("고치에 갇혔습니다 · 동료가 구출할 때까지 관전합니다");
-        else if (HoldToRescue) Toast("<color=#FCA5A5>" + entry.nickname + "</color> 대원이 고치에 갇혔습니다 · 찾아서 고치 앞에서 " + GameKeys.Label(GameAction.Interact) + "를 " + Mathf.RoundToInt(rescueHoldSeconds) + "초 눌러 구출하세요");
-        else Toast("<color=#FCA5A5>" + entry.nickname + "</color> 대원이 고치에 갇혔습니다 · 스캔으로 찾아 총 " + shotsToRescue + "발로 구출하세요");
+        else if (HoldToRescue) Toast("<color=#FCA5A5>" + entry.nickname + "</color> 대원이 고치에 갇혔습니다 · 찾아서 고치 앞에서 " + GameKeys.Label(GameAction.Interact) + "를 " + Mathf.RoundToInt(rescueHoldSeconds) + "초 눌러 구출하십시오");
+        else Toast("<color=#FCA5A5>" + entry.nickname + "</color> 대원이 고치에 갇혔습니다 · 스캔으로 찾아 총 " + shotsToRescue + "발로 구출하십시오");
     }
 
     // ================================================================== 안내

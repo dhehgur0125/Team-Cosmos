@@ -90,7 +90,7 @@ public sealed class MonsterNoteView : MonoBehaviour
         Section(paper.transform, "대응법", n.counter);
         Rule(paper.transform);
         string foot = inGame
-            ? "[" + GameKeys.Label(GameAction.Interact) + "] 또는 [ESC] 닫기  ·  모든 대원의 ESC 메뉴 '자료'에 들어갔어요"
+            ? "[" + GameKeys.Label(GameAction.Interact) + "] 또는 [ESC] 닫기  ·  모든 대원의 ESC 메뉴 '자료'에 들어갔습니다"
             : "5층에서 찾은 연구원 메모";
         Line(paper.transform, foot, 16, InkDim, 24, FontStyles.Normal).alignment = TextAlignmentOptions.Center;
         return r;

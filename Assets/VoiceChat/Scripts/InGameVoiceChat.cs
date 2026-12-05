@@ -496,8 +496,8 @@ public sealed class InGameVoiceChat : MonoBehaviour
 
         if (_dead)
         {
-            if (!_voice.IsInChannel(_voice.DeadChannel)) SetHud("사망자 대화 연결 중...", "죽은 대원끼리만 대화할 수 있어요", new Color(0.99f, 0.88f, 0.28f));
-            else SetHud("사망자 대화", "내 목소리는 죽은 대원끼리만 들려요 · 관전 중인 대원의 목소리가 들려요", new Color(0.75f, 0.68f, 1f));
+            if (!_voice.IsInChannel(_voice.DeadChannel)) SetHud("사망자 대화 연결 중...", "죽은 대원끼리만 대화할 수 있습니다", new Color(0.99f, 0.88f, 0.28f));
+            else SetHud("사망자 대화", "내 목소리는 죽은 대원끼리만 들립니다 · 관전 중인 대원의 목소리가 들립니다", new Color(0.75f, 0.68f, 1f));
             var dead = new List<string>();
             _voice.GetSpeakers(_voice.DeadChannel, _speakers);
             foreach (var id in _speakers) dead.Add(NameOf(id));
@@ -508,15 +508,15 @@ public sealed class InGameVoiceChat : MonoBehaviour
             return;
         }
         if (_voice.State == VoiceChatService.Status.Error && !_voice.IsInChannel(_voice.NearChannel))
-            SetHud("음성 다시 연결 중...", string.IsNullOrEmpty(_voice.LastError) ? "연결이 끊겨 잠시 뒤 자동으로 다시 들어가요" : "연결 실패: " + _voice.LastError, new Color(0.94f, 0.27f, 0.27f));
+            SetHud("음성 다시 연결 중...", string.IsNullOrEmpty(_voice.LastError) ? "연결이 끊겨 잠시 뒤 자동으로 다시 들어갑니다" : "연결 실패: " + _voice.LastError, new Color(0.94f, 0.27f, 0.27f));
         else if (!_voice.IsInChannel(_voice.NearChannel))
             SetHud("음성 연결 중...", "Vivox 채널에 들어가는 중", new Color(0.99f, 0.88f, 0.28f));
         else if (_transmitting)
-            SetHud("무전 송신 중", "무전기를 가진 대원 + 바로 옆(" + radioVoiceNearDistance.ToString("0.#") + "m) 대원에게 들려요", new Color(0.99f, 0.65f, 0.65f));
+            SetHud("무전 송신 중", "무전기를 가진 대원 + 바로 옆(" + radioVoiceNearDistance.ToString("0.#") + "m) 대원에게 들립니다", new Color(0.99f, 0.65f, 0.65f));
         else if (hasRadio)
             SetHud("근거리 대화", _voice.IsInChannel(_voice.RadioChannel) ? "무전기 보유 · V를 누르는 동안 무전 (무전기를 가진 대원 + 바로 옆 대원에게 들림)" : "무전 채널에 연결하는 중...", new Color(0.43f, 0.91f, 0.72f));
         else
-            SetHud("근거리 대화", "가까이 있는 대원에게만 들려요 · 무전기를 받으면 멀리서도 대화", new Color(0.43f, 0.91f, 0.72f));
+            SetHud("근거리 대화", "가까이 있는 대원에게만 들립니다 · 무전기를 받으면 멀리서도 대화", new Color(0.43f, 0.91f, 0.72f));
 
         // 말하는 사람 표시
         var parts = new List<string>();

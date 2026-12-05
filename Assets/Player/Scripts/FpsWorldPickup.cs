@@ -55,7 +55,7 @@ namespace VoidLast.Player
         {
             if (claimed || inventory == null || inventory.IsNetworkProxy || !inventory.IsAlive) return false;
             if (dropped && (Time.time < availableAt || inventory == dropper && !dropperLeftRange)) return false;
-            if (inventory.IsFull) { LootFeedback.Show("인벤토리가 가득 찼습니다. 칸을 비우고 다시 상호작용해 주세요."); return false; }
+            if (inventory.IsFull) { LootFeedback.Show("인벤토리가 가득 찼습니다. 칸을 비우고 다시 상호작용해 주십시오."); return false; }
             if (!inventory.TryAdd(item)) return false;
             claimed = true;
             Collected?.Invoke(this, inventory);

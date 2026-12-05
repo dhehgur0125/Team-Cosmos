@@ -28822,10 +28822,10 @@ MonoBehaviour:
     \u2014 <color=#FCA5A5>\uC7A0\uAE40</color>\n\n\uBCF4\uC870 \uC6B0\uC8FC\uC120\uC744
     \uB744\uC6B0\uB824\uBA74 <b>\uD56D\uB85C \uB370\uC774\uD130</b>\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.\n\xB7
     \uB370\uC774\uD130 \uBCF4\uAD00\uC2E4\uC5D0\uC11C \uD56D\uB85C \uB370\uC774\uD130
-    \uC804\uC1A1\uC744 \uC2DC\uC791\uD558\uC138\uC694 (\uC57D 2\uBD84 \xB7 \uCC28\uB2E8\uAE30\uAC00
-    \uB0B4\uB824\uAC00\uBA74 \uB2E4\uC2DC \uC62C\uB9AC\uC138\uC694)\n\xB7 \uC911\uC559
-    \uAD00\uC81C\uC2E4 \uCF58\uC194\uC5D0\uC11C 1\uCE35\uC73C\uB85C \uCD5C\uC885
-    \uC804\uC1A1\uD558\uBA74 \uACA9\uB0A9\uACE0 \uC7A0\uAE08\uC774 \uD480\uB9BD\uB2C8\uB2E4"
+    \uC804\uC1A1\uC744 \uC2DC\uC791\uD558\uC2ED\uC2DC\uC624 (\uC57D 2\uBD84 \xB7
+    \uCC28\uB2E8\uAE30\uAC00 \uB0B4\uB824\uAC00\uBA74 \uB2E4\uC2DC \uC62C\uB9AC\uC2ED\uC2DC\uC624)\n\xB7
+    \uC911\uC559 \uAD00\uC81C\uC2E4 \uCF58\uC194\uC5D0\uC11C 1\uCE35\uC73C\uB85C
+    \uCD5C\uC885 \uC804\uC1A1\uD558\uBA74 \uACA9\uB0A9\uACE0 \uC7A0\uAE08\uC774 \uD480\uB9BD\uB2C8\uB2E4"
 --- !u!1 &197636382
 GameObject:
   m_ObjectHideFlags: 0
@@ -40292,7 +40292,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Stage2NetworkBootstrap
   offlineOnly:
   - {fileID: 989346332}
-  - {fileID: 2065680827}
   onlineOnly:
   - {fileID: 1254953173}
   lobbySceneName: Lobby
@@ -160713,6 +160712,8 @@ MonoBehaviour:
   missionScanRadius: 30
   missionHeightTolerance: 4
   missionGlowDuration: 8
+  goalGuideSeconds: 10
+  goalGuideMax: 3
   monsterGlowColor: {r: 1.6, g: 0.18, b: 0.12, a: 1}
 --- !u!1 &990125106
 GameObject:
@@ -306141,83 +306142,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.4, y: 4, z: 5.5}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!1 &2065680827
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2065680828}
-  - component: {fileID: 2065680830}
-  - component: {fileID: 2065680829}
-  m_Layer: 0
-  m_Name: VoiceChat - Existing Vivox Prototype
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2065680828
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2065680827}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2141806000}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2065680829
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2065680827}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 396fca02204bcfb49bf010e374d6eec0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StandaloneRadioTest
-  proximityChannel: Test_3D_Room
-  radioChannel: Test_2D_Radio
-  dummyPlayerTransform: {fileID: 989346331}
-  normalVoiceRadius: 10
-  radioVoiceRadius: 30
-  monsterLayer:
-    serializedVersion: 2
-    m_Bits: 0
-  placeHudTopRight: 1
---- !u!114 &2065680830
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2065680827}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: b3ee9ea833668a444b737bd62ba9a98a, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: 98afcbbe14e8b944484d276830068f1c, type: 3}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1920
-  m_WorldSpaceHeight: 1080
-  m_PivotReferenceSize: 0
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
 --- !u!1 &2065964161
 GameObject:
   m_ObjectHideFlags: 0
@@ -313440,7 +313364,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 989346331}
-  - {fileID: 2065680828}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2142456501

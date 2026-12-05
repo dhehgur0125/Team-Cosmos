@@ -22,7 +22,7 @@ namespace VoidLast.Player
             bool visible=interactor!=null&&interactor.isActiveAndEnabled&&inventory!=null&&!inventory.IsNetworkProxy&&inventory.IsAlive&&interactor.ContainerTarget!=null&&!FpsInput.Blocked&&!PauseMenu.IsOpen&&!LoadingScreen.IsShowing;
             root.SetActive(visible);if(!visible)return;
             string key="["+GameKeys.Label(GameAction.Interact)+"] ";
-            string text=inventory.IsFull?"인벤토리가 가득 찼어요   칸을 비우고 다시 시도해 주세요":!interactor.ContainerTarget.seedReady?"상자 정보 맞추는 중…":interactor.ContainerHoldCompleted?"수색 완료   "+key.Trim()+" 키를 놓아 주세요":key+"길게 눌러 상자 수색   "+interactor.ContainerSearchSeconds.ToString("0.0")+"초";
+            string text=inventory.IsFull?"인벤토리가 가득 찼습니다   칸을 비우고 다시 시도해 주십시오":!interactor.ContainerTarget.seedReady?"상자 정보 맞추는 중…":interactor.ContainerHoldCompleted?"수색 완료   "+key.Trim()+" 키를 놓아 주십시오":key+"길게 눌러 상자 수색   "+interactor.ContainerSearchSeconds.ToString("0.0")+"초";
             prompt.Set(text,interactor.ContainerSearchProgress);
         }
         void OnDisable() { if(root!=null)root.SetActive(false); }

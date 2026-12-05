@@ -39418,7 +39418,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Stage2NetworkBootstrap
   offlineOnly:
   - {fileID: 989346332}
-  - {fileID: 2065680827}
   onlineOnly:
   - {fileID: 1254953173}
   lobbySceneName: Lobby
@@ -139406,6 +139405,8 @@ MonoBehaviour:
   missionScanRadius: 50
   missionHeightTolerance: 4
   missionGlowDuration: 8
+  goalGuideSeconds: 10
+  goalGuideMax: 3
   monsterGlowColor: {r: 1.6, g: 0.18, b: 0.12, a: 1}
 --- !u!1 &989753375
 GameObject:
@@ -168727,9 +168728,9 @@ MonoBehaviour:
       \uCC3E\uAE30"
     dialogue: "\uACA9\uB0A9\uACE0\uB85C \uB0B4\uB824\uAC00\uB824\uBA74 \uC804\uB825\uACFC
       \uC5F0\uB8CC\uBD80\uD130 \uD655\uBCF4\uD574\uC57C \uD574. \uD654\uBB3C \uBD84\uB958\uC2E4\uC5D0
-      \uB0A8\uC740 \uAC80\uC5ED \uCE74\uB4DC\uB97C \uCC3E\uC544\uBCF4\uC790. \uAC10\uC9C0\uAE30\uAC00
-      \uC788\uB2E4\uBA74 30m \uC548\uC758 \uC784\uBB34 \uBB3C\uAC74\uC744 \uD655\uC778\uD560
-      \uC218 \uC788\uC5B4."
+      \uB0A8\uC740 \uAC80\uC5ED \uCE74\uB4DC\uB97C \uCC3E\uC544\uBCF4\uC790. \uC2A4\uCE90\uB108\uB85C
+      \uC2A4\uCE94\uD558\uBA74 \uB2E4\uC74C \uBAA9\uD45C \uBC29\uD5A5\uACFC \uC8FC\uBCC0
+      \uC784\uBB34 \uBB3C\uAC74\uC744 \uD655\uC778\uD560 \uC218 \uC788\uC5B4."
   - objective: "\uAC80\uC5ED \uAD00\uC81C\uC2E4 \uCF58\uC194\uC5D0\uC11C \uBD09\uC1C4
       \uD574\uC81C"
     dialogue: "\uAC80\uC5ED \uCE74\uB4DC\uB97C \uD655\uBCF4\uD588\uC5B4. \uAC80\uC5ED
@@ -168754,7 +168755,7 @@ MonoBehaviour:
     dialogue: "\uC804\uB825 \uBAA8\uB4C8\uC744 \uB0B4\uB824\uBCF4\uB0C8\uC5B4. \uC774\uC81C
       \uC5F0\uB8CC \uBC30\uAD00\uC744 \uC5F0\uACB0\uD560 \uCEE4\uD50C\uB7EC\uAC00
       \uD544\uC694\uD574. \uC774\uBC88\uC5D0 \uB193\uC778 \uC704\uCE58\uB97C \uC218\uC0C9\uD558\uC790.
-      \uAC10\uC9C0\uAE30 \uC18C\uB9AC\uC5D0\uB3C4 \uBAAC\uC2A4\uD130\uAC00 \uBC18\uC751\uD558\uB2C8
+      \uC2A4\uCE90\uB108 \uC18C\uB9AC\uC5D0\uB3C4 \uBAAC\uC2A4\uD130\uAC00 \uBC18\uC751\uD558\uB2C8
       \uC870\uC2EC\uD574."
   - objective: "\uC5F0\uB8CC \uACF5\uAE09\uC2E4 \uD38C\uD504\uC5D0 \uCEE4\uD50C\uB7EC
       \uC5F0\uACB0"
@@ -277695,83 +277696,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2063498005}
   m_Mesh: {fileID: 4300000, guid: 5c501b91a6a2fa74cbb26fc15dc21b10, type: 2}
---- !u!1 &2065680827
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2065680828}
-  - component: {fileID: 2065680830}
-  - component: {fileID: 2065680829}
-  m_Layer: 0
-  m_Name: VoiceChat - Existing Vivox Prototype
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2065680828
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2065680827}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2141806000}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2065680829
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2065680827}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 396fca02204bcfb49bf010e374d6eec0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StandaloneRadioTest
-  proximityChannel: Test_3D_Room
-  radioChannel: Test_2D_Radio
-  dummyPlayerTransform: {fileID: 989346331}
-  normalVoiceRadius: 10
-  radioVoiceRadius: 30
-  monsterLayer:
-    serializedVersion: 2
-    m_Bits: 0
-  placeHudTopRight: 1
---- !u!114 &2065680830
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2065680827}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: b3ee9ea833668a444b737bd62ba9a98a, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: 98afcbbe14e8b944484d276830068f1c, type: 3}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1920
-  m_WorldSpaceHeight: 1080
-  m_PivotReferenceSize: 0
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
 --- !u!1 &2066062214
 GameObject:
   m_ObjectHideFlags: 0
@@ -287512,7 +287436,6 @@ Transform:
   - {fileID: 1493047541}
   - {fileID: 106790408}
   - {fileID: 13374505}
-  - {fileID: 2065680828}
   - {fileID: 1006917201}
   - {fileID: 1549329508}
   m_Father: {fileID: 0}

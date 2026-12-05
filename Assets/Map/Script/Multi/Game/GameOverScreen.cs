@@ -183,7 +183,7 @@ public sealed class GameOverScreen : MonoBehaviour
         _stepStart = Time.unscaledTime;   // 한 번만
         Rejoin.ClearTicket();   // 게임은 끝났다 → 로비에 "진행 중인 게임" 창이 뜨지 않게
         var boot = FindFirstObjectByType<Stage2NetworkBootstrap>();
-        if (boot != null) _ = boot.ReturnToLobbyAsync("게임 오버 · 대기실로 돌아가지 못해 방에서 나왔어요.");
+        if (boot != null) _ = boot.ReturnToLobbyAsync("게임 오버 · 대기실로 돌아가지 못해 방에서 나왔습니다.");
         else SceneManager.LoadScene(lobbySceneName);
     }
 
@@ -234,7 +234,7 @@ public sealed class GameOverScreen : MonoBehaviour
         var tl = Img(root, "TitleLine", titleColor);
         _titleLine = tl.rectTransform;
         Place(_titleLine, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(0, 3));
-        var msg = Txt(root, "Message", _escape ? "탈출선이 출발했어요" : _message ?? "모든 대원이 사망했어요", 38, LobbyStyle.Text, TextAlignmentOptions.Center, FontStyles.Normal);
+        var msg = Txt(root, "Message", _escape ? "탈출선이 출발했습니다" : _message ?? "모든 대원이 사망했습니다", 38, LobbyStyle.Text, TextAlignmentOptions.Center, FontStyles.Normal);
         Place(msg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1200, 56));
         string crewText = _crew.Count > 0 ? (_escape ? "탈출한 대원  " : "대원  ") + string.Join("  ·  ", _crew) : "";
         if (_escape && _left.Count > 0) crewText += "      <color=#E0443A>남겨진 대원  " + string.Join("  ·  ", _left) + "</color>";

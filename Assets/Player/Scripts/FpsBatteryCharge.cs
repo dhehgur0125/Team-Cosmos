@@ -48,12 +48,12 @@ namespace VoidLast.Player
             if (!held) { elapsed = 0f; return; }
             if (inventory.Batteries <= 0)
             {
-                if (input.Reload) LootFeedback.Show("배터리가 없어요. 맵에서 배터리를 찾아 주세요.");
+                if (input.Reload) LootFeedback.Show("배터리가 없습니다. 맵에서 배터리를 찾아 주십시오.");
                 elapsed = 0f; return;
             }
             if (!FpsBattery.CanRecharge(gameObject))
             {
-                if (input.Reload) LootFeedback.Show("장비가 이미 가득 충전돼 있어요.");
+                if (input.Reload) LootFeedback.Show("장비가 이미 가득 충전돼 있습니다.");
                 elapsed = 0f; return;
             }
             elapsed += Time.deltaTime;
@@ -61,11 +61,11 @@ namespace VoidLast.Player
             elapsed = 0f;
             bool online = FpsBattery.UsesNetwork(gameObject);
             uint id = ++requestId;
-            if (!FpsBattery.Recharge(gameObject, id)) { LootFeedback.Show("충전하지 못했어요."); return; }
+            if (!FpsBattery.Recharge(gameObject, id)) { LootFeedback.Show("충전하지 못했습니다."); return; }
             if (online) { pending = true; pendingSince = Time.realtimeSinceStartup; return; }
             inventory.ConsumeBattery();
             PlayLog.ItemUsed(inventory, FarmingItemKind.Battery);
-            LootFeedback.Show("배터리로 장비를 충전했어요.");
+            LootFeedback.Show("배터리로 장비를 충전했습니다.");
             Charged?.Invoke(gameObject);
         }
 
@@ -75,7 +75,7 @@ namespace VoidLast.Player
             if (!pending || id != requestId) return;
             pending = false;
             if (success) { inventory.ConsumeBattery(); PlayLog.ItemUsed(inventory, FarmingItemKind.Battery); Charged?.Invoke(gameObject); }
-            LootFeedback.Show(success ? "배터리로 장비를 충전했어요." : "충전하지 못했어요. 배터리는 그대로예요.");
+            LootFeedback.Show(success ? "배터리로 장비를 충전했습니다." : "충전하지 못했습니다. 배터리는 그대로입니다.");
         }
     }
 }

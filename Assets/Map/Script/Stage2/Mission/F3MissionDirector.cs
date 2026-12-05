@@ -160,7 +160,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         "선내 생체 반응 — <color=#FCA5A5>여러 곳에서 감지</color>\n" +
         "1층 보조 우주선 격납고 — <color=#FCA5A5>잠김</color>\n\n" +
         "보조 우주선을 띄우려면 <b>항로 데이터</b>가 필요합니다.\n" +
-        "· 데이터 보관실에서 항로 데이터 전송을 시작하세요 (약 2분 · 차단기가 내려가면 다시 올리세요)\n" +
+        "· 데이터 보관실에서 항로 데이터 전송을 시작하십시오 (약 2분 · 차단기가 내려가면 다시 올리십시오)\n" +
         "· 중앙 관제실 콘솔에서 1층으로 최종 전송하면 격납고 잠금이 풀립니다";
 
     public static F3MissionDirector Instance { get; private set; }
@@ -615,19 +615,19 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 if (!objectives) { reason = ""; return false; }
                 return true;
             case MissionInteractable.Kind.SecurityDoor:
-                reason = allOn ? "" : Need + "잠김</color> · 서버 관리실의 서버를 모두 다시 켜야 열려요  (" + Count(s.servers) + " / " + ServerCount + ")";
+                reason = allOn ? "" : Need + "잠김</color> · 서버 관리실의 서버를 모두 다시 켜야 열립니다  (" + Count(s.servers) + " / " + ServerCount + ")";
                 return false;
             case MissionInteractable.Kind.BridgeDoor:
                 if (s.bridgeOpen || !objectives) { reason = ""; return false; }
-                if (!allOn) { reason = Need + "레버에 전력이 없어요</color> · 서버 관리실의 서버를 먼저 모두 켜세요"; return false; }
+                if (!allOn) { reason = Need + "레버에 전력이 없습니다</color> · 서버 관리실의 서버를 먼저 모두 켜십시오"; return false; }
                 return true;
             case MissionInteractable.Kind.BridgeStatus:
                 return true;   // 몇 번이든 다시 볼 수 있음
             case MissionInteractable.Kind.RouteDownload:
                 if (s.download == 1) { reason = "항로 데이터 전송 중  " + Mathf.RoundToInt(s.downloadProgress * 100) + "%" + (s.breaker != 0 ? "  " + Need + "차단기 내려감</color>" : ""); return false; }
                 if (s.download == 2) { reason = "항로 데이터 준비 완료 · 중앙 관제실 콘솔에서 최종 전송"; return false; }
-                if (!allOn) { reason = Need + "단말이 꺼져 있어요</color> · 서버 관리실의 서버를 먼저 켜세요"; return false; }
-                if (!s.statusChecked) { reason = Need + "먼저 함교에서 함선 상태를 확인하세요</color>"; return false; }
+                if (!allOn) { reason = Need + "단말이 꺼져 있습니다</color> · 서버 관리실의 서버를 먼저 켜십시오"; return false; }
+                if (!s.statusChecked) { reason = Need + "먼저 함교에서 함선 상태를 확인하십시오</color>"; return false; }
                 if (!objectives) { reason = ""; return false; }
                 return true;
             case MissionInteractable.Kind.Breaker:
@@ -635,13 +635,13 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 reason = s.download == 1 ? "차단기 정상" : "";
                 return false;
             case MissionInteractable.Kind.MonsterMonitor:
-                if (!allOn) { reason = Need + "화면이 꺼져 있어요</color> · 서버 관리실의 서버를 먼저 켜세요"; return false; }
+                if (!allOn) { reason = Need + "화면이 꺼져 있습니다</color> · 서버 관리실의 서버를 먼저 켜십시오"; return false; }
                 return true;   // 지도 보기 (최종 전송 콘솔이 따로 없으면 최종 전송도)
             case MissionInteractable.Kind.FinalTransmit:
-                if (!allOn) { reason = Need + "콘솔이 꺼져 있어요</color> · 서버 관리실의 서버를 먼저 켜세요"; return false; }
-                if (s.transmit == 1) { reason = Need + "최종 전송 중 · 경보 " + s.clock + "초</color> · 버티세요"; return false; }
+                if (!allOn) { reason = Need + "콘솔이 꺼져 있습니다</color> · 서버 관리실의 서버를 먼저 켜십시오"; return false; }
+                if (s.transmit == 1) { reason = Need + "최종 전송 중 · 경보 " + s.clock + "초</color> · 버티십시오"; return false; }
                 if (s.sent || !objectives) { reason = "전송 완료 · B 계단으로!"; return false; }
-                if (s.download != 2) { reason = "최종 전송 콘솔 · " + Need + "항로 데이터 전송이 끝나야 쓸 수 있어요</color>"; return false; }
+                if (s.download != 2) { reason = "최종 전송 콘솔 · " + Need + "항로 데이터 전송이 끝나야 쓸 수 있습니다</color>"; return false; }
                 return true;
         }
         reason = "";
@@ -697,7 +697,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             progress = Mathf.Clamp01(s.leverProgress / (leverSeconds * 2f));
             string solo = LivingCrew() <= 1 && latched == 0 ? "   <color=#E9E6DF80>혼자면 " + soloLatchSeconds.ToString("0.#") + "초 당겨 레버를 고정</color>" : "";
             prompt = held
-                ? "레버 당기는 중 · 레버 " + Count(on) + " / 2" + (Count(on) < 2 ? "  " + Need + "반대쪽 문 레버도 함께 당겨야 해요</color>" : "  그대로 버티세요")
+                ? "레버 당기는 중 · 레버 " + Count(on) + " / 2" + (Count(on) < 2 ? "  " + Need + "반대쪽 문 레버도 함께 당겨야 합니다</color>" : "  그대로 버티십시오")
                 : key + "누르고 있기 · 함교 문 레버 (두 문을 동시에 " + leverSeconds.ToString("0") + "초)" + (latched != 0 ? "  · 한쪽 고정됨" : "") + solo;
         }
         else
@@ -999,32 +999,32 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 if ((newly & (1 << i)) != 0 && servers[i] != null) PlayAt(servers[i].transform.position, _clankClip);
             if (AllOn(s, mask) && !AllOn(_shown, mask))
             {
-                _hud.Toast("서버 재시작 완료 · <b>보안실</b> 문이 열리고 감시 화면이 켜졌습니다 · <b>함교 문 레버 두 개</b>를 동시에 당기세요");
+                _hud.Toast("서버 재시작 완료 · <b>보안실</b> 문이 열리고 감시 화면이 켜졌습니다 · <b>함교 문 레버 두 개</b>를 동시에 당기십시오");
                 if (securityDoors != null) foreach (var d in securityDoors) if (d != null && d.leaf != null) PlayAt(d.leaf.position, _clankClip);
             }
             else if (s.servers == 0)
-                _hud.Toast("<color=#FCA5A5>시간 초과 · 켜 둔 서버가 다시 꺼졌습니다</color> · 첫 서버부터 " + serverWindowSeconds.ToString("0") + "초 안에 모두 켜세요");
+                _hud.Toast("<color=#FCA5A5>시간 초과 · 켜 둔 서버가 다시 꺼졌습니다</color> · 첫 서버부터 " + serverWindowSeconds.ToString("0") + "초 안에 모두 켜십시오");
             else if (_shown.servers == 0)
-                _hud.Toast("서버 재시작  " + Count(s.servers) + " / " + ServerCount + " · <color=#FCA5A5>" + serverWindowSeconds.ToString("0") + "초 안에 나머지도 켜세요!</color> 서버 소리가 퍼집니다");
+                _hud.Toast("서버 재시작  " + Count(s.servers) + " / " + ServerCount + " · <color=#FCA5A5>" + serverWindowSeconds.ToString("0") + "초 안에 나머지도 켜십시오!</color> 서버 소리가 퍼집니다");
             else _hud.Toast("서버 재시작  " + Count(s.servers) + " / " + ServerCount + " · <color=#FCA5A5>서버 소리가 퍼집니다!</color>");
         }
         if ((s.levers & 12) != 0 && (_shown.levers & 12) == 0)
-            _hud.Toast("레버 하나 고정 · 이제 반대쪽 문 레버를 " + leverSeconds.ToString("0") + "초 당기세요");
+            _hud.Toast("레버 하나 고정 · 이제 반대쪽 문 레버를 " + leverSeconds.ToString("0") + "초 당기십시오");
         if (!_shown.bridgeOpen && s.bridgeOpen)
         {
-            _hud.Toast("레버 동시 작동 · 함교 문이 열렸습니다 · 안에서 <b>함선 상태</b>를 확인하세요");
+            _hud.Toast("레버 동시 작동 · 함교 문이 열렸습니다 · 안에서 <b>함선 상태</b>를 확인하십시오");
             if (bridgeDoors != null) foreach (var d in bridgeDoors) if (d != null && d.leaf != null) PlayAt(d.leaf.position, _clankClip);
         }
         if (!_shown.statusChecked && s.statusChecked)
         {
             if (!_statusShownOnce) ShowStatus();
-            _hud.Toast("함선 상태 확인 · <b>데이터 보관실</b>에서 항로 데이터 전송을 시작하세요");
+            _hud.Toast("함선 상태 확인 · <b>데이터 보관실</b>에서 항로 데이터 전송을 시작하십시오");
         }
         if (_shown.download == 0 && s.download == 1)
-            _hud.Toast("항로 데이터 전송 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> · 차단기가 내려가면 <b>보안실 감시 화면</b>에서 찾아 무전으로 알려 주세요");
+            _hud.Toast("항로 데이터 전송 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> · 차단기가 내려가면 <b>보안실 감시 화면</b>에서 찾아 무전으로 알려 주십시오");
         if (s.breaker != 0 && s.breaker != _shown.breaker)
         {
-            _hud.Toast("<color=#FCA5A5>차단기가 내려갔습니다! 전송 멈춤</color> · 보안실 감시 화면에서 위치 확인 · " + breakerRestoreSeconds.ToString("0") + "초 안에 올리세요");
+            _hud.Toast("<color=#FCA5A5>차단기가 내려갔습니다! 전송 멈춤</color> · 보안실 감시 화면에서 위치 확인 · " + breakerRestoreSeconds.ToString("0") + "초 안에 올리십시오");
             int i = s.breaker - 1;
             if (i < BreakerCount && breakers[i] != null) PlayAt(breakers[i].transform.position, _sparkClip, 0.9f);
         }
@@ -1033,12 +1033,12 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         else if (_shown.breaker != 0 && s.breaker == 0 && s.download == 1)
             _hud.Toast("차단기 복구 · 전송 재개");
         if (_shown.download == 1 && s.download == 2)
-            _hud.Toast("항로 데이터 준비 완료 · <b>중앙 관제실 콘솔</b>에서 최종 전송하세요 · <color=#FCA5A5>경보가 울립니다</color>");
+            _hud.Toast("항로 데이터 준비 완료 · <b>중앙 관제실 콘솔</b>에서 최종 전송하십시오 · <color=#FCA5A5>경보가 울립니다</color>");
         if (_shown.transmit == 0 && s.transmit == 1)
-            _hud.Banner("최종 전송 중", "경보! 몬스터가 몰려옵니다 · " + alarmSeconds.ToString("0") + "초 버티세요", MissionHud.Red);
+            _hud.Banner("최종 전송 중", "경보! 몬스터가 몰려옵니다 · " + alarmSeconds.ToString("0") + "초 버티십시오", MissionHud.Red);
         if (_shown.transmit < 2 && s.transmit == 2)
         {
-            _hud.Banner("B 계단으로!", "전송 완료 · B 계단 문이 열렸습니다 · 뛰세요!", MissionHud.Amber);
+            _hud.Banner("B 계단으로!", "전송 완료 · B 계단 문이 열렸습니다 · 뛰십시오!", MissionHud.Amber);
             PlayAt(StairDoorPosition(), _clankClip);
         }
         if (_shown.transmit == 2 && s.clock > 0 && _shown.clock == 0)
@@ -1073,7 +1073,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             else _hud.Line(true, "항로 데이터 전송 완료");
         }
         if (s.download == 2)
-            _hud.Line(s.sent, "중앙 관제실 콘솔에서 최종 전송" + (s.transmit == 1 ? "  <color=#FCA5A5>경보 " + s.clock + "초 · 버티세요</color>" : ""));
+            _hud.Line(s.sent, "중앙 관제실 콘솔에서 최종 전송" + (s.transmit == 1 ? "  <color=#FCA5A5>경보 " + s.clock + "초 · 버티십시오</color>" : ""));
         if (allOn && s.phase == (byte)Phase.Objectives) _hud.Raw("<color=#7FA7B8>◇</color> <color=#9FB3C2>보안실 감시 화면에서 몬스터·대원·차단기 위치 확인 가능 (무전으로 지시)</color>");
         if (s.phase == (byte)Phase.Exit)
             _hud.Raw("<color=#FCD34D>▶</color> <b>B 계단으로 뛰어 들어가기</b>" + (s.clock > 0 ? "  <color=#FCA5A5>문 닫히기까지 " + s.clock + "초</color>" : "  · 모두 들어가면 문이 닫힙니다"));

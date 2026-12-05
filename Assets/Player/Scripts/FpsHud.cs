@@ -175,7 +175,7 @@ namespace VoidLast.Player
                     progress = inventory.UseProgress;
                 }
                 else if (interactor.ContainerTarget == null && interactor.Target != null)
-                    context = inventory.IsFull ? "인벤토리가 가득 찼어요   2~4번 칸을 비우고 다시 주우세요"
+                    context = inventory.IsFull ? "인벤토리가 가득 찼습니다   2~4번 칸을 비우고 다시 주우십시오"
                         : "[" + GameKeys.Label(GameAction.Interact) + "] 줍기 · " + KoreanName(interactor.Target.Item);
                 else if (inventory.HeldKind == FarmingItemKind.Battery)
                     context = "1번 장비를 들고 [" + GameKeys.Label(GameAction.Reload) + "] 길게 = 배터리로 충전";

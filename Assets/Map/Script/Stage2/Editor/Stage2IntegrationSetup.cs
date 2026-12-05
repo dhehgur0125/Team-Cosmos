@@ -87,12 +87,6 @@ namespace VoidLast.Integration.Editor
                 PrefabUtility.RecordPrefabInstancePropertyModifications(pickup.transform);
             }
 
-            var voiceObject = new GameObject("VoiceChat - Existing Vivox Prototype"); voiceObject.transform.SetParent(root.transform, false);
-            var document = voiceObject.AddComponent<UIDocument>();
-            document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/VoiceChat/UI/RadioPanelSettings.asset");
-            document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/VoiceChat/UI/RadioHUD.uxml");
-            var voice = voiceObject.AddComponent<StandaloneRadioTest>(); voice.dummyPlayerTransform = player.transform; voice.placeHudTopRight = true;
-            if (document.panelSettings == null || document.visualTreeAsset == null) throw new InvalidOperationException("Voice UI references missing.");
             Physics.SyncTransforms();
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
             Selection.activeGameObject = player;

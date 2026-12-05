@@ -25,7 +25,7 @@ namespace VoidLast.Integration.Editor
         static IEnumerator checks;
         static StringBuilder report;
         static int frame;
-        static bool background, suppressedVoice;
+        static bool background;
         public static string Progress { get; private set; }
         static Stage2IntegrationValidation() => EditorApplication.playModeStateChanged += Changed;
         [MenuItem("VOID LAST/Integration/2 - Validate Stage2 Play Mode (No Voice Transmission)")]
@@ -41,8 +41,6 @@ namespace VoidLast.Integration.Editor
         static void Prepare()
         {
             if (!SessionState.GetBool(Pending, false)) return;
-            suppressedVoice = false;
-            foreach (var voice in Object.FindObjectsByType<StandaloneRadioTest>()) { voice.enabled = false; suppressedVoice = true; }
             var player = Object.FindAnyObjectByType<FpsHealth>();
             if (player == null) return;
             player.GetComponent<FpsInput>().enabled = false;
@@ -119,16 +117,12 @@ namespace VoidLast.Integration.Editor
         static IEnumerator Checks()
         {
             Check(Application.isPlaying && SceneManager.GetActiveScene().path == Stage2IntegrationSetup.ScenePath, "Stage2_Ship opened in actual Play Mode");
-            Check(suppressedVoice && Object.FindAnyObjectByType<StandaloneRadioTest>() != null && !Object.FindAnyObjectByType<StandaloneRadioTest>().enabled, "Automated run suppressed Vivox Start before login/microphone transmission");
             var player = Object.FindAnyObjectByType<FpsHealth>().gameObject;
             var hp = player.GetComponent<FpsHealth>(); var motor = player.GetComponent<FpsMotor>(); var camera = player.GetComponentInChildren<Camera>();
             var start = player.transform.position;
             Check(Object.FindObjectsByType<FpsHealth>().Length == 1 && Object.FindObjectsByType<Camera>().Count(c => c.enabled) == 1 && Object.FindObjectsByType<AudioListener>().Count(a => a.enabled) == 1, "One FPS player, one active camera and one AudioListener");
             Check(Object.FindObjectsByType<MouseLook>().Length == 0 && Object.FindObjectsByType<PlayerMovement>().Length == 0 && Object.FindObjectsByType<Flashlight>().Length == 0, "No duplicate test movement/look scripts or F-key flashlight on integration player");
             Check(Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>().Length <= 1, "No duplicate EventSystem");
-            var voice = Object.FindAnyObjectByType<StandaloneRadioTest>(); var doc = voice.GetComponent<UIDocument>();
-            Check(voice.dummyPlayerTransform == player.transform && doc.panelSettings != null && doc.visualTreeAsset != null && voice.placeHudTopRight, "Existing VoiceChat transform, PanelSettings, UXML and separate HUD placement are connected");
-            var tree = doc.visualTreeAsset.CloneTree(); Check(tree.Q<Label>("StatusLabel") != null && tree.Q<VisualElement>("MicMeter") != null && tree.Query<Label>().ToList().Any(l => l.text == "V"), "Voice UI loads and displays approved V radio key");
 
             var eyed = Object.FindAnyObjectByType<EyedMonsterAI>(); var blind = Object.FindAnyObjectByType<BlindMonsterAI>(); var small = Object.FindAnyObjectByType<SmallMonsterAI>();
             Check(eyed != null && blind != null && small != null && Object.FindObjectsByType<MonsterHealth>().Length == 3, "All three original monster types exist once");

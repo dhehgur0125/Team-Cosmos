@@ -66,7 +66,7 @@ namespace VoidLast.Player
                     if (target != null) TryStartUse(target);
                 }
             }
-            if (IsUsing && Moving) { CancelUse(); LootFeedback.Show("치료 중에 움직여서 취소됐어요."); }
+            if (IsUsing && Moving) { CancelUse(); LootFeedback.Show("치료 중에 움직여서 취소되었습니다."); }
             if (!Online) TickUse(Time.deltaTime);
         }
         public bool CanTreat(FpsHealth target)

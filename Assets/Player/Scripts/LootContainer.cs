@@ -40,12 +40,12 @@ namespace VoidLast.Player
         public bool TrySearch(FpsInventory inventory)
         {
             if (inventory == null || inventory.IsNetworkProxy || !inventory.IsAlive) return false;
-            if (!seedReady) { LootFeedback.Show("상자 정보를 동기화하고 있습니다. 잠시 후 다시 시도해 주세요."); return false; }
-            if (inventory.IsFull) { LootFeedback.Show("인벤토리가 가득 찼습니다. 칸을 비우고 다시 상호작용해 주세요."); return false; }
+            if (!seedReady) { LootFeedback.Show("상자 정보를 동기화하고 있습니다. 잠시 후 다시 시도해 주십시오."); return false; }
+            if (inventory.IsFull) { LootFeedback.Show("인벤토리가 가득 찼습니다. 칸을 비우고 다시 상호작용해 주십시오."); return false; }
             var reward = AvailableReward;
             if (reward != null)
             {
-                if (!reward.TryCollect(inventory)) { LootFeedback.Show("이 아이템을 더 들 수 없습니다. 인벤토리를 확인해 주세요."); return false; }
+                if (!reward.TryCollect(inventory)) { LootFeedback.Show("이 아이템을 더 들 수 없습니다. 인벤토리를 확인해 주십시오."); return false; }
                 LootFeedback.Show(FarmingItems.HudLabel(reward.Item) + " 획득");
             }
             else LootFeedback.Show(searched ? "이미 수색한 빈 상자입니다." : "상자가 비어 있습니다.");

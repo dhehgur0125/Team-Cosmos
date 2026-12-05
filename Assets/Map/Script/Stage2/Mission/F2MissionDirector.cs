@@ -470,27 +470,27 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         {
             case MissionInteractable.Kind.QuarantineConsole:
                 if (s.lockdownLifted) { reason = "검역 봉쇄 해제됨"; return false; }
-                if (!Has(FarmingItemKind.QuarantineCard)) { reason = Need + "검역 카드가 필요해요</color> · 화물 분류실에 있어요"; return false; }
+                if (!Has(FarmingItemKind.QuarantineCard)) { reason = Need + "검역 카드가 필요합니다</color> · 화물 분류실에 있습니다"; return false; }
                 break;
             case MissionInteractable.Kind.PowerModule:
-                if (s.module != 0) { reason = "전력 모듈은 이미 꺼냈어요 (" + s.carrier + ")"; return false; }
-                if (!Has(FarmingItemKind.Cutter)) { reason = Need + "보관함을 자를 절단기가 필요해요</color> · 장비 작업실에 있어요"; return false; }
+                if (s.module != 0) { reason = "전력 모듈은 이미 꺼냈습니다 (" + s.carrier + ")"; return false; }
+                if (!Has(FarmingItemKind.Cutter)) { reason = Need + "보관함을 자를 절단기가 필요합니다</color> · 장비 작업실에 있습니다"; return false; }
                 break;
             case MissionInteractable.Kind.CargoLift:
-                if (s.module == 2) { reason = "전력 모듈을 1층으로 보냈어요"; return false; }
-                if (!Has(FarmingItemKind.PowerModule)) { reason = Need + "실어 보낼 전력 모듈이 필요해요</color>"; return false; }
+                if (s.module == 2) { reason = "전력 모듈을 1층으로 보냈습니다"; return false; }
+                if (!Has(FarmingItemKind.PowerModule)) { reason = Need + "실어 보낼 전력 모듈이 필요합니다</color>"; return false; }
                 break;
             case MissionInteractable.Kind.FuelPump:
                 if (s.fuel == 1) { reason = "연료 공급 중  " + Mathf.RoundToInt(s.fuelProgress * 100) + "%"; return false; }
                 if (s.fuel == 2) { reason = "연료 공급 완료"; return false; }
-                if (s.module != 2) { reason = Need + "먼저 전력 모듈을 1층으로 보내세요</color>"; return false; }
-                if (!Has(FarmingItemKind.FuelCoupler)) { reason = Need + "연료 커플러가 필요해요</color>"; return false; }
+                if (s.module != 2) { reason = Need + "먼저 전력 모듈을 1층으로 보내십시오</color>"; return false; }
+                if (!Has(FarmingItemKind.FuelCoupler)) { reason = Need + "연료 커플러가 필요합니다</color>"; return false; }
                 break;
             case MissionInteractable.Kind.FuelValve:
                 if (!s.valveBroken) { reason = s.fuel == 2 ? "연료 밸브 정상" : "연료 밸브 정상 작동 중"; return false; }
                 break;
             case MissionInteractable.Kind.LockdownDoor:
-                reason = s.lockdownLifted ? "" : Need + "검역 봉쇄 중</color> · 검역 관제실에서 해제하세요";
+                reason = s.lockdownLifted ? "" : Need + "검역 봉쇄 중</color> · 검역 관제실에서 해제하십시오";
                 return false;
             case MissionInteractable.Kind.IntrusionLog:
                 return true;   // 몇 번이든 다시 볼 수 있음
@@ -644,9 +644,9 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
     {
         if (!_shownInit) { _shownInit = true; _shown = s; if (s.trace) _logShownOnce = true; return; }
         if (!_shown.lockdownLifted && s.lockdownLifted) { Toast("검역 봉쇄 해제 · <b>장비 작업실</b>로 가는 문이 열렸습니다"); PlayAt(quarantineConsole, _clankClip); }
-        if (_shown.module == 0 && s.module == 1) { Toast("<color=#6EE7B7>" + s.carrier + "</color> 대원이 전력 모듈을 꺼냈습니다 · <color=#FCA5A5>금속음이 퍼집니다!</color> 중앙 화물창 리프트로 옮기세요"); PlayAt(powerModule, _clankClip); }
-        if (_shown.module == 1 && s.module == 2) { Toast("전력 모듈을 1층으로 보냈습니다 · 이제 <b>연료 커플러</b>를 찾으세요 (위치는 판마다 달라요)"); PlayAt(cargoLift, _liftClip); }
-        if (_shown.fuel == 0 && s.fuel == 1) Toast("연료 공급 시작 · <color=#FCA5A5>펌프 소음이 퍼집니다!</color> 연료가 찰 때까지 연료 공급실을 지키세요 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
+        if (_shown.module == 0 && s.module == 1) { Toast("<color=#6EE7B7>" + s.carrier + "</color> 대원이 전력 모듈을 꺼냈습니다 · <color=#FCA5A5>금속음이 퍼집니다!</color> 중앙 화물창 리프트로 옮기십시오"); PlayAt(powerModule, _clankClip); }
+        if (_shown.module == 1 && s.module == 2) { Toast("전력 모듈을 1층으로 보냈습니다 · 이제 <b>연료 커플러</b>를 찾으십시오 (위치는 판마다 다릅니다)"); PlayAt(cargoLift, _liftClip); }
+        if (_shown.fuel == 0 && s.fuel == 1) Toast("연료 공급 시작 · <color=#FCA5A5>펌프 소음이 퍼집니다!</color> 연료가 찰 때까지 연료 공급실을 지키십시오 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
         if (_shown.fuel == 1 && s.fuel == 2) Toast("연료 공급 완료");
         if (!_shown.fuelPaused && s.fuelPaused && s.fuel == 1) Toast("<color=#FCA5A5>연료 공급실에 아무도 없어 유예가 끝나 공급이 멈췄습니다</color>");
         if (!_shown.valveBroken && s.valveBroken)
@@ -662,8 +662,8 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         }
         if (_shown.phase != s.phase)
         {
-            if (s.phase == (byte)Phase.Rally) Toast(FloorTransition.Instance != null ? "탈출 준비 완료 · <b>A 계단 안으로 들어가 1층으로 내려가세요</b> (계단 반쯤에서 F)" : "탈출 준비 완료 · <b>1층으로 내려가는 계단</b>으로 들어가세요 (문 앞에서 F)");
-            if (s.phase == (byte)Phase.Cleared) { Banner("2층 클리어", "1층 보조 우주선 격납고로 내려가세요", Green); FloorCleared?.Invoke(); }
+            if (s.phase == (byte)Phase.Rally) Toast(FloorTransition.Instance != null ? "탈출 준비 완료 · <b>A 계단 안으로 들어가 1층으로 내려가십시오</b> (계단 반쯤에서 F)" : "탈출 준비 완료 · <b>1층으로 내려가는 계단</b>으로 들어가십시오 (문 앞에서 F)");
+            if (s.phase == (byte)Phase.Cleared) { Banner("2층 클리어", "1층 보조 우주선 격납고로 내려가십시오", Green); FloorCleared?.Invoke(); }
             if (s.phase == (byte)Phase.Failed) Banner("임무 실패", "살아남은 대원이 없습니다", Red);
         }
         _shown = s;
@@ -691,7 +691,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         if (cutterDone) _hud.Line(s.module != 0, "정비 보관실에서 전력 모듈 꺼내기");
         if (s.module != 0) _hud.Line(s.module == 2, "중앙 화물창 리프트로 전력 모듈 내려보내기");
         if (s.module == 2) _hud.Line(couplerDone, "연료 커플러 찾기");
-        if (s.module == 2 && !couplerDone) _hud.Raw("위치는 판마다 달라요");
+        if (s.module == 2 && !couplerDone) _hud.Raw("위치는 판마다 다릅니다");
         if (couplerDone)
         {
             if (s.fuel == 0) _hud.Line(false, "연료 공급실에 커플러를 끼우고 충전 시작");
@@ -700,7 +700,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
                 _hud.Line(false, "연료 충전 중  " + Mathf.RoundToInt(s.fuelProgress * 100) + "%");
                 _hud.Raw(s.valveBroken ? "<color=#E0533F>컨테이너 보관실 밸브 수리 필요</color>"
                     : s.fuelPaused ? "<color=#E0533F>연료 공급실에 대원 필요</color>"
-                    : "소음 주의 · 연료 공급실을 지키세요");
+                    : "소음 주의 · 연료 공급실을 지키십시오");
             }
             else _hud.Line(true, "연료 충전 완료");
         }

@@ -142,7 +142,7 @@ public sealed class SettingsWindow : MonoBehaviour
         else if (_tab == Tab.Game) { if (VoidLast.Monster.AdaptiveChaseDirector.Authority) { GameSettings.LearningAI = true; GameSettings.AdaptiveDifficulty = true; GameSettings.DemoStartFloor2 = false; } }
         else { GraphicsQuality.SetMode(GraphicsQuality.Mode.Auto); DisplaySettings.ResetAll(); }
         ShowTab(_tab);
-        SetMessage("이 탭의 설정을 처음 값으로 되돌렸어요.", 3f);
+        SetMessage("이 탭의 설정을 처음 값으로 되돌렸습니다.", 3f);
     }
 
     void SetMessage(string text, float seconds = 0f)
@@ -165,7 +165,7 @@ public sealed class SettingsWindow : MonoBehaviour
         }
 
         // 마이크 시험: 내 목소리가 작게·보통·크게 중 어디로 잡히는지 보고 감도를 맞춘다 (몬스터가 듣는 거리와 같은 기준)
-        SliderRow(list, "마이크 감도 (몬스터)", "목소리가 몬스터에게 얼마나 크게 잡힐지. 보통 목소리가 '보통'이 되게 맞추세요",
+        SliderRow(list, "마이크 감도 (몬스터)", "목소리가 몬스터에게 얼마나 크게 잡힐지. 보통 목소리가 '보통'이 되게 맞추십시오",
             GameSettings.MinMicSensitivity, GameSettings.MaxMicSensitivity, GameSettings.MicSensitivity, false,
             value => GameSettings.MicSensitivity = value, value => value.ToString("0.0") + "x");
         var row = UiKit.NewRect(list, "Mic Test");
@@ -191,12 +191,12 @@ public sealed class SettingsWindow : MonoBehaviour
         }
         if (channel == null)
         {
-            _micTest.text = "마이크 시험\n<size=17><color=#8A949E>대기실이나 게임 안에서 음성 채팅에 연결되면 여기서 내 목소리 크기를 볼 수 있어요</color></size>";
+            _micTest.text = "마이크 시험\n<size=17><color=#8A949E>대기실이나 게임 안에서 음성 채팅에 연결되면 여기서 내 목소리 크기를 볼 수 있습니다</color></size>";
             return;
         }
         if (voice.MicMuted)
         {
-            _micTest.text = "마이크 시험\n<size=17><color=#FCA5A5>마이크가 꺼져 있어요 (" + GameKeys.Label(GameAction.MicMute) + ")</color></size>";
+            _micTest.text = "마이크 시험\n<size=17><color=#FCA5A5>마이크가 꺼져 있습니다 (" + GameKeys.Label(GameAction.MicMute) + ")</color></size>";
             return;
         }
         float energy = voice.SelfEnergy(channel) * GameSettings.MicSensitivity;
@@ -237,7 +237,7 @@ public sealed class SettingsWindow : MonoBehaviour
         var right = VerticalList(UiKit.NewRect(grid, "Right"), 6, false);
         int half = (GameKeys.All.Length + 1) / 2;
         for (int i = 0; i < GameKeys.All.Length; i++) KeyRow(i < half ? left : right, GameKeys.All[i]);
-        SetMessage("키 버튼을 누른 뒤 바꿀 키를 누르세요. 마우스 버튼·1~4·ESC는 바꿀 수 없어요.");
+        SetMessage("키 버튼을 누른 뒤 바꿀 키를 누르십시오. 마우스 버튼·1~4·ESC는 바꿀 수 없습니다.");
     }
 
     void KeyRow(RectTransform parent, GameAction action)
@@ -259,9 +259,9 @@ public sealed class SettingsWindow : MonoBehaviour
         if (_listening != null) StopListening();
         _listening = action;
         GameKeys.Listening = true;
-        _keyLabels[action].text = "<color=#E0443A>키를 누르세요</color>";
+        _keyLabels[action].text = "<color=#E0443A>키를 누르십시오</color>";
         UiKit.SetColor(_keyButtons[action], LobbyStyle.AccentDark);
-        SetMessage($"'{GameKeys.ActionName(action)}'에 쓸 키를 누르세요. ESC = 취소");
+        SetMessage($"'{GameKeys.ActionName(action)}'에 쓸 키를 누르십시오. ESC = 취소");
     }
 
     void StopListening()
@@ -288,12 +288,12 @@ public sealed class SettingsWindow : MonoBehaviour
         {
             Key pressed = GameKeys.PressedThisFrame();
             if (pressed == Key.None) return;
-            if (pressed == Key.Escape) { EscUsedFrame = Time.frameCount; StopListening(); SetMessage("취소했어요.", 2f); return; }
-            if (!GameKeys.IsAllowed(pressed)) { SetMessage($"'{GameKeys.KeyName(pressed)}' 키는 쓸 수 없어요. 다른 키를 누르세요.", 3f); return; }
+            if (pressed == Key.Escape) { EscUsedFrame = Time.frameCount; StopListening(); SetMessage("취소했습니다.", 2f); return; }
+            if (!GameKeys.IsAllowed(pressed)) { SetMessage($"'{GameKeys.KeyName(pressed)}' 키는 쓸 수 없습니다. 다른 키를 누르십시오.", 3f); return; }
             var swapped = GameKeys.Set(action, pressed);
             StopListening();
             SetMessage(swapped is GameAction other
-                ? $"'{GameKeys.ActionName(other)}'이(가) 쓰던 키라서 두 기능의 키를 서로 바꿨어요."
+                ? $"'{GameKeys.ActionName(other)}'이(가) 쓰던 키라서 두 기능의 키를 서로 바꿨습니다."
                 : $"'{GameKeys.ActionName(action)}' = {GameKeys.KeyName(pressed)}", 4f);
             return;
         }
@@ -313,13 +313,13 @@ public sealed class SettingsWindow : MonoBehaviour
         bool learning = snap != null ? snap.enabled : GameSettings.LearningAI, adaptive = snap != null ? snap.adaptive : GameSettings.AdaptiveDifficulty;
         ChoiceRow(list, "몬스터 AI", "온라인에서는 방장 설정이 적용됩니다", new[] { "학습 AI", "학습만", "고정 AI" }, !learning ? 2 : adaptive ? 0 : 1, i =>
         {
-            if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장만 AI 방식을 바꿀 수 있어요.", 3f); return; }
+            if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장만 AI 방식을 바꿀 수 있습니다.", 3f); return; }
             GameSettings.LearningAI = i != 2; GameSettings.AdaptiveDifficulty = i == 0; ShowTab(Tab.Game);
-            SetMessage(i == 0 ? "학습 AI: 전술 학습과 난이도 조절을 켰어요." : i == 1 ? "학습만: 전술은 배우고, 난이도는 층 시작값 그대로예요." : "고정 AI: 전술 학습과 난이도 적응을 껐어요.", 3f);
+            SetMessage(i == 0 ? "학습 AI: 전술 학습과 난이도 조절을 켰습니다." : i == 1 ? "학습만: 전술은 배우고, 난이도는 층 시작값 그대로입니다." : "고정 AI: 전술 학습과 난이도 적응을 껐습니다.", 3f);
         });
         ChoiceRow(list, "게임 시작 층", "다음 게임부터 적용 · 방장이 선택", new[] { "5층부터", "2층 시연" }, GameSettings.DemoStartFloor2 ? 1 : 0, i =>
         {
-            if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장이 시작 층을 정해요.", 3f); return; }
+            if (!VoidLast.Monster.AdaptiveChaseDirector.Authority) { SetMessage("방장이 시작 층을 정합니다.", 3f); return; }
             GameSettings.DemoStartFloor2 = i == 1; ShowTab(Tab.Game);
         });
         var info = UiKit.NewText(list, "<b>F8</b>  전술 점수·선택 횟수·최근 전술 화면 열기/닫기\n\n학습은 한 판 안에서만 이어집니다. 새 게임은 처음부터 시작합니다.\n고정 AI에서는 전술을 바꾸지 않습니다. 몬스터 종류별 시각·청각 특성은 유지됩니다.", 22, LobbyStyle.TextDim);
@@ -350,7 +350,7 @@ public sealed class SettingsWindow : MonoBehaviour
         {
             GraphicsQuality.SetMode(modes[i]);
             ShowTab(Tab.Graphic);
-            SetMessage("그래픽: " + GraphicsQuality.DisplayName + (modes[i] == GraphicsQuality.Mode.Auto ? " (자동)" : "") + " 로 바꿨어요.", 3f);
+            SetMessage("그래픽: " + GraphicsQuality.DisplayName + (modes[i] == GraphicsQuality.Mode.Auto ? " (자동)" : "") + " 로 바꿨습니다.", 3f);
         });
 
         string now = "지금: <b>" + DisplaySettings.Describe() + "</b>  ·  그래픽 <b>" + GraphicsQuality.DisplayName + "</b>"
@@ -359,8 +359,8 @@ public sealed class SettingsWindow : MonoBehaviour
         info.gameObject.AddComponent<LayoutElement>().preferredHeight = 36;
 
         var desc = UiKit.NewText(list,
-            "<b>화면</b>  모니터와 다른 비율을 고르면 전체 화면에서 양옆(또는 위아래)이 검게 비어요. 창 모드는 창 크기를 끌어서 바꿀 수 있어요.\n" +
-            "<b>낮음</b>  텍스처 절반, 80% 해상도로 그린 뒤 키움, 그림자·화면 효과를 줄여 가볍게 돌아가요 (노트북·내장 그래픽).  <b>높음</b>  원래 화질.\n" +
+            "<b>화면</b>  모니터와 다른 비율을 고르면 전체 화면에서 양옆(또는 위아래)에 검은 띠가 생깁니다. 창 모드는 창 크기를 끌어서 바꿀 수 있습니다.\n" +
+            "<b>낮음</b>  텍스처 절반, 80% 해상도로 그린 뒤 키움, 그림자·화면 효과를 줄여 가볍게 돌아갑니다 (노트북·내장 그래픽).  <b>높음</b>  원래 화질.\n" +
             "<color=#8A949E>자동 품질은 이 컴퓨터에서 " + (GraphicsQuality.AutoPrefersLow() ? "낮음" : "높음") + " · 그래픽 카드: " + SystemInfo.graphicsDeviceName + " · " + SystemInfo.graphicsMemorySize + "MB</color>",
             19, LobbyStyle.TextDim);
         desc.lineSpacing = 12;
@@ -368,7 +368,7 @@ public sealed class SettingsWindow : MonoBehaviour
     }
 
     static string DisplayChangedMessage()
-        => "화면: " + DisplaySettings.Describe() + (DisplaySettings.CanApply ? " 로 바꿨어요." : " — 에디터에서는 저장만 되고 빌드에서 적용돼요.");
+        => "화면: " + DisplaySettings.Describe() + (DisplaySettings.CanApply ? " 로 바꿨습니다." : " — 에디터에서는 저장만 되고 빌드에서 적용됩니다.");
 
     /// <summary>[이름 + 설명] [선택 버튼 여러 개] 한 줄. 고른 버튼만 강조색</summary>
     static void ChoiceRow(RectTransform parent, string name, string hint, string[] labels, int selected, Action<int> onPick)

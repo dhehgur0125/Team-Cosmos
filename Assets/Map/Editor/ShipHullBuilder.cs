@@ -298,6 +298,8 @@ namespace VoidLast.MapTools
             // ---- 탑승문: 좌우 두 짝 미닫이문만 (여닫는 기능은 아직 없음 — 닫힌 상태, 문짝마다 콜라이더 + 열림 위치 표시)
             //      탈출선과 함께 움직이도록 탈출선 자식으로 둔다. 문틀/해치 장식은 없음
             BuildBoardingDoor(ship);
+            // ---- 탑승문 안쪽 정리: 문 앞 의자·모니터 팔·배관 끄고 입구등·바닥 경고 줄·벽 화살표 (EscapeShipEntranceSetup)
+            EscapeShipEntranceSetup.Tidy(ship);
 
             // ---- 바깥 탑승 발판 + 계단 (베이 바닥까지, 동쪽 +x 로 내려감) — 격납고 구조물(움직이지 않음)
             float deckW = ship.TransformPoint(new Vector3(0, HatchFloor, 0)).y;

@@ -54,7 +54,7 @@ public sealed class StartMenu : MonoBehaviour
         var line = UiKit.NewImage(_canvas, "Line", LobbyStyle.Accent);
         line.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(160, 4));
         line.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        var subtitle = UiKit.NewText(_canvas, "버려진 우주선에서 함께 살아 나가세요", 26, LobbyStyle.TextDim, TextAlignmentOptions.Center);
+        var subtitle = UiKit.NewText(_canvas, "버려진 우주선에서 함께 살아 나가십시오", 26, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         subtitle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 108), new Vector2(900, 44));
         subtitle.rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
@@ -103,7 +103,7 @@ public sealed class StartMenu : MonoBehaviour
         _loading.text = "불러오는 중…";
         GameSettings.Save();
         var op = SceneManager.LoadSceneAsync(lobbySceneName);
-        if (op == null) { _starting = false; _buttons.SetActive(true); _loading.text = "로비 씬을 찾지 못했어요 (빌드 설정 확인)"; }
+        if (op == null) { _starting = false; _buttons.SetActive(true); _loading.text = "로비 씬을 찾지 못했습니다 (빌드 설정 확인)"; }
     }
 
     // ------------------------------------------------------------------ 배경 그림 (코드로 생성)

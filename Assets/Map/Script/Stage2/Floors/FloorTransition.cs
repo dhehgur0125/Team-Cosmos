@@ -343,9 +343,9 @@ public sealed class FloorTransition : NetworkBehaviour
         bool allowed = ZoneAllowed(zone);
         int ready = ReadyCount(zone), living = Mathf.Max(1, LivingCount);
         if (!exit.up && !AllowsSide(exit.side))
-            SetPrompt("<color=#E0533F>막힘</color> · 이 계단으로는 내려갈 수 없어요. " + (exit.side == 'A' ? "B" : "A") + " 계단으로 가세요");
+            SetPrompt("<color=#E0533F>막힘</color> · 이 계단으로는 내려갈 수 없습니다. " + (exit.side == 'A' ? "B" : "A") + " 계단으로 가십시오");
         else if (!allowed)
-            SetPrompt("<color=#E0533F>아직 내려갈 수 없어요</color> · 이 층의 임무를 먼저 끝내세요");
+            SetPrompt("<color=#E0533F>아직 내려갈 수 없습니다</color> · 이 층의 임무를 먼저 끝내십시오");
         else if (_myReady)
             SetPrompt("<color=#F3F1EC>준비 완료</color> · 살아 있는 동료가 모두 " + exit.side + " 계단 이곳에 모이길 기다리는 중 " + ready + "/" + living + "   <color=#E9E6DF80>" + key + "취소</color>");
         else

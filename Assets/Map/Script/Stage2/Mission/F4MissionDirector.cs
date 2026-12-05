@@ -373,14 +373,14 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case MissionInteractable.Kind.Generator:
                 if (s.genBroken)
                 {
-                    if (!Has(FarmingItemKind.ToolKit)) { reason = Need + "발전기 고장!</color> 수리 공구가 필요해요 · 정비 작업장에 있어요"; return false; }
+                    if (!Has(FarmingItemKind.ToolKit)) { reason = Need + "발전기 고장!</color> 수리 공구가 필요합니다 · 정비 작업장에 있습니다"; return false; }
                     label = "공구로 발전기 수리";
                     return objectives;
                 }
                 if (s.generator == 1) { reason = "발전기 가동 중  " + Mathf.RoundToInt(s.genProgress * 100) + "%"; return false; }
                 if (s.generator == 2) { reason = "발전기 가동 완료"; return false; }
-                if (s.cells >= cellsNeeded) { reason = "전력 셀 " + cellsNeeded + "개 장착 완료 · 콘솔에서 가동하세요"; return false; }
-                if (!Has(FarmingItemKind.PowerCell)) { reason = Need + "전력 셀이 필요해요</color>  (" + s.cells + " / " + cellsNeeded + ") · 전력 셀 보관실에 있어요"; return false; }
+                if (s.cells >= cellsNeeded) { reason = "전력 셀 " + cellsNeeded + "개 장착 완료 · 콘솔에서 가동하십시오"; return false; }
+                if (!Has(FarmingItemKind.PowerCell)) { reason = Need + "전력 셀이 필요합니다</color>  (" + s.cells + " / " + cellsNeeded + ") · 전력 셀 보관실에 있습니다"; return false; }
                 label = "전력 셀 끼우기";
                 return objectives;
             case MissionInteractable.Kind.CoolantValve:
@@ -388,13 +388,13 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 return objectives;
             case MissionInteractable.Kind.GeneratorStart:
                 if (s.generator == 1) { reason = "발전기 가동 중  " + Mathf.RoundToInt(s.genProgress * 100) + "%"; return false; }
-                if (s.generator == 2) { reason = "발전기 가동 완료 · 배전실과 전력 제어실의 스위치를 올리세요"; return false; }
-                if (s.cells < cellsNeeded) { reason = Need + "전력 셀이 모자라요</color>  (" + s.cells + " / " + cellsNeeded + ")"; return false; }
-                if (!All(s.valves, ValveMask)) { reason = Need + "냉각 밸브를 먼저 여세요</color> · 냉각 설비실과 배관 구역"; return false; }
+                if (s.generator == 2) { reason = "발전기 가동 완료 · 배전실과 전력 제어실의 스위치를 올리십시오"; return false; }
+                if (s.cells < cellsNeeded) { reason = Need + "전력 셀이 모자랍니다</color>  (" + s.cells + " / " + cellsNeeded + ")"; return false; }
+                if (!All(s.valves, ValveMask)) { reason = Need + "냉각 밸브를 먼저 여십시오</color> · 냉각 설비실과 배관 구역"; return false; }
                 return objectives;
             case MissionInteractable.Kind.PowerSwitch:
-                if ((s.switches & (1 << d.index)) != 0) { reason = All(s.switches, SwitchMask) ? "전력 연결 완료" : "스위치 올림 · " + (s.switchSeconds > 0 ? "<b>" + s.switchSeconds + "초</b> 안에 다른 쪽도 올려야 해요" : "다른 쪽도 올려야 해요"); return false; }
-                if (s.generator != 2) { reason = Need + "전력이 없어요</color> · 먼저 보조 발전기를 가동하세요"; return false; }
+                if ((s.switches & (1 << d.index)) != 0) { reason = All(s.switches, SwitchMask) ? "전력 연결 완료" : "스위치 올림 · " + (s.switchSeconds > 0 ? "<b>" + s.switchSeconds + "초</b> 안에 다른 쪽도 올려야 합니다" : "다른 쪽도 올려야 합니다"); return false; }
+                if (s.generator != 2) { reason = Need + "전력이 없습니다</color> · 먼저 보조 발전기를 가동하십시오"; return false; }
                 return objectives;
         }
         reason = "";
@@ -511,21 +511,21 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             _hud.Toast("냉각 밸브 열림  " + Count(s.valves) + " / " + (valves != null ? valves.Length : 0));
             if (valves != null) for (int i = 0; i < valves.Length; i++) if (((s.valves ^ _shown.valves) & (1 << i)) != 0) PlayAt(valves[i], _clankClip);
         }
-        if (_shown.generator == 0 && s.generator == 1) _hud.Toast("발전기 가동 · <color=#FCA5A5>소음이 퍼집니다!</color> 끝날 때까지 발전기실을 지키세요 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
+        if (_shown.generator == 0 && s.generator == 1) _hud.Toast("발전기 가동 · <color=#FCA5A5>소음이 퍼집니다!</color> 끝날 때까지 발전기실을 지키십시오 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
         if (!_shown.genPaused && s.genPaused && s.generator == 1) _hud.Toast("<color=#FCA5A5>발전기실에 아무도 없어 유예가 끝나 발전기가 멈췄습니다</color>");
         if (!_shown.genBroken && s.genBroken) { _hud.Toast("<color=#FCA5A5>발전기 고장!</color> 공구를 가진 대원이 발전기를 고칠 때까지 멈춥니다"); PlayAt(generator, _alarmClip); }
         if (_shown.genBroken && !s.genBroken && s.generator == 1) { _hud.Toast("발전기 수리 완료 · 가동을 이어 갑니다"); PlayAt(generator, _clankClip); }
-        if (_shown.generator == 1 && s.generator == 2) _hud.Toast("발전기 가동 완료 · <b>배전실</b>과 <b>전력 제어실</b>의 스위치를 올리세요");
+        if (_shown.generator == 1 && s.generator == 2) _hud.Toast("발전기 가동 완료 · <b>배전실</b>과 <b>전력 제어실</b>의 스위치를 올리십시오");
         if (s.switches != _shown.switches)
         {
             if (All(s.switches, SwitchMask)) { }   // 아래 Exit 알림으로 대신한다
-            else if (s.switches == 0) _hud.Toast("<color=#FCA5A5>시간 초과 · 스위치가 다시 내려갔습니다</color> 두 곳을 거의 동시에 올려야 해요");
-            else _hud.Toast("스위치 한쪽 올림 · <color=#FCA5A5>" + (s.switchSeconds > 0 ? Mathf.RoundToInt(switchWindow) + "초 안에" : "이어서") + " 다른 쪽도 올리세요!</color>");
+            else if (s.switches == 0) _hud.Toast("<color=#FCA5A5>시간 초과 · 스위치가 다시 내려갔습니다</color> 두 곳을 거의 동시에 올려야 합니다");
+            else _hud.Toast("스위치 한쪽 올림 · <color=#FCA5A5>" + (s.switchSeconds > 0 ? Mathf.RoundToInt(switchWindow) + "초 안에" : "이어서") + " 다른 쪽도 올리십시오!</color>");
             if (switches != null) for (int i = 0; i < switches.Length; i++) if (((s.switches ^ _shown.switches) & (1 << i)) != 0) PlayAt(switches[i], _clankClip);
         }
         if (_shown.phase != s.phase)
         {
-            if (s.phase == (byte)Phase.Exit) _hud.Toast("전력 연결 완료 · <b>A 계단 안으로 들어가 3층으로 내려가세요</b> (계단 반쯤에서 " + GameKeys.Label(GameAction.Interact) + ")");
+            if (s.phase == (byte)Phase.Exit) _hud.Toast("전력 연결 완료 · <b>A 계단 안으로 들어가 3층으로 내려가십시오</b> (계단 반쯤에서 " + GameKeys.Label(GameAction.Interact) + ")");
             if (s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
         }
         _shown = s;

@@ -510,25 +510,25 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 if (s.fuelLinked) { reason = "연료 라인 연결 완료"; return false; }
                 return prepare;
             case MissionInteractable.Kind.HoldClamp:
-                if ((s.clamps & (1 << d.index)) != 0) { reason = AllClamps(s, mask) ? "고정 장치 해제 완료" : "고정 장치 풀림 · " + (s.clampSeconds > 0 ? "<b>" + s.clampSeconds + "초</b> 안에 다른 쪽도 풀어야 해요" : "다른 쪽도 풀어야 해요"); return false; }
+                if ((s.clamps & (1 << d.index)) != 0) { reason = AllClamps(s, mask) ? "고정 장치 해제 완료" : "고정 장치 풀림 · " + (s.clampSeconds > 0 ? "<b>" + s.clampSeconds + "초</b> 안에 다른 쪽도 풀어야 합니다" : "다른 쪽도 풀어야 합니다"); return false; }
                 return prepare;
             case MissionInteractable.Kind.HangarConsole:
-                if (!prepare) { reason = Running(s) ? "발사 시퀀스 진행 중 · 격납 베이의 탈출선으로 달리세요" : ""; return false; }
-                if (!Prepared(s, mask)) { reason = Need + "발사 준비가 덜 됐어요</color> · 연료 라인과 고정 장치 2개를 먼저 끝내세요"; return false; }
+                if (!prepare) { reason = Running(s) ? "발사 시퀀스 진행 중 · 격납 베이의 탈출선으로 달리십시오" : ""; return false; }
+                if (!Prepared(s, mask)) { reason = Need + "발사 준비가 덜 되었습니다</color> · 연료 라인과 고정 장치 2개를 먼저 끝내십시오"; return false; }
                 return true;
             case MissionInteractable.Kind.HangarDoor:
-                reason = s.hangarOpen ? "" : Need + "잠김</color> · 발사 관제실 콘솔에서 발사 시퀀스를 시작해야 열려요";
+                reason = s.hangarOpen ? "" : Need + "잠김</color> · 발사 관제실 콘솔에서 발사 시퀀스를 시작해야 열립니다";
                 return false;
             case MissionInteractable.Kind.BulkheadLever:
-                if (!Running(s)) { reason = Need + "전원 없음</color> · 발사 시퀀스가 시작되면 움직여요"; return false; }
+                if (!Running(s)) { reason = Need + "전원 없음</color> · 발사 시퀀스가 시작되면 움직입니다"; return false; }
                 return true;
             case MissionInteractable.Kind.Bulkhead:
-                reason = !Running(s) ? Need + "격벽 잠김</color>" : s.bulkhead != 0 ? "" : Need + "격벽</color> · 옆 레버를 누르고 있는 동안만 열려요";
+                reason = !Running(s) ? Need + "격벽 잠김</color>" : s.bulkhead != 0 ? "" : Need + "격벽</color> · 옆 레버를 누르고 있는 동안만 열립니다";
                 return false;
             case MissionInteractable.Kind.ShipHatch:
-                if (s.hatchOpen) { reason = Ended(s) ? "" : "해치 열림 · 안으로 들어가세요"; return false; }
+                if (s.hatchOpen) { reason = Ended(s) ? "" : "해치 열림 · 안으로 들어가십시오"; return false; }
                 if (!Running(s)) { reason = Need + "탈출선 전원 꺼짐</color>"; return false; }
-                if (inventory == null || !inventory.HasItem(FarmingItemKind.Battery)) { reason = Need + "배터리 1개가 필요해요</color> · 해치 전원이 끊겨 있어요"; return false; }
+                if (inventory == null || !inventory.HasItem(FarmingItemKind.Battery)) { reason = Need + "배터리 1개가 필요합니다</color> · 해치 전원이 끊겨 있습니다"; return false; }
                 return true;
         }
         reason = "";
@@ -578,7 +578,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             else
             {
                 _hold = 0f;
-                prompt = "탑승 " + s.boardIn + " / " + s.boardNeed + "명 · 모두 타면 출발할 수 있어요 · <color=#FCA5A5>" + Clock(s.countdown) + " 뒤 자동 출발</color>";
+                prompt = "탑승 " + s.boardIn + " / " + s.boardNeed + "명 · 모두 타면 출발할 수 있습니다 · <color=#FCA5A5>" + Clock(s.countdown) + " 뒤 자동 출발</color>";
             }
         }
         else if (target == null) _hold = 0f;
@@ -590,7 +590,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             if (interact && Time.time >= _nextLeverPulse) { _nextLeverPulse = Time.time + 0.15f; PullLever(target.index, me); }
             progress = s.bulkhead == 1 ? 1f : s.bulkhead == 2 ? s.bulkheadGrace / (leverGrace * 10f) : 0f;
             prompt = interact
-                ? "격벽 열림 · 동료가 지나갈 때까지 누르고 있기 · <color=#FCD34D>손을 떼면 " + leverGrace.ToString("0") + "초 뒤 닫혀요</color>"
+                ? "격벽 열림 · 동료가 지나갈 때까지 누르고 있기 · <color=#FCD34D>손을 떼면 " + leverGrace.ToString("0") + "초 뒤 닫힙니다</color>"
                 : key + "누르고 있기 · 격벽 1 열기";
         }
         else
@@ -712,18 +712,18 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (s.clamps != _shown.clamps)
         {
             if (AllClamps(s, mask)) _hud.Toast("고정 장치 2개 해제 완료");
-            else if (s.clamps == 0) _hud.Toast("<color=#FCA5A5>시간 초과 · 고정 장치가 다시 잠겼습니다</color> 두 곳을 거의 동시에 풀어야 해요");
-            else _hud.Toast("고정 장치 한쪽 해제 · <color=#FCA5A5>" + (s.clampSeconds > 0 ? Mathf.RoundToInt(clampWindow) + "초 안에" : "이어서") + " 다른 쪽도 푸세요!</color>");
+            else if (s.clamps == 0) _hud.Toast("<color=#FCA5A5>시간 초과 · 고정 장치가 다시 잠겼습니다</color> 두 곳을 거의 동시에 풀어야 합니다");
+            else _hud.Toast("고정 장치 한쪽 해제 · <color=#FCA5A5>" + (s.clampSeconds > 0 ? Mathf.RoundToInt(clampWindow) + "초 안에" : "이어서") + " 다른 쪽도 푸십시오!</color>");
             if (clamps != null)
                 for (int i = 0; i < clamps.Length; i++)
                     if (((s.clamps ^ _shown.clamps) & (1 << i)) != 0) PlayAt(clamps[i], _clankClip);
         }
-        if (!Prepared(_shown, mask) && Prepared(s, mask)) _hud.Toast("발사 준비 끝 · <b>발사 관제실</b> 콘솔에서 발사 시퀀스를 시작하세요");
+        if (!Prepared(_shown, mask) && Prepared(s, mask)) _hud.Toast("발사 준비 끝 · <b>발사 관제실</b> 콘솔에서 발사 시퀀스를 시작하십시오");
         if (_shown.phase != s.phase)
         {
             if (Running(s))
             {
-                _hud.Banner("발사 시퀀스 시작", "경보! 탈출선이 " + Clock(s.countdown) + " 뒤 출발합니다 · 격납 베이로 달리세요", MissionHud.Red);
+                _hud.Banner("발사 시퀀스 시작", "경보! 탈출선이 " + Clock(s.countdown) + " 뒤 출발합니다 · 격납 베이로 달리십시오", MissionHud.Red);
                 _sirenUntil = Time.time + alarmSeconds; _nextSiren = 0f;
                 PlayAt(hangarConsole, _alarmClip);
                 _tLaunch = Time.time;
@@ -741,12 +741,12 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 foreach (var d in bulkheadDoors) if (d != null && d.leaf != null) GameAudio.PlayAt(_clankClip, d.closedPos, 1f);
             if (!_shown.hatchOpen && s.hatchOpen)
             {
-                _hud.Toast("탈출선 해치 열림 · <b>안으로 들어가세요</b> (안은 안전해요)");
+                _hud.Toast("탈출선 해치 열림 · <b>안으로 들어가십시오</b> (안은 안전합니다)");
                 PlayAt(shipHatch, _clankClip);
                 _tHatch = Time.time;
             }
             foreach (int mark in new[] { 60, 30, 10 })
-                if (_shown.countdown > mark && s.countdown <= mark) _hud.Toast("<color=#FCA5A5>탈출선 출발까지 " + mark + "초</color>" + (s.hatchOpen ? "" : " · 해치에 배터리를 꽂아야 탈 수 있어요"));
+                if (_shown.countdown > mark && s.countdown <= mark) _hud.Toast("<color=#FCA5A5>탈출선 출발까지 " + mark + "초</color>" + (s.hatchOpen ? "" : " · 해치에 배터리를 꽂아야 탈 수 있습니다"));
         }
         _shown = s;
     }
@@ -762,7 +762,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         var screen = FindFirstObjectByType<GameOverScreen>();
         if (missed)
         {
-            if (screen != null) screen.ShowMissed("탈출선이 대원 없이 떠났어요");
+            if (screen != null) screen.ShowMissed("탈출선이 대원 없이 떠났습니다");
             else if (_hud != null) _hud.Banner("탈출 실패", "탈출선이 대원 없이 떠났습니다", MissionHud.Red);
         }
         else
@@ -783,7 +783,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             _hud.Line(s.fuelLinked, "연료 접속실에서 연료 라인 연결");
             string clampNote = AllClamps(s, mask) ? "" : s.clampSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.clampSeconds + "초</color>" : "  <color=#9FB3C2>(화물 적재실 · 지상 정비 구역, 10초 안에 둘 다)</color>";
             _hud.Line(AllClamps(s, mask), "고정 장치 풀기  <b>" + Count(s.clamps) + " / " + ClampCount + "</b>" + clampNote);
-            _hud.Line(TeamHas(FarmingItemKind.Battery), "탈출선 해치를 열 배터리 1개 남겨 두기  <color=#9FB3C2>(충전에 다 쓰면 못 타요)</color>");
+            _hud.Line(TeamHas(FarmingItemKind.Battery), "탈출선 해치를 열 배터리 1개 남겨 두기  <color=#9FB3C2>(충전에 다 쓰면 못 탑니다)</color>");
             if (Prepared(s, mask)) _hud.Line(false, "발사 관제실 콘솔에서 발사 시퀀스 시작  <color=#FCA5A5>(시작하면 " + Clock(Mathf.CeilToInt(launchSeconds)) + " 안에 탈출)</color>");
         }
         else if (Running(s))

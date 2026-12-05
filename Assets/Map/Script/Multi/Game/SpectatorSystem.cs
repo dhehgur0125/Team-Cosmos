@@ -262,7 +262,7 @@ public sealed class SpectatorSystem : MonoBehaviour
         if (_name == null) return;
         string nick = _target != null && !string.IsNullOrEmpty(_target.Nickname) ? _target.Nickname : "대원";
         _name.text = "<size=60%><color=#E9E6DF80>관전 중</color></size>   " + Escape(nick);
-        _hint.text = nobodyAlive ? "살아있는 대원이 없어요"
+        _hint.text = nobodyAlive ? "살아있는 대원이 없습니다"
             : _alive.Count > 1 ? "좌클릭 다음 대원 · 우클릭 이전 대원 · " + (_alive.IndexOf(_target) + 1) + " / " + _alive.Count
             : "살아있는 대원 1명 · 마우스로 둘러보기";
     }

@@ -194,15 +194,15 @@ public class LobbyManager : MonoBehaviour
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
 
             Debug.Log($"[Lobby] 로그인 완료 PlayerId: {AuthenticationService.Instance.PlayerId}");
-            SetStatus(string.IsNullOrEmpty(Stage2NetworkBootstrap.LobbyReturnMessage) ? "준비 완료. 방을 만들거나 목록에서 들어가세요." : Stage2NetworkBootstrap.LobbyReturnMessage);
+            SetStatus(string.IsNullOrEmpty(Stage2NetworkBootstrap.LobbyReturnMessage) ? "준비 완료. 방을 만들거나 목록에서 들어가십시오." : Stage2NetworkBootstrap.LobbyReturnMessage);
             Stage2NetworkBootstrap.LobbyReturnMessage = null;
             RefreshRejoinTicket();
-            if (_hasTicket) SetStatus("진행 중이던 게임이 있어요. 다시 참가하거나 방에서 나갈 수 있어요.");
+            if (_hasTicket) SetStatus("진행 중이던 게임이 있습니다. 다시 참가하거나 방에서 나갈 수 있습니다.");
         }
         catch (Exception e)
         {
             Debug.LogError($"[Lobby] Unity Services 초기화/로그인 실패:\n{e}");
-            SetStatus("서버 연결에 실패했어요. 인터넷 연결과 Unity Cloud 프로젝트 연결을 확인해 주세요.", true);
+            SetStatus("서버 연결에 실패했습니다. 인터넷 연결과 Unity Cloud 프로젝트 연결을 확인해 주십시오.", true);
             SetBusy(false);
             return;
         }
@@ -243,8 +243,8 @@ public class LobbyManager : MonoBehaviour
         _hasTicket = false;
         LoadingScreen.Cancel();  // 게임이 끝나는 순간 다시 참가한 경우: 내 대원을 기다리던 로딩 화면을 닫는다
         EnterRoom(session);
-        AddSystemLine("게임이 끝나 대기방으로 돌아왔어요.");
-        SetStatus(session.IsHost ? "게임이 끝나 대기방으로 돌아왔어요. 대원이 모두 준비하면 다시 시작할 수 있어요." : "게임이 끝나 대기방으로 돌아왔어요. 준비를 눌러 주세요.");
+        AddSystemLine("게임이 끝나 대기방으로 돌아왔습니다.");
+        SetStatus(session.IsHost ? "게임이 끝나 대기방으로 돌아왔습니다. 대원이 모두 준비하면 다시 시작할 수 있습니다." : "게임이 끝나 대기방으로 돌아왔습니다. 준비를 눌러 주십시오.");
         _ = ResetRoomAfterGameAsync(session);
         return true;
     }
@@ -387,7 +387,7 @@ public class LobbyManager : MonoBehaviour
             }
             emptyListLabel.SetActive(shown == 0);
             roomCountText.text = shown > 0 ? $"{shown}개" : "";
-            if (manual) SetStatus(shown > 0 ? "방 목록을 새로 불러왔어요." : "열린 방이 없어요. 새로 만들어 보세요.");
+            if (manual) SetStatus(shown > 0 ? "방 목록을 새로 불러왔습니다." : "열린 방이 없습니다. 새로 만들어 보십시오.");
         }
         catch (Exception e)
         {
@@ -423,7 +423,7 @@ public class LobbyManager : MonoBehaviour
             PrepareNet();
             var session = await MultiplayerService.Instance.CreateSessionAsync(options);
             EnterRoom(session);
-            AddSystemLine($"방을 만들었어요. 참가 코드: <b>{session.Code}</b>");
+            AddSystemLine($"방을 만들었습니다. 참가 코드: <b>{session.Code}</b>");
         });
     }
 
@@ -453,7 +453,7 @@ public class LobbyManager : MonoBehaviour
         string code = joinCodeInput.text.Trim().ToUpperInvariant();
         if (string.IsNullOrEmpty(code))
         {
-            SetStatus("참가 코드를 입력해 주세요.", true);
+            SetStatus("참가 코드를 입력해 주십시오.", true);
             return;
         }
         if (Rejoin.TryLoadTicket(out var ticket) && string.Equals(ticket.code, code, StringComparison.OrdinalIgnoreCase)) { await RejoinAsync(); return; }
@@ -518,7 +518,7 @@ public class LobbyManager : MonoBehaviour
             PrepareNet();
             var created = await MultiplayerService.Instance.CreateSessionAsync(options);
             EnterRoom(created);
-            AddSystemLine("열린 방이 없어서 새 방을 만들었어요.");
+            AddSystemLine("열린 방이 없어서 새 방을 만들었습니다.");
         });
     }
 
@@ -545,7 +545,7 @@ public class LobbyManager : MonoBehaviour
         ShowPanel(roomPanel);
         VoiceChatService.Instance.EnterLobby(session.Id);   // 대기방 음성 채팅 입장
         RefreshRoom();
-        SetStatus(session.IsHost ? "방장입니다. 대원이 모두 준비하면 게임을 시작하세요." : "방에 들어왔어요. 준비를 눌러 주세요.");
+        SetStatus(session.IsHost ? "방장입니다. 대원이 모두 준비하면 게임을 시작하십시오." : "방에 들어왔습니다. 준비를 눌러 주십시오.");
         Debug.Log($"[Lobby] 방 입장: {session.Name} ({session.Id}) 코드 {session.Code} 방장={session.IsHost}");
     }
 
@@ -596,7 +596,7 @@ public class LobbyManager : MonoBehaviour
             if (p != null && p.Properties != null && p.Properties.ContainsKey(KeyName))
             {
                 _knownNames[playerId] = PlayerName(p);
-                AddSystemLine($"{_knownNames[playerId]} 님이 들어왔어요.");
+                AddSystemLine($"{_knownNames[playerId]} 님이 들어왔습니다.");
                 return;
             }
             await Task.Delay(150);
@@ -607,20 +607,20 @@ public class LobbyManager : MonoBehaviour
     {
         string name = _knownNames.TryGetValue(playerId, out var n) ? n : "대원";
         _knownNames.Remove(playerId);
-        AddSystemLine($"{name} 님이 나갔어요.");
+        AddSystemLine($"{name} 님이 나갔습니다.");
         RefreshRoom();
     }
 
     void OnRemovedFromSession()
     {
         if (_leaving || _gameStarting) return;
-        ReturnToMain("방에서 내보내졌어요.");
+        ReturnToMain("방에서 내보내졌습니다.");
     }
 
     void OnSessionDeleted()
     {
         if (_leaving || _gameStarting) return;
-        ReturnToMain("방장이 방을 닫았어요.");
+        ReturnToMain("방장이 방을 닫았습니다.");
     }
 
     void OnNetworkDisconnected(ulong clientId)
@@ -630,7 +630,7 @@ public class LobbyManager : MonoBehaviour
         if (!nm.IsServer && clientId == nm.LocalClientId)
         {
             _ = LeaveSilentlyAsync();
-            ReturnToMain("방장과의 연결이 끊어졌어요.");
+            ReturnToMain("방장과의 연결이 끊어졌습니다.");
         }
     }
 
@@ -680,7 +680,7 @@ public class LobbyManager : MonoBehaviour
             var mine = PlayerUnique(me);
             if (mine != UniqueItemKind.None && (UniqueItems.Capacity(mine) <= 0 || ConfirmedFullFor(mine, myId)))
             {
-                SetStatus($"'{UniqueItems.DisplayName(mine)}' 직업 자리가 이미 찼어요. 다른 직업을 골라 주세요.", true);
+                SetStatus($"'{UniqueItems.DisplayName(mine)}' 직업 자리가 이미 찼습니다. 다른 직업을 골라 주십시오.", true);
                 _ = SaveUniqueAsync(UniqueItemKind.None, true);
             }
             else UniqueItems.LocalChoice = mine;
@@ -792,7 +792,7 @@ public class LobbyManager : MonoBehaviour
         {
             readyButton.interactable = false;
             startButton.interactable = false;
-            startHintText.text = "선택을 저장하는 중… 다른 직업으로 바꿀 수 있어요.";
+            startHintText.text = "선택을 저장하는 중… 다른 직업으로 바꿀 수 있습니다.";
             return;
         }
 
@@ -802,7 +802,7 @@ public class LobbyManager : MonoBehaviour
             readyButtonText.text = ready ? "준비 취소" : "준비";
             readyButton.image.color = ready ? LobbyStyle.ButtonDark : LobbyStyle.Accent;
             readyButton.interactable = !_busy && !_savingUnique && (ready || picked);   // 직업을 골라야 준비할 수 있다
-            startHintText.text = ready ? "방장이 시작하기를 기다리는 중..." : !picked ? "직업을 하나 고른 뒤 준비를 눌러 주세요." : "준비를 누르면 방장이 게임을 시작할 수 있어요.";
+            startHintText.text = ready ? "방장이 시작하기를 기다리는 중..." : !picked ? "직업을 하나 고른 뒤 준비를 눌러 주십시오." : "준비를 누르면 방장이 게임을 시작할 수 있습니다.";
             return;
         }
 
@@ -813,12 +813,12 @@ public class LobbyManager : MonoBehaviour
         bool allPicked = AllPickedUniqueItems(out int notPicked);
         bool enough = _session.PlayerCount >= MinPlayersToStart;   // 개편: 혼자서는 시작할 수 없음 (2~4인)
         startButton.interactable = !_busy && !_savingUnique && allReady && allConnected && allPicked && enough;
-        if (!enough) startHintText.text = $"대원이 {MinPlayersToStart}명 이상 있어야 시작할 수 있어요.";
+        if (!enough) startHintText.text = $"대원이 {MinPlayersToStart}명 이상 있어야 시작할 수 있습니다.";
         else if (!allConnected) startHintText.text = "들어오는 대원의 연결을 기다리는 중...";
-        else if (!picked) startHintText.text = "직업을 하나 골라 주세요.";
-        else if (!allReady) startHintText.text = $"준비하지 않은 대원이 {notReady}명 있어요.";
-        else if (!allPicked) startHintText.text = $"직업을 고르지 않았거나 정원이 넘친 대원이 {notPicked}명 있어요.";
-        else startHintText.text = "모두 준비됐어요. 게임을 시작하세요!";
+        else if (!picked) startHintText.text = "직업을 하나 골라 주십시오.";
+        else if (!allReady) startHintText.text = $"준비하지 않은 대원이 {notReady}명 있습니다.";
+        else if (!allPicked) startHintText.text = $"직업을 고르지 않았거나 정원이 넘친 대원이 {notPicked}명 있습니다.";
+        else startHintText.text = "모두 준비되었습니다. 게임을 시작하십시오!";
     }
 
     /// <summary>모든 대원이 직업을 정원 안에서 골랐는지 (전투 2 · 스캔 1 · 힐러 1)</summary>
@@ -966,7 +966,7 @@ public class LobbyManager : MonoBehaviour
         string item = kind != UniqueItemKind.None ? UniqueItems.DisplayName(kind) : "없음";
         var info = UiKit.NewText(win.transform, $"방 코드 <b>{t.code}</b>    ·    시작 인원 {Mathf.Max(1, t.players)}명\n내 직업 <b>{item}</b>", 26, LobbyStyle.Text, TextAlignmentOptions.Center);
         Line(info, 80);
-        var desc = UiKit.NewText(win.transform, "이 방의 게임이 아직 진행 중이에요.\n다시 참가하면 대원들이 있는 층의 A 계단에서 이어서 해요.\nHP는 나올 때 그대로, 가지고 있던 물건은 나온 자리에 떨어져 있어요.", 21, LobbyStyle.TextDim, TextAlignmentOptions.Center);
+        var desc = UiKit.NewText(win.transform, "이 방의 게임이 아직 진행 중입니다.\n다시 참가하면 대원들이 있는 층의 A 계단에서 이어서 합니다.\nHP는 나올 때 그대로, 가지고 있던 물건은 나온 자리에 떨어져 있습니다.", 21, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Line(desc, 96);
         var rejoin = UiKit.NewButton(win.transform, "게임에 다시 참가", 28, () =>
         {
@@ -982,17 +982,17 @@ public class LobbyManager : MonoBehaviour
             Rejoin.ClearTicket();
             _hasTicket = false;
             HideOngoingRoom();
-            SetStatus("방에서 나왔어요. 다른 방을 만들거나 목록에서 들어갈 수 있어요.");
+            SetStatus("방에서 나왔습니다. 다른 방을 만들거나 목록에서 들어갈 수 있습니다.");
         });
         Line(leave, 64);
         var close = UiKit.NewButton(win.transform, "닫기 (방 목록·코드로 다른 방 들어가기)", 22, () =>
         {
             HideOngoingRoom();
-            SetStatus("나중에 오른쪽 위 '진행 중인 게임 대기실'에서 다시 열 수 있어요. 다른 방에 들어가면 이 게임에는 다시 참가할 수 없어요.");
+            SetStatus("나중에 오른쪽 위 '진행 중인 게임 대기실'에서 다시 열 수 있습니다. 다른 방에 들어가면 이 게임에는 다시 참가할 수 없습니다.");
         });
         UiKit.SetColor(close, LobbyStyle.ButtonDark);
         Line(close, 54);
-        var note = UiKit.NewText(win.transform, "방에서 나가면 이 게임에는 다시 들어갈 수 없어요.\n게임을 껐다 켜도 나온 뒤 3시간 안에는 이 창에서 다시 참가할 수 있어요.", 18, LobbyStyle.TextDim, TextAlignmentOptions.Center);
+        var note = UiKit.NewText(win.transform, "방에서 나가면 이 게임에는 다시 들어갈 수 없습니다.\n게임을 껐다 켜도 나온 뒤 3시간 안에는 이 창에서 다시 참가할 수 있습니다.", 18, LobbyStyle.TextDim, TextAlignmentOptions.Center);
         Line(note, 56);
     }
 
@@ -1011,7 +1011,7 @@ public class LobbyManager : MonoBehaviour
     async Task RejoinAsync()
     {
         if (_busy) return;
-        if (!Rejoin.TryLoadTicket(out var ticket)) { _hasTicket = false; SetStatus("다시 들어갈 게임이 없어요.", true); return; }
+        if (!Rejoin.TryLoadTicket(out var ticket)) { _hasTicket = false; SetStatus("다시 들어갈 게임이 없습니다.", true); return; }
         SaveNickname(null);
         await RunBusy("진행 중인 게임에 다시 들어가는 중...", async () =>
         {
@@ -1054,12 +1054,12 @@ public class LobbyManager : MonoBehaviour
                     if (RoomGone(e))
                     {
                         Rejoin.ClearTicket(); _hasTicket = false; Rejoin.ResetLocalFlags();
-                        if (this != null) SetStatus("다시 들어가지 못했어요. 게임이 이미 끝났거나 방이 닫혔어요.", true);
+                        if (this != null) SetStatus("다시 들어가지 못했습니다. 게임이 이미 끝났거나 방이 닫혔습니다.", true);
                         return;
                     }
                     if (this == null) return;
                     if (Time.realtimeSinceStartup > giveUpAt) break;
-                    SetLoadingText($"진행 중인 게임에 다시 들어가는 중... ({attempt + 1}번째 시도)\n방장 컴퓨터가 예전 연결을 정리하는 중일 수 있어요.");
+                    SetLoadingText($"진행 중인 게임에 다시 들어가는 중... ({attempt + 1}번째 시도)\n방장 컴퓨터가 예전 연결을 정리하는 중일 수 있습니다.");
                     await Task.Delay(4000);
                     if (this == null) return;
                     await ClearStaleMembershipAsync(ticket.sessionId);
@@ -1069,7 +1069,7 @@ public class LobbyManager : MonoBehaviour
             {
                 // 표는 지우지 않는다 → "진행 중인 게임 대기실"에서 다시 누를 수 있다
                 Rejoin.ResetLocalFlags();
-                SetStatus("지금은 다시 들어가지 못했어요. 잠시 후 오른쪽 위 '진행 중인 게임 대기실'에서 다시 눌러 주세요. (" + FriendlyError(last) + ")", true);
+                SetStatus("지금은 다시 들어가지 못했습니다. 잠시 후 오른쪽 위 '진행 중인 게임 대기실'에서 다시 눌러 주십시오. (" + FriendlyError(last) + ")", true);
                 return;
             }
 
@@ -1080,7 +1080,7 @@ public class LobbyManager : MonoBehaviour
                 _gameStarting = false;
                 Rejoin.ClearTicket(); _hasTicket = false; Rejoin.ResetLocalFlags();
                 EnterRoom(session);
-                AddSystemLine("게임이 이미 끝나 대기방으로 들어왔어요.");
+                AddSystemLine("게임이 이미 끝나 대기방으로 들어왔습니다.");
                 return;
             }
             LoadingScreen.Subtitle = "진행 중인 게임에 다시 참가";
@@ -1128,7 +1128,7 @@ public class LobbyManager : MonoBehaviour
                 _gameStarting = false;
                 Rejoin.ClearTicket(); _hasTicket = false; Rejoin.ResetLocalFlags();
                 EnterRoom(session);
-                AddSystemLine("게임이 끝나 대기방으로 들어왔어요.");
+                AddSystemLine("게임이 끝나 대기방으로 들어왔습니다.");
                 return;
             }
             if (nm == null || !nm.IsListening)
@@ -1143,7 +1143,7 @@ public class LobbyManager : MonoBehaviour
                 if (gone) { Rejoin.ClearTicket(); _hasTicket = false; }
                 try { await session.LeaveAsync(); } catch (Exception) { }
                 if (this == null) return;
-                ReturnToMain(gone ? reason : "방장 컴퓨터에 연결하지 못했어요. 잠시 후 다시 참가해 주세요.");
+                ReturnToMain(gone ? reason : "방장 컴퓨터에 연결하지 못했습니다. 잠시 후 다시 참가해 주십시오.");
                 RefreshRejoinTicket();
                 return;
             }
@@ -1214,7 +1214,7 @@ public class LobbyManager : MonoBehaviour
             return true;
         }
         try { await session.LeaveAsync(); } catch (Exception) { }
-        SetStatus("이미 게임이 진행 중인 방이에요. 게임이 끝나면 들어갈 수 있어요.", true);
+        SetStatus("이미 게임이 진행 중인 방입니다. 게임이 끝나면 들어갈 수 있습니다.", true);
         return true;
     }
 
@@ -1283,18 +1283,18 @@ public class LobbyManager : MonoBehaviour
         var me = _session.GetPlayer(myId);
         if (!_session.IsHost && me != null && PlayerReady(me))
         {
-            SetStatus("준비를 취소해야 직업을 바꿀 수 있어요.", true);
+            SetStatus("준비를 취소해야 직업을 바꿀 수 있습니다.", true);
             return;
         }
         var current = _savingUnique ? _pendingUnique : me != null ? PlayerUnique(me) : UniqueItemKind.None;
         var next = current == kind ? UniqueItemKind.None : kind;   // 같은 버튼을 다시 누르면 선택 취소
         if (next != UniqueItemKind.None && JobFullFor(next, myId))
         {
-            SetStatus($"'{UniqueItems.DisplayName(next)}' 직업 자리가 이미 찼어요 (정원 {UniqueItems.Capacity(next)}명).", true);
+            SetStatus($"'{UniqueItems.DisplayName(next)}' 직업 자리가 이미 찼습니다 (정원 {UniqueItems.Capacity(next)}명).", true);
             return;
         }
         if (next != UniqueItemKind.None) SetStatus($"직업 '{UniqueItems.DisplayName(next)}' · {UniqueItems.Description(next)} (게임에서 1번 키)");
-        else SetStatus("직업 선택을 취소했어요.");
+        else SetStatus("직업 선택을 취소했습니다.");
         await SaveUniqueAsync(next, false);
     }
 
@@ -1366,7 +1366,7 @@ public class LobbyManager : MonoBehaviour
         bool next = !(me != null && PlayerReady(me));
         if (next && (me == null || PlayerUnique(me) == UniqueItemKind.None))
         {
-            SetStatus("먼저 직업을 하나 골라 주세요.", true);
+            SetStatus("먼저 직업을 하나 골라 주십시오.", true);
             return;
         }
         readyButton.interactable = false;
@@ -1393,7 +1393,7 @@ public class LobbyManager : MonoBehaviour
         try
         {
             await _session.AsHost().RemovePlayerAsync(playerId);
-            AddSystemLine($"{name} 님을 내보냈어요.");
+            AddSystemLine($"{name} 님을 내보냈습니다.");
         }
         catch (Exception e)
         {
@@ -1408,22 +1408,22 @@ public class LobbyManager : MonoBehaviour
         var nm = NetworkManager.Singleton;
         if (nm == null || !nm.IsServer || nm.SceneManager == null)
         {
-            SetStatus("네트워크가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
+            SetStatus("네트워크가 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주십시오.", true);
             return;
         }
         if (!Application.CanStreamedLevelBeLoaded(selectedScene))
         {
-            SetStatus($"'{selectedScene}' 씬이 빌드 설정에 없어요.", true);
+            SetStatus($"'{selectedScene}' 씬이 빌드 설정에 없습니다.", true);
             return;
         }
         if (_session.PlayerCount < MinPlayersToStart)
         {
-            SetStatus($"대원이 {MinPlayersToStart}명 이상 있어야 시작할 수 있어요.", true);
+            SetStatus($"대원이 {MinPlayersToStart}명 이상 있어야 시작할 수 있습니다.", true);
             return;
         }
         if (_savingUnique || !AllPickedUniqueItems(out _))
         {
-            SetStatus("모든 대원이 정원 안에서 직업을 골라야 시작할 수 있어요 (전투 2 · 스캔 1 · 힐러 1).", true);
+            SetStatus("모든 대원이 정원 안에서 직업을 골라야 시작할 수 있습니다 (전투 2 · 스캔 1 · 힐러 1).", true);
             return;
         }
         var hostPlayer = _session.GetPlayer(AuthenticationService.Instance.PlayerId);
@@ -1479,7 +1479,7 @@ public class LobbyManager : MonoBehaviour
         await RunBusy("방에서 나가는 중...", async () =>
         {
             await LeaveSilentlyAsync();
-            ReturnToMain("방에서 나왔어요.");
+            ReturnToMain("방에서 나왔습니다.");
         });
     }
 
@@ -1518,7 +1518,7 @@ public class LobbyManager : MonoBehaviour
     {
         if (_session == null || string.IsNullOrEmpty(_session.Code)) return;
         GUIUtility.systemCopyBuffer = _session.Code;
-        SetStatus($"참가 코드 {_session.Code}를 복사했어요.");
+        SetStatus($"참가 코드 {_session.Code}를 복사했습니다.");
     }
 
     // ------------------------------------------------------------------ voice
@@ -1550,7 +1550,7 @@ public class LobbyManager : MonoBehaviour
         if (micButton != null) micButton.image.color = voice.MicMuted ? LobbyStyle.Accent : LobbyStyle.ButtonDark;
         if (voiceStatusText != null)
         {
-            if (inChannel) { voiceStatusText.text = voice.MicMuted ? "음성 연결됨 · 마이크 꺼짐" : "음성 연결됨 · 말하면 대원에게 들려요"; voiceStatusText.color = voice.MicMuted ? LobbyStyle.TextDim : LobbyStyle.Ready; }
+            if (inChannel) { voiceStatusText.text = voice.MicMuted ? "음성 연결됨 · 마이크 꺼짐" : "음성 연결됨 · 말하면 대원에게 들립니다"; voiceStatusText.color = voice.MicMuted ? LobbyStyle.TextDim : LobbyStyle.Ready; }
             else if (voice.State == VoiceChatService.Status.Error) { voiceStatusText.text = "음성 연결 실패"; voiceStatusText.color = LobbyStyle.Error; }
             else { voiceStatusText.text = "음성 연결 중..."; voiceStatusText.color = LobbyStyle.TextDim; }
         }
@@ -1566,7 +1566,7 @@ public class LobbyManager : MonoBehaviour
         chatInput.ActivateInputField();
         if (chat == null || !chat.IsSpawned)
         {
-            AddSystemLine("아직 채팅에 연결되지 않았어요.");
+            AddSystemLine("아직 채팅에 연결되지 않았습니다.");
             return;
         }
         chat.Send(Nickname, text);
@@ -1594,7 +1594,7 @@ public class LobbyManager : MonoBehaviour
         {
             _gameStarting = false;
             LoadingScreen.Cancel();
-            SetStatus("방장이 게임을 시작하지 못했어요. 잠시 후 다시 시도해요.", true);
+            SetStatus("방장이 게임을 시작하지 못했습니다. 잠시 후 다시 시도하십시오.", true);
         }
     }
 
@@ -1661,26 +1661,26 @@ public class LobbyManager : MonoBehaviour
 
     static string FriendlyError(Exception e)
     {
-        if (RefusedByHost()) return "이미 게임이 진행 중인 방이에요. 게임이 끝나면 들어갈 수 있어요.";
+        if (RefusedByHost()) return "이미 게임이 진행 중인 방입니다. 게임이 끝나면 들어갈 수 있습니다.";
         if (e is SessionException se)
         {
             switch (se.Error)
             {
-                case SessionError.SessionNotFound: return "방을 찾을 수 없어요. 코드가 맞는지 확인해 주세요.";
-                case SessionError.SessionDeleted: return "이미 닫힌 방이에요.";
-                case SessionError.Forbidden: return "들어갈 수 없는 방이에요. (가득 찼거나 이미 시작했어요)";
-                case SessionError.RateLimitExceeded: return "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.";
-                case SessionError.NotAuthorized: return "로그인이 만료됐어요. 게임을 다시 실행해 주세요.";
+                case SessionError.SessionNotFound: return "방을 찾을 수 없습니다. 코드가 맞는지 확인해 주십시오.";
+                case SessionError.SessionDeleted: return "이미 닫힌 방입니다.";
+                case SessionError.Forbidden: return "들어갈 수 없는 방입니다. (가득 찼거나 이미 시작했습니다)";
+                case SessionError.RateLimitExceeded: return "요청이 너무 많습니다. 잠시 후 다시 시도해 주십시오.";
+                case SessionError.NotAuthorized: return "로그인이 만료되었습니다. 게임을 다시 실행해 주십시오.";
                 case SessionError.NetworkManagerNotInitialized:
                 case SessionError.NetworkManagerStartFailed:
-                case SessionError.NetworkSetupFailed: return "네트워크를 시작하지 못했어요. 다시 시도해 주세요.";
+                case SessionError.NetworkSetupFailed: return "네트워크를 시작하지 못했습니다. 다시 시도해 주십시오.";
             }
             return $"오류: {se.Error}";
         }
         string m = e.Message ?? "";
-        if (m.Contains("full", StringComparison.OrdinalIgnoreCase)) return "방이 가득 찼어요.";
-        if (m.Contains("not found", StringComparison.OrdinalIgnoreCase)) return "방을 찾을 수 없어요.";
-        return "문제가 생겼어요: " + (m.Length > 80 ? m.Substring(0, 80) + "..." : m);
+        if (m.Contains("full", StringComparison.OrdinalIgnoreCase)) return "방이 가득 찼습니다.";
+        if (m.Contains("not found", StringComparison.OrdinalIgnoreCase)) return "방을 찾을 수 없습니다.";
+        return "문제가 생겼습니다: " + (m.Length > 80 ? m.Substring(0, 80) + "..." : m);
     }
 }
 

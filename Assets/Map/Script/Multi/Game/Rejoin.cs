@@ -27,9 +27,9 @@ public static class Rejoin
     const double ExpireHours = 3;
     public const string SessionKeyPlayers = "players";
     /// <summary>방장이 방을 닫을 때 참가자에게 보내는 끊김 이유. 이걸 받으면 다시 참가 표를 지운다</summary>
-    public const string RoomClosedReason = "방장이 게임을 끝내고 방을 닫았어요.";
+    public const string RoomClosedReason = "방장이 게임을 끝내고 방을 닫았습니다.";
     /// <summary>방장이 명단에 없는 사람을 내보낼 때의 이유 (예: 나가 있는 동안 게임이 끝나고 새 게임이 시작됨). 이걸 받으면 표를 지운다</summary>
-    public const string GameInProgressReason = "이미 진행 중인 게임이에요. 게임이 끝나면 들어올 수 있어요.";
+    public const string GameInProgressReason = "이미 진행 중인 게임입니다. 게임이 끝나면 들어올 수 있습니다.";
 
     /// <summary>이번 게임에서 이 PC의 대원 표식 (게임 시작·다시 참가 때 정해짐)</summary>
     public static string Token = "";
@@ -257,7 +257,7 @@ public static class Rejoin
                 if (oldClient != clientId && oldClient != NetworkManager.ServerClientId && nm.ConnectedClients.ContainsKey(oldClient))
                 {
                     Debug.Log($"[Rejoin] 남아 있던 예전 연결 client {oldClient}을 끊음");
-                    nm.DisconnectClient(oldClient, "같은 대원이 다시 접속했어요.");
+                    nm.DisconnectClient(oldClient, "같은 대원이 다시 접속했습니다.");
                 }
             }
             if (!returning) { e.cabinetId = -1; e.cabinetScene = ""; } // normal floor spawn is not a rejoin

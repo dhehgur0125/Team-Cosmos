@@ -80,7 +80,38 @@ namespace VoidLast.MapTools
                 go.GetComponent<MonsterNotePaper>().index = s.index;
                 placed++;
             }
-            return "몬스터 " + monsters + "마리 지움, 캐비닛: " + cabinets + ", 정보 종이 " + placed + "장";
+            int fills = AddStartRoomFill();
+            return "몬스터 " + monsters + "마리 지움, 캐비닛: " + cabinets + ", 정보 종이 " + placed + "장, 시작 방 천장 보조 조명 " + fills + "개";
+        }
+
+        // ------------------------------------------------------------------ 시작 방 천장 보조 조명
+        public const string FillRootName = "F5 Start Room Ceiling Fill";
+
+        /// <summary>
+        /// 시작 방(승무원 침실, x −58~−42 · z −38~−18)의 천장 등은 발광 무늬만 있고 실제 빛이 없어서,
+        /// 어두운 방에서 하얀 줄만 허공에 떠 보였다. 천장 바로 아래에 약한 빛(그림자 없음)을 두어 등 둘레가 희미하게 보이게 한다.
+        /// </summary>
+        public static int AddStartRoomFill()
+        {
+            var old = GameObject.Find(FillRootName);
+            if (old != null) Object.DestroyImmediate(old);
+            var root = new GameObject(FillRootName);
+            int n = 0;
+            foreach (float z in new[] { -34f, -28f, -22f })
+                foreach (float x in new[] { -54f, -46f })
+                {
+                    var go = new GameObject("Ceiling Fill " + (++n));
+                    go.transform.SetParent(root.transform, false);
+                    go.transform.position = new Vector3(x, FloorY + 3.55f, z);
+                    var light = go.AddComponent<Light>();
+                    light.type = LightType.Point;
+                    light.range = 4.5f;
+                    light.intensity = 0.35f;
+                    light.color = new Color(0.78f, 0.86f, 1f);
+                    light.shadows = LightShadows.None;
+                    light.lightmapBakeType = LightmapBakeType.Realtime;
+                }
+            return n;
         }
 
         // ------------------------------------------------------------------ 종이 프리팹

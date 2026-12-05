@@ -147,7 +147,7 @@ namespace VoidLast.MapTools
 
             Header(left, "대원 정보", 0);
             Label(left, "닉네임", 90);
-            lm.nicknameInput = Input(left, "NicknameInput", "닉네임을 입력하세요", 16);
+            lm.nicknameInput = Input(left, "NicknameInput", "닉네임을 입력하십시오", 16);
             TopRow(lm.nicknameInput.GetComponent<RectTransform>(), 126, 64, 40, 40);
 
             lm.createOpenButton = Btn(left, "CreateRoomButton", "방 만들기", LobbyStyle.Accent, 30, FontStyles.Bold);
@@ -167,7 +167,7 @@ namespace VoidLast.MapTools
             jcb.anchorMin = new Vector2(1, 1); jcb.anchorMax = new Vector2(1, 1); jcb.pivot = new Vector2(1, 1);
             jcb.anchoredPosition = new Vector2(-40, -512); jcb.sizeDelta = new Vector2(144, 64);
 
-            var hint = Txt(left, "Hint", "친구가 알려준 참가 코드를 입력하면 비공개 방에도 들어갈 수 있어요.\n방장이 게임을 시작하면 모든 대원이 함께 이동해요.", 19, LobbyStyle.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Normal);
+            var hint = Txt(left, "Hint", "친구가 알려준 참가 코드를 입력하면 비공개 방에도 들어갈 수 있습니다.\n방장이 게임을 시작하면 모든 대원이 함께 이동합니다.", 19, LobbyStyle.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Normal);
             var hr = hint.rectTransform; hr.anchorMin = new Vector2(0, 0); hr.anchorMax = new Vector2(1, 0); hr.pivot = new Vector2(0.5f, 0);
             hr.anchoredPosition = new Vector2(0, 36); hr.sizeDelta = new Vector2(-80, 90);
 
@@ -200,7 +200,7 @@ namespace VoidLast.MapTools
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             lm.roomListContent = content;
 
-            lm.emptyListLabel = Txt(right, "EmptyLabel", "열린 방이 없어요.\n<size=22><color=#8A96A3>방을 만들거나 참가 코드로 들어가 보세요.</color></size>", 30, LobbyStyle.Text, TextAlignmentOptions.Center, FontStyles.Normal).gameObject;
+            lm.emptyListLabel = Txt(right, "EmptyLabel", "열린 방이 없습니다.\n<size=22><color=#8A96A3>방을 만들거나 참가 코드로 들어가 보십시오.</color></size>", 30, LobbyStyle.Text, TextAlignmentOptions.Center, FontStyles.Normal).gameObject;
             var el = (RectTransform)lm.emptyListLabel.transform; el.anchorMin = el.anchorMax = new Vector2(0.5f, 0.5f); el.sizeDelta = new Vector2(800, 120);
 
             // row template
@@ -373,7 +373,7 @@ namespace VoidLast.MapTools
             }
             lm.maxPlayerButtons = btns.ToArray();
 
-            lm.privateToggle = Tog(cr, "PrivateToggle", "비공개 방  <size=18><color=#8A96A3>(목록에 안 보이고 참가 코드로만 들어와요)</color></size>");
+            lm.privateToggle = Tog(cr, "PrivateToggle", "비공개 방  <size=18><color=#8A96A3>(목록에 안 보이고 참가 코드로만 들어옵니다)</color></size>");
             TopRow((RectTransform)lm.privateToggle.transform, 356, 48, 40, 40);
 
             lm.createCancelButton = Btn(cr, "CancelButton", "취소", LobbyStyle.ButtonDark, 24, FontStyles.Normal);
