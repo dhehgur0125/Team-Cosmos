@@ -91,7 +91,7 @@ namespace VoidLast.MapTools
         }
 
         /// <summary>메시에 뒤집은 면(법선도 반대)을 덧붙여 양쪽에서 보이게. 이미 했으면 false</summary>
-        static bool MakeTwoSided(Mesh mesh)
+        public static bool MakeTwoSided(Mesh mesh)
         {
             if (!mesh.isReadable || IsTwoSided(mesh)) return false;
             int n = mesh.vertexCount;

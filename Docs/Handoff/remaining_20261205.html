@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>VOID LAST 남은 할 일 (2026-12-05)</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 10.2pt; line-height: 1.5; color: #1b1f24; }
+  h1 { font-size: 19pt; margin: 0 0 4px; }
+  h2 { font-size: 13.5pt; margin: 20px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #1b1f24; }
+  h3 { font-size: 11.5pt; margin: 14px 0 4px; }
+  .sub { color: #555; margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.4pt; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid #b9bec5; padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #eef0f3; }
+  td.n { text-align: center; width: 24px; }
+  td.c { text-align: center; white-space: nowrap; }
+  .done { color: #11703a; font-weight: bold; }
+  .part { color: #9a5a00; font-weight: bold; }
+  .todo { color: #a11d1d; font-weight: bold; }
+  ul { margin: 2px 0 8px; padding-left: 0; list-style: none; }
+  li { margin: 2px 0; padding-left: 1.3em; text-indent: -1.3em; }
+  .legend { background: #f6f7f9; border: 1px solid #dde0e4; padding: 6px 9px; margin: 8px 0; font-size: 9.4pt; }
+  .warn { background: #fff6e8; border: 1px solid #f0d3a2; padding: 6px 9px; margin: 8px 0; font-size: 9.4pt; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f2f4; padding: 0 3px; }
+  .note { font-size: 9.2pt; color: #444; }
+  .page { page-break-before: always; }
+  .big { font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<h1>VOID LAST — 남은 할 일</h1>
+<p class="sub">2026-12-05 기준 · 커밋 <code>a8d815159</code>까지 반영. 기획서 구현 순서 1~11단계는 모두 들어갔고, 12-04 플레이테스트에서 나온 "고칠 것" 1~10번도 끝났습니다.
+<b>남은 것은 대부분 "실제 사람·실제 PC로 확인하기"와 "해 보고 수치 맞추기"</b>입니다. 지금까지 시험은 에디터 안(혼자 실행, 가상 접속자 최대 4명)에서만 했습니다.</p>
+
+<h2>한눈에 보기</h2>
+<table>
+<tr><th>순서</th><th>묶음</th><th style="white-space:nowrap">개수</th><th>왜 필요한가</th></tr>
+<tr><td class="c todo">1순위</td><td>다른 PC 여러 대 + 빌드로 실제 접속 시험</td><td class="c">8</td><td>에디터 안 시험은 지연·실제 마이크·진짜 강제 종료가 없어 확인 못 한 것이 많음. 발표 전 반드시</td></tr>
+<tr><td class="c todo">2순위</td><td>실제 키보드·마우스·귀로 해 보기</td><td class="c">9</td><td>지금까지 F 길게 누르기·레버·스캔 등을 코드로 대신 불렀음</td></tr>
+<tr><td class="c part">3순위</td><td>체감 조정 (수치)</td><td class="c">7</td><td>시간 제한·몬스터 세기·학습 AI 효과는 사람이 해 봐야 맞출 수 있음</td></tr>
+<tr><td class="c part">4순위</td><td>에디터에서도 아직 못 본 멀티 기능</td><td class="c">5</td><td>코드는 있지만 한 번도 실제로 돌려 보지 못함</td></tr>
+<tr><td class="c">시간 되면</td><td>작은 정리·알려진 문제</td><td class="c">11</td><td>게임 진행에는 지장 없음. 완성도·발표 인상용</td></tr>
+</table>
+<div class="legend">표시: <span class="todo">□ 아직 안 함</span> · <span class="part">△ 일부만 확인</span> · <span class="done">■ 끝남</span>. "어디"는 고칠 때 볼 파일·값입니다. 수치는 거의 다 <code>Assets/Resources/GameBalance.asset</code> 한 파일에 있습니다.</div>
+
+<h2>1순위 · 다른 PC + 빌드로 실제 접속 (발표 전 반드시)</h2>
+<p class="note">준비: 빌드 1개를 만들어 PC 2~4대에 나눠 설치. 가능하면 노트북 1대 포함(그래픽 "낮음" 자동 선택 확인용). 각 항목은 "되면 ■로 표시"하는 체크리스트로 쓰면 됩니다.</p>
+<table>
+<tr><th>#</th><th>확인할 것</th><th>어떻게</th><th>안 되면 볼 곳</th></tr>
+<tr><td class="n">1</td><td><b>빌드 자체</b>: 처음 화면 → 로비 → Exit, 화면 모드(전체/창)·비율 설정이 실제로 바뀌는지, 노트북에서 "낮음"이 자동으로 골라지는지</td><td>빌드 실행. 빌드 시간이 많이 늘었는지도 봄(GPU 셰이더 변형)</td><td><code>Settings/DisplaySettings.cs</code>, <code>GraphicsQuality.cs</code></td></tr>
+<tr><td class="n">2</td><td><b>방 만들기·참가·시작</b>: 코드 참가, 직업 정원(전투 2·스캔 1·힐러 1), 동시에 같은 직업 누르기, 2명 이상만 시작</td><td>2~4대가 같은 방에</td><td><code>LobbyManager.cs</code></td></tr>
+<tr><td class="n">3</td><td><b>음성 전부</b>: 근거리 대화 거리, 무전(V), 죽은 뒤 사망자 채널·관전 대상 위치에서 듣기, 무전 중 4m 안만 육성으로 들림</td><td>서로 떨어져서 말해 보기</td><td><code>VoiceChat/Scripts/InGameVoiceChat.cs</code>, <code>VoiceChatService.cs</code></td></tr>
+<tr><td class="n">4</td><td><b>음성 어그로</b>: 말소리에 몬스터가 오는 기준이 적당한지, 캐비닛 안에서 말하면 절반 거리</td><td>몬스터 근처에서 말하기·소리 지르기</td><td>4단계 설정값(GameBalance), <code>InGameVoiceChat.cs</code></td></tr>
+<tr><td class="n">5</td><td><b>층 이동</b>: 계단에 모두 모여 F(준비 n/N), 참가자 화면 도착 연출·문 열림, 실제 지연이 있을 때 동시 이동</td><td>5층부터 실제로 내려가기</td><td><code>Stage2/Floors/FloorTransition.cs</code></td></tr>
+<tr><td class="n">6</td><td><b>다시 참가</b>: 작업 관리자로 진짜 강제 종료 → 다시 켜서 참가, 와이파이 끊기, 같은 PC에 창 2개(창 번호 구분), 3층 경보·탈출 도중, 캐비닛 안에 있을 때 나갔다 오기</td><td>각 상황에서 HP·아이템·직업·위치가 돌아오는지</td><td><code>Multi/Game/Rejoin.cs</code>, <code>LobbyManager.RejoinAsync</code></td></tr>
+<tr><td class="n">7</td><td><b>지연 있는 협동</b>: 3층 함교 레버 둘이 동시에(0.35초 안 겹침), 1층 격벽 레버 잡아 주고 동료 지나가기</td><td>두 PC가 동시에 F</td><td><code>F3MissionDirector.cs</code>, <code>F1MissionDirector.cs</code></td></tr>
+<tr><td class="n">8</td><td><b>다른 대원 모습</b>: 헤드램프 빛이 렌즈에서 나가는지, 손전등 그림자 얼룩 없는지, 우주복 색 겹침 없는지, 캐비닛 문 움직임</td><td>서로 비춰 보기</td><td><code>FpsWeaponFlashlight.cs</code>, <code>PlayerSuitColor.cs</code></td></tr>
+</table>
+
+<h2>2순위 · 실제 키보드·마우스·귀로 해 보기</h2>
+<p class="note">혼자 실행(층 씬을 열고 Play)으로도 대부분 됩니다. 지금까지는 같은 동작을 코드로 대신 불러서 확인했습니다.</p>
+<table>
+<tr><th>#</th><th>해 볼 것</th><th>보는 점</th></tr>
+<tr><td class="n">1</td><td>5층 튜토리얼을 목록대로 따라 하기 (E 손전등 · V 무전 · 배터리 줍기 · 1번 장비 + R 충전 · 종이 F/ESC · 계단 F)</td><td>체크가 바로 접히는지. <b>종이를 연 뒤 "종이 n/4"가 바뀌는지</b>(심사 때 0/4로 남아 보였음, 코드로 열어서 생긴 것일 수 있음)</td></tr>
+<tr><td class="n">2</td><td>캐비닛: F로 들어가기·나오기, 문틈 시야 제한, 손전등 자동 꺼짐</td><td>마우스 시야 제한이 답답하지 않은지</td></tr>
+<tr><td class="n">3</td><td>스캐너 들고 좌클릭 → 길 안내 화살표(노란 표시 10초)</td><td>처음 하는 사람이 화살표만 보고 목표까지 갈 수 있는지</td></tr>
+<tr><td class="n">4</td><td>4층 전력 셀 든 채 달리기·좌클릭</td><td>막히는지, 안내가 뜨는지</td></tr>
+<tr><td class="n">5</td><td>힐러 구급상자 쓰는 중 움직이기</td><td>취소되고 횟수는 그대로인지</td></tr>
+<tr><td class="n">6</td><td>고치 앞에서 F 5초 구출 (2인 필요)</td><td>실제 키로 길게 누르기</td></tr>
+<tr><td class="n">7</td><td>3층: 처음부터 경보 → 실제로 달려서 B 계단 탈출 / 1층: 발사 → 격벽 → 해치 → 탈출선까지 질주</td><td>시간 안에 될 만한지(3순위 수치와 연결)</td></tr>
+<tr><td class="n">8</td><td>귀로 듣기: 무전 음질, 3층 사이렌·불꽃 소리, 2층 도착 쾅 7번, 개구리 경고음(임시 소리), 설정 창 음량</td><td>너무 크거나 작은 소리</td></tr>
+<tr><td class="n">9</td><td>1층 탈출선 문이 실제로 열린 상태(배터리 넣은 뒤)에서 본 입구 모습 (12-05 정리)</td><td>입구등·경고 줄·화살표가 어색하지 않은지</td></tr>
+</table>
+
+<h2>3순위 · 체감 조정 (해 보고 수치 맞추기)</h2>
+<table>
+<tr><th>#</th><th>무엇</th><th>지금 값</th><th>어디</th></tr>
+<tr><td class="n">1</td><td>3층 서버 3대 제한 시간, 경보 동안 몬스터가 콘솔까지 오는지, 탈출 거리·문 닫힘</td><td>40초 · 경보 30초 · 탈출 81m(달리기 약 18초) · 첫 대원 들어가고 15초</td><td>3층 씬의 <code>F3 Mission Director</code> (3층 씬은 팀원 담당 — 아래 주의 참고)</td></tr>
+<tr><td class="n">2</td><td>1층 출발 시간, 계단 매복 모습, 계단·발판 옆으로 뛰어내리는 지름길</td><td>120초 (기획 150초)</td><td><code>F1MissionDirector.cs</code>, <code>F1MissionSetup.cs</code></td></tr>
+<tr><td class="n">3</td><td>4층 눈 있는 대형 순찰이 B 계단으로 내려온 첫 방(정비 입구)을 지나감 → 너무 빡빡한지</td><td>순찰 7곳</td><td><code>F4MissionSetup.PlaceMonsters</code> (메뉴 6e2로 몬스터만 다시 놓기)</td></tr>
+<tr><td class="n">4</td><td>한 층 약 30분 목표에 맞는지 → 판 기록 CSV 보고 버티기 시간 조정</td><td>—</td><td>판 기록 <code>persistentDataPath/PlayLogs</code>, GameBalance 버티기 값</td></tr>
+<tr><td class="n">5</td><td><b>학습 AI 이용자 시험</b>: 고정 AI / 학습 AI / 학습만을 팀마다 순서를 바꿔 해 보고 시간·피해·쓰러진 횟수·설문 비교. 실제로 "맞는 전술이 통한 비율"이 시뮬레이션 가정(0.6)과 맞는지</td><td>보상 배율 ×3, 온도 0.4, 기본 가중치 0.8</td><td>설정 창 Game 탭, GameBalance <code>learningRewardScale</code>·<code>learningTemperature</code>, 시뮬레이션 메뉴 Learning/Run Step 8 Simulation</td></tr>
+<tr><td class="n">6</td><td>몬스터 세기: 스턴 시간·속도·피해, 3~4인일 때 층당 배터리 개수</td><td>배터리 2인 3·3인 4·4인 5</td><td>GameBalance</td></tr>
+<tr><td class="n">7</td><td>화면: 다른 층(1~4층)의 바닥 안개 모습, 노트북(낮음 품질)에서 어두운 곳이 너무 안 보이는지</td><td>안개 진하기 0.11</td><td><code>Particle_GroundFog.prefab</code></td></tr>
+</table>
+
+<h2>4순위 · 에디터에서도 아직 못 본 멀티 기능</h2>
+<table>
+<tr><th>#</th><th>기능</th><th>메모</th></tr>
+<tr><td class="n">1</td><td>1층 격벽 레버를 한 명이 잡고 다른 대원이 지나가기, 참가자가 배터리로 탈출선 해치 열기</td><td>4인 시험에서는 일부만 탑승·시간 초과까지만 확인</td></tr>
+<tr><td class="n">2</td><td>3층 함교 문이 참가자 화면에서도 열리는지</td><td>방장 쪽 상태만 확인함</td></tr>
+<tr><td class="n">3</td><td>3층 도중 다시 참가 (경보·탈출 중 포함)</td><td>임무 상태는 네트워크 변수 하나라 될 것으로 보지만 미확인</td></tr>
+<tr><td class="n">4</td><td>방장이 다음 층을 못 불러올 때 모두 이 층에 남기(<code>CancelMoveRpc</code>)</td><td>일부러 만들기 어려움</td></tr>
+<tr><td class="n">5</td><td>5층에서 나간 대원 물건 떨어뜨리기, 층 이동 후 남은 아이템 목록 다시 보내기</td><td>다른 층에서는 확인됨</td></tr>
+</table>
+
+<h2>시간 되면 · 작은 정리와 알려진 문제</h2>
+<table>
+<tr><th>#</th><th>내용</th><th>어디</th></tr>
+<tr><td class="n">1</td><td>2층 임무 장치는 키 설정과 상관없이 F 고정 (다른 층은 키 설정을 따름)</td><td><code>F2MissionDirector.InteractHeld</code></td></tr>
+<tr><td class="n">2</td><td>1층 탈출 엔딩 연출 없음 (ESCAPED 화면만)</td><td><code>GameOverScreen.ShowEscape</code></td></tr>
+<tr><td class="n">3</td><td>개구리 숨소리 없음, 경고음이 코드로 만든 임시 소리 (<code>warnClip</code> 비어 있음)</td><td><code>Monster/Scripts/FrogMonsterAI.cs</code></td></tr>
+<tr><td class="n">4</td><td>2층 길찾기 바닥이 책상 같은 소품 위로도 이어져 눈 없는 대형이 소품 위로 올라갈 때가 있음</td><td>2층 NavMesh 굽기</td></tr>
+<tr><td class="n">5</td><td>좁은 화면 비율에서 임무 알림과 목표 카드가 살짝 겹침, 줄바꿈</td><td><code>MissionHud.cs</code></td></tr>
+<tr><td class="n">6</td><td>예전 아이템 코드가 남아 있음 (탄알집·주사기·재장전 애니메이션·판 기록 항목, README 문구). 게임엔 안 나옴</td><td><code>FarmingItems.cs</code>, <code>PlayerCountGate.cs</code>, <code>NetworkPickupRegistry.cs</code> 등</td></tr>
+<tr><td class="n">7</td><td>안 쓰는 값: 로비의 <code>gameSceneName</code>(시작 층은 이제 설정 <code>GameSettings.DemoStartFloor2</code>로 정해짐 — 5층 또는 2층). 로비를 다시 만드는 메뉴도 이 값을 씀</td><td><code>LobbyManager.cs:34</code>, <code>LobbySceneBuilder.cs:88</code></td></tr>
+<tr><td class="n">8</td><td>강제 종료 후 안 돌아오는 대원이 방장 쪽에 30초 남아 있음 (전송 시간 제한)</td><td>NGO 설정</td></tr>
+<tr><td class="n">9</td><td>최적화: 층마다 남아 있는 우주 정거장 외부 배경(물체 약 1,000개) — 그리지는 않지만 메모리·로딩 시간 차지. 계단실 조각을 항상 켠 뒤 성능도 미측정</td><td>층 씬, <code>ShipHullVisibility</code></td></tr>
+<tr><td class="n">10</td><td>콘솔 경고 정리 (<code>FindFirstObjectByType</code> 사용 중지 안내, 이름 가림) — 동작과 무관</td><td>여러 스크립트</td></tr>
+<tr><td class="n">11</td><td>안 쓰는 파일: 예전 총 손전등 모델(<code>Player/Prefabs/Item/Flashlight/VOID_LAST_WeaponFlashlight.prefab</code> 등), 빛 방출기(고를 수 없게 막아 둠)</td><td>지워도 되는지 팀 확인</td></tr>
+</table>
+
+<h2>시험할 때 주의 (실제로 겪은 것)</h2>
+<div class="warn">
+<ul>
+<li>■ <b>플레이 중에 코드를 저장하지 마세요.</b> Unity가 다시 컴파일해서 판이 깨집니다(가상 접속자도 로비로 튕김).</li>
+<li>■ <b>방장 에디터가 일시정지되면 약 30초 뒤 Relay가 끊깁니다.</b> Error Pause는 끄고, 4인 시험 땐 일시정지 여부를 자주 확인하세요. 12-05에도 원인 모를 일시정지가 한 번 있었습니다.</li>
+<li>■ 가상 접속자(MPPM) 1명당 디스크 약 9GB. 시험 전 여유 30GB 이상.</li>
+<li>■ <b>3층 씬은 팀원 담당</b>입니다. 메뉴 6c(통째로 다시 만들기)·9(층 나누기)는 3층에 돌리지 말고 6c2처럼 "있는 것만 고치는" 방식으로.</li>
+<li>■ 커밋에서 뺄 것: <code>NotoSansKR SDF.asset</code>, <code>LiberationSans SDF - Fallback.asset</code>(실행하면 저절로 바뀜), 지워진 <code>Team-Cosmos.slnx</code>.</li>
+<li>■ 에디터에서 물체를 끄면 화면이 바로 안 바뀌고 예전 모습이 보일 수 있습니다(GPU Resident Drawer). 씬을 저장하고 다시 열면 보입니다.</li>
+<li>■ 혼자 끝까지 보기: <code>FpsHealth.DamageBlocked = true</code>, 임무 건너뛰기: <code>FloorCarryOver.ClearedFloors.Add(층)</code> 후 <code>FloorTransition.Instance.BeginMove('A' 또는 'B', false)</code>.</li>
+</ul>
+</div>
+
+<h2>최근 끝난 것 (12-04 ~ 12-05)</h2>
+<table>
+<tr><th>내용</th><th>커밋</th></tr>
+<tr><td>캐비닛 안 손전등 자동 끄기, 5층 방송 자막 위치, Backups 폴더 git 제외</td><td><code>27433c34b</code></td></tr>
+<tr><td>우주복 색 겹침 수정 (방장이 대원 번호를 나눠 줌)</td><td><code>471607784</code></td></tr>
+<tr><td>고칠 것 1~5: 시작 자리 띄우기, 예전 판 창 정리, 스캔 길 안내 화살표, 직업 동시 선택, 대기실 "직업 고르는 중"</td><td><code>540e7ad8b</code></td></tr>
+<tr><td>에디터 4인 시험 (코드 변경 없음): 직업 4명, 계단 4/4 모여 이동, 사망 → 고치 → 구출, 3층 레버 동시, 1층 일부만 탑승 → 시간 끝나 탄 대원만 탈출 → 같은 방 대기실</td><td>—</td></tr>
+<tr><td>고칠 것 6~10 + 게임 문구 어체(~습니다): '감지기' → '스캐너', 한글 줄바꿈, 바닥 안개, 5층 천장 보조 빛, 예전 음성 시험 패널 삭제. 1층 탈출선 문 안쪽 정리(의자·모니터·배관 끄고 입구등·경고 줄·화살표)</td><td><code>a8d815159</code></td></tr>
+</table>
+<p class="note">자세한 기록: <code>Docs/Handoff/remaining_11.html</code>(단계별 구현 내용), <code>Assets/Map/Scenes/Floors/HANDOFF_floor_missions.md</code>(층별 임무 규칙), <code>Docs/심사위원_플레이테스트_2026-12-04.md</code>(혼자 플레이 평가). 이 PDF에는 코드가 들어 있지 않으니 최신 저장소를 받아서 이어 가면 됩니다.</p>
+
+</body>
+</html>
