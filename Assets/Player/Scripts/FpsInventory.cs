@@ -75,7 +75,6 @@ namespace VoidLast.Player
             interactor = GetComponent<FpsItemInteractor>();
             view = GetComponent<FpsItemView>();
             pistol = GetComponent<FpsPistol>();
-            if (GetComponent<FpsMapItem>() == null) gameObject.AddComponent<FpsMapItem>();
         }
         void OnEnable() { equipment.SlotChanged += SelectionChanged; health.Died += CancelUse; }
         void OnDisable() { equipment.SlotChanged -= SelectionChanged; health.Died -= CancelUse; CancelUse(); batteryPendingSlot=-1; }

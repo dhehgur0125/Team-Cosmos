@@ -35,8 +35,10 @@ namespace VoidLast.Player
         public static bool Blocked;
         /// <summary>캐비닛에 숨어 있는 동안: 둘러보기(마우스)와 상호작용(F)만 남기고 나머지 조작을 지운다</summary>
         public static bool HideLock;
+        /// <summary>TAB 층 지도를 보는 중(FloorMapView): 걷기·둘러보기·달리기·앉기·점프·손전등만 남긴다. 스캐너 직업이 스캐너를 들고 있으면 왼쪽 클릭(스캔)도 남긴다.</summary>
+        public static bool MapOpen;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Blocked = false; HideLock = false; }
+        static void ResetStatics() { Blocked = false; HideLock = false; MapOpen = false; }
 
         FpsInventory _inventory;
 
@@ -54,6 +56,19 @@ namespace VoidLast.Player
             ReadInput();
             ApplyHeavyLoad();
             if (HideLock) KeepOnlyLookAndInteract();
+            else if (MapOpen) ApplyMapLimits();
+        }
+
+        FpsEquipment _equipment;
+
+        void ApplyMapLimits()
+        {
+            Interact = false; InteractHeld = false; Drop = false; Reload = false; ReloadHeld = false;
+            Slot = 0; Aim = false; AimPressed = false;
+            if (_equipment == null) _equipment = GetComponent<FpsEquipment>();
+            bool scanner = FpsUniqueItem.For(gameObject).Kind == UniqueItemKind.Scanner
+                           && _equipment != null && _equipment.SelectedSlot == _equipment.JobSlot;
+            if (!scanner) { Attack = false; AttackHeld = false; }
         }
 
         void KeepOnlyLookAndInteract()

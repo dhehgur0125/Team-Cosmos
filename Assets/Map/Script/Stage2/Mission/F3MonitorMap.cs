@@ -33,16 +33,22 @@ public sealed class F3MonitorMap
 
     public bool Visible => _panel.activeSelf;
 
+    static F3MonitorMap _current;
+    /// <summary>감시 화면이 내 화면에 떠 있는지 (떠 있으면 TAB 층 지도 FloorMapView를 숨긴다)</summary>
+    public static bool AnyVisible => _current != null && _current._panel != null && _current._panel.activeInHierarchy;
+    static readonly Color MonitorGreen = new Color(0.45f, 1f, 0.6f);
+
     public F3MonitorMap(MissionHud hud, F3MissionDirector.MapRoom[] rooms, Rect[] corridors, float floorY)
     {
         _hud = hud;
+        _current = this;
         _floorY = floorY;
         _dotSprite = MakeDot();
 
-        var panel = hud.Img(hud.Root, "Monster Monitor", new Color(0.02f, 0.05f, 0.07f, 0.98f));
+        var panel = hud.Img(hud.Root, "Monster Monitor", new Color(0.015f, 0.06f, 0.035f, 0.98f));   // TAB 층 지도(푸른 도면)와 구분되는 녹색 감시 화면
         MissionHud.Anchor(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(PanelWidth, PanelHeight));
         _panel = panel.gameObject;
-        var title = hud.Txt(panel.transform, "Title", "3층 보안실 감시 화면 · 몬스터·대원·차단기", 26, MissionHud.Cyan, TextAlignmentOptions.Center);
+        var title = hud.Txt(panel.transform, "Title", "보안실 실시간 감시 · 몬스터·대원·차단기", 26, MonitorGreen, TextAlignmentOptions.Center);
         title.fontStyle = FontStyles.Bold;
         MissionHud.Anchor(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(PanelWidth, 36));
         var legend = hud.Txt(panel.transform, "Legend",

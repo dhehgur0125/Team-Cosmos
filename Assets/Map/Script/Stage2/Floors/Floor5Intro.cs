@@ -94,7 +94,7 @@ public sealed class Floor5Intro : MonoBehaviour
         _hud.Line(_light, K(GameAction.Flashlight) + " 손전등 켜기");
         _hud.Line(_radio, K(GameAction.Radio) + "를 누르고 무전으로 말해 보기");
         _hud.Raw("오른쪽 위 마이크 막대 = 지금 내 목소리가 몬스터에게 들리는 거리");
-        _hud.Line(_battery, SupplyRoom + "에서 배터리 줍기");
+        _hud.Line(_battery, SupplyRoom + " 상자에서 배터리 찾기 (" + K(GameAction.Interact) + " 길게)");
         _hud.Line(_charged, "1번 장비를 들고 " + K(GameAction.Reload) + " 길게 눌러 배터리로 충전");
         int read = MonsterNotes.Count;
         _hud.Line(read >= MonsterNotes.Total, "방마다 있는 몬스터 정보 종이 읽기 " + read + "/" + MonsterNotes.Total + "  <color=#9FB3C2>(ESC → 자료)</color>");

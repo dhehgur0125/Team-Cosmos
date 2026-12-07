@@ -147,8 +147,8 @@ namespace VoidLast.MapTools
             if (floor == 1) log.Add(EscapeShipEntranceSetup.TidyOpenScene());
             // 6d) 4층 임무·몬스터 (4층 씬에만 만든다. A 계단으로만 내려가게 바뀜)
             if (floor == 4) log.Add(F4MissionSetup.BuildInOpenScene());
-            // 6e) 파밍 아이템 (탄알집 5 · 주사기 3, 메뉴 6f와 같은 자리)
-            log.Add(FarmingItemsSetup.BuildInOpenScene(floor));
+            // 6e) 상자 모두 열리게 + 파밍 배터리(메뉴 6f와 같은 자리, 6m 안 상자에 넣음) + 층마다 무작위 상자 배터리 1 (메뉴 Items/Make All Crates Openable)
+            log.Add(CrateLootSetup.BuildInOpenScene(floor));
             // 6f) 인원별 몬스터 (5층 쪼꼬미, 1·2층 3~4인 추가 몬스터)
             log.Add(BalanceMonstersSetup.BuildInOpenScene(floor));
             // 6g) 계단실 맨 위 천장 판 (보기용, 뚫려 보이지 않게)

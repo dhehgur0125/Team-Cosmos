@@ -10,7 +10,9 @@ namespace VoidLast.Player
         {
             if(Stage2NetworkBootstrap.IsOnline)return;
             int seed=Random.Range(1,int.MaxValue);
-            foreach(var root in scene.GetRootGameObjects())foreach(var box in root.GetComponentsInChildren<LootContainer>(true))box.SetSeed(seed);
+            var boxes=new System.Collections.Generic.List<LootContainer>();
+            foreach(var root in scene.GetRootGameObjects())boxes.AddRange(root.GetComponentsInChildren<LootContainer>(true));
+            LootContainer.SeedAll(boxes,seed);
         }
     }
 }

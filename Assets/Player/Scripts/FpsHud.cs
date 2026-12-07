@@ -34,7 +34,7 @@ namespace VoidLast.Player
 
         // 새 화면 (최소 표시)
         const float BarWidth = 280f;
-        TMP_Text hpNumber, hpUnit, ammoNow, ammoReserve;
+        TMP_Text hpNumber, hpUnit, ammoNow, ammoReserve, ammoName;
         Image hpFill;
         CanvasGroup barGroup;
         RectTransform barRect;
@@ -115,16 +115,13 @@ namespace VoidLast.Player
             ammoNow = HudStyle.Text(ammo, "Magazine", "10", 40, HudStyle.Ink, TextAlignmentOptions.BottomRight);
             ammoNow.fontStyle = FontStyles.Bold;
             HudStyle.Place(ammoNow.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-62, -2), new Vector2(120, 52));
+            // 직업 장비 이름 (숫자 위 작은 글자): 구급상자 / 스캐너 / 스턴 총
+            ammoName = HudStyle.Text(ammo, "Name", "", 14, HudStyle.Dim, TextAlignmentOptions.BottomRight);
+            HudStyle.Place(ammoName.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(0, 48), new Vector2(200, 20));
 
-            // 의료 키트 남은 횟수 글자 (FpsMedicalKitView가 내용을 씀): 탄약 자리에 같은 모양으로
+            // 예전 의료 키트 글자("의료 키트 2 / 4")는 숨긴다: 오른쪽 아래 숫자와 겹쳤다 (2026-12-07). 치료 진행은 가운데 아래 막대로.
             var kitLabel = root.Find("Medical Kit Uses");
-            var kitText = kitLabel != null ? kitLabel.GetComponent<Text>() : null;
-            if (kitText != null)
-            {
-                HudStyle.ApplyLegacy(kitText, 22, HudStyle.Soft);
-                kitText.alignment = TextAnchor.LowerRight;
-                HudStyle.Place(kitText.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-HudStyle.Margin, HudStyle.Margin), new Vector2(420, 70));
-            }
+            if (kitLabel != null) kitLabel.gameObject.SetActive(false);
 
             // 핫바 (가운데 아래): 상자 없이 아이템 그림 + 번호
             const float step = 90f;
@@ -166,6 +163,11 @@ namespace VoidLast.Player
                 {
                     context = "배터리로 충전 중   " + (charge.Progress * FpsBatteryCharge.Seconds).ToString("F1") + " / " + FpsBatteryCharge.Seconds.ToString("F1") + "초";
                     progress = charge.Progress;
+                }
+                else if (medicalKit != null && medicalKit.IsLocal && medicalKit.IsUsing)
+                {
+                    context = (medicalKit.UsingOnOther ? "동료 치료 중   " : "치료 중   ") + (medicalKit.UseProgress * medicalKit.UseDuration).ToString("F1") + " / " + medicalKit.UseDuration.ToString("F1") + "초";
+                    progress = medicalKit.UseProgress;
                 }
                 else if (inventory.IsUsing)
                 {
@@ -297,7 +299,13 @@ namespace VoidLast.Player
             // 직업 장비를 들고 있으면 남은 양 / 최대 (스턴 총 탄·스캐너·구급상자 횟수)
             bool show = !health.IsDead && equipment.SelectedSlot == equipment.JobSlot && JobCharge(out _, out _);
             ammoNow.enabled = ammoReserve.enabled = show;
+            if (ammoName != null) ammoName.enabled = show;
             if (!show) return;
+            if (ammoName != null)
+            {
+                var kind = unique != null ? unique.Kind : UniqueItemKind.None;
+                ammoName.text = kind == UniqueItemKind.Healer ? "구급상자" : kind == UniqueItemKind.Scanner ? "스캐너" : kind == UniqueItemKind.Stun ? "스턴 총" : "";
+            }
             JobCharge(out int left, out int max);
             ammoNow.text = left.ToString();
             ammoNow.color = left == 0 ? HudStyle.Danger : HudStyle.Ink;

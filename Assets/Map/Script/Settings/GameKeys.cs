@@ -10,6 +10,7 @@ public enum GameAction
     Sprint, Crouch, Jump,
     Interact, Drop, Reload, Flashlight,
     Radio, MicMute,
+    Map,
 }
 
 /// <summary>
@@ -27,6 +28,7 @@ public static class GameKeys
         Key.LeftShift, Key.LeftCtrl, Key.Space,
         Key.F, Key.Q, Key.R, Key.E,
         Key.V, Key.M,
+        Key.Tab,
     };
 
     static Key[] _keys;
@@ -164,6 +166,7 @@ public static class GameKeys
             case GameAction.Reload: return "배터리 충전 (길게)";
             case GameAction.Flashlight: return "손전등";
             case GameAction.Radio: return "무전 (누르는 동안)";
+            case GameAction.Map: return "지도 (누르는 동안)";
             default: return "마이크 끄기·켜기";
         }
     }

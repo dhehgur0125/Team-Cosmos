@@ -42,6 +42,7 @@ public sealed class PauseMenu : MonoBehaviour
         // 설정 창이 열려 있거나 키 입력을 기다리는 중이면 ESC는 그쪽에서 쓴다
         if (GameKeys.Listening || SettingsWindow.IsOpen || SettingsWindow.EscUsedFrame == Time.frameCount) return;
         if (MonsterNoteView.IsOpen || EscUsedFrame == Time.frameCount) return;   // 정보 종이 읽기 화면이 ESC를 썼다
+        if (!IsOpen && MissionHud.NoteOpen) return;   // 2층 기록·3층 함교 창: ESC는 창 닫기 (MissionHud.Tick)
         if (IsOpen)
         {
             EscUsedFrame = Time.frameCount;

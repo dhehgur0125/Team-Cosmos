@@ -355,6 +355,7 @@ private void Update()
         Scan(GameBalance.Current.scanCooldown, 50f);
         RevealMonsters(transform.position);
         ShowGoals();   // 길 안내: 지금 할 일 쪽 (거리 제한 없음)
+        FloorMapView.ReportScan(this);   // TAB 지도를 보는 중이면 결과를 모든 대원 지도에 올린다
         return true;
     }
 
@@ -388,6 +389,7 @@ private void Update()
             var container=item.GetComponent<LootContainer>();
             var device=item.GetComponent<MissionInteractable>();
             if(container!=null && !container.CanScan)continue;
+            if(device!=null && device.kind==MissionInteractable.Kind.Breaker)continue;   // 3층 차단기는 보안실 감시 화면으로만 찾는다
             bool mission = (pickup != null && FarmingItems.IsMissionItem(pickup.Item)) || container!=null || device!=null;
             // Mission objectives must remain detectable regardless of ordinary loot layer filters.
             if (!mission && itemLayer.value != 0 && (itemLayer.value & (1 << item.gameObject.layer)) == 0) continue;

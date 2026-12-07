@@ -13,7 +13,8 @@ using VoidLast.Player;
 ///  - 계단 문은 대원이 가까이 가면 저절로 열린다 (StairDoorController).
 ///  - 계단실 안: 위로 가는 계단(z −쪽)과 아래로 가는 계단(z +쪽)의 반쯤에 투명 벽이 있고, 그 앞(벽 앞 약 2.6m)에 서면 안내가 뜬다.
 ///    살아 있는 대원이 모두 같은 벽 앞에서 각자 F를 누르면(준비) 모두 함께 이동한다. 혼자면 바로 이동.
-///  - 올라가기: 임무와 상관없이 가능 (5층 제외). 내려가기: 이 층 임무를 깼거나 예전에 한 번 깬 층이어야 하고, descentSides의 계단만 (1층 제외).
+///  - 올라가기: 없음 (2026-12-07 맵 기획 변경. 위로 가는 계단은 투명 벽으로 막고 "위층 통로는 봉쇄되었습니다" 안내).
+///    내려가기: 이 층 임무를 깨야 하고, descentSides의 계단만 (1층 제외).
 ///  - 떠날 때: 화면이 짧게 어두워지고 방장이 다음 층 씬을 불러온다 (참가자는 로딩 화면).
 ///  - 도착: 같은 이름의 계단(A로 떠나면 A) 안, 문 바로 뒤 계단참에서 문을 보고 선 채로 화면이 밝아지고 문이 열리면 조종 가능.
 ///  - HP·핫바·탄약·손전등은 FloorCarryOver로 이어지고, 깬 층과 층마다 남은 파밍 아이템도 기억한다.
@@ -40,7 +41,8 @@ public sealed class FloorTransition : NetworkBehaviour
     public float FloorY => (floor - 1) * 8f;
     public bool HasNextFloor => floor > 1;
     public bool HasUpperFloor => floor < 5;
-    /// <summary>아래층으로 내려갈 수 있는지 (임무를 깼거나, 예전에 이 층을 깬 적이 있음. 임무가 없는 층은 바로 가능)</summary>
+    /// <summary>아래층으로 내려갈 수 있는지 (임무를 깼으면. 임무가 없는 층은 바로 가능).
+    /// 올라가기를 없앤 뒤(2026-12-07) 같은 층에 다시 올 일은 없지만, 깬 층 기록(ClearedFloors)은 다시 참가·시험용 층 넘기기에 그대로 쓴다.</summary>
     public bool CanDescend
     {
         get
@@ -98,6 +100,7 @@ public sealed class FloorTransition : NetworkBehaviour
         PlayerCountGate.ApplyAll();   // 인원별 보정: 시작 인원이 모자라면 추가 아이템·몬스터를 뺀다 (아이템 번호 매기기 전)
         RestoreFarmingItems();
         BuildPrompt();
+        FloorMapView.Ensure(floor, transform);   // TAB 층 지도 (2026-12-07)
         PlayLog.BeginFloor(floor);
         // 5층 = 시작 층: 목표 안내, 게임을 막 시작했으면 경보·함내 방송(글자)·도움말
         if (floor == 5)
@@ -247,7 +250,7 @@ public sealed class FloorTransition : NetworkBehaviour
     bool ZoneAllowed(int zone)
     {
         if (zone < 0 || !_exits[zone].valid || _moving) return false;
-        return _exits[zone].up ? HasUpperFloor : CanDescend && AllowsSide(_exits[zone].side);
+        return !_exits[zone].up && CanDescend && AllowsSide(_exits[zone].side);   // 올라가기는 없음 (2026-12-07 맵 기획 변경)
     }
 
     /// <summary>도착 지점(Arrival_A_1~4, Arrival_B_1~4)을 계단 안, 문 바로 뒤 계단참으로 옮긴다 (문을 바라봄). 스폰보다 먼저 실행됨</summary>
@@ -342,14 +345,19 @@ public sealed class FloorTransition : NetworkBehaviour
         string target = FloorName(exit.up ? floor + 1 : floor - 1).Split(' ')[0];
         bool allowed = ZoneAllowed(zone);
         int ready = ReadyCount(zone), living = Mathf.Max(1, LivingCount);
-        if (!exit.up && !AllowsSide(exit.side))
+        if (exit.up)
+        {
+            SetPrompt("<color=#E0533F>막힘</color> · 위층 통로는 봉쇄되었습니다.");
+            return;
+        }
+        if (!AllowsSide(exit.side))
             SetPrompt("<color=#E0533F>막힘</color> · 이 계단으로는 내려갈 수 없습니다. " + (exit.side == 'A' ? "B" : "A") + " 계단으로 가십시오");
         else if (!allowed)
             SetPrompt("<color=#E0533F>아직 내려갈 수 없습니다</color> · 이 층의 임무를 먼저 끝내십시오");
         else if (_myReady)
             SetPrompt("<color=#F3F1EC>준비 완료</color> · 살아 있는 동료가 모두 " + exit.side + " 계단 이곳에 모이길 기다리는 중 " + ready + "/" + living + "   <color=#E9E6DF80>" + key + "취소</color>");
         else
-            SetPrompt(key + target + (exit.up ? "으로 올라가기" : "으로 내려가기") + (living > 1 ? "   <color=#E9E6DF80>준비 " + ready + "/" + living + " · 모두 " + exit.side + " 계단 이곳에 모여 F를 눌러야 이동</color>" : ""));
+            SetPrompt(key + target + "으로 내려가기" + (living > 1 ? "   <color=#E9E6DF80>준비 " + ready + "/" + living + " · 모두 " + exit.side + " 계단 이곳에 모여 F를 눌러야 이동</color>" : ""));
 
         if (!allowed || Cursor.lockState != CursorLockMode.Locked || !GameKeys.Down(GameAction.Interact)) return;
         if (!IsSpawned) { BeginMove(exit.side, exit.up); return; }   // 오프라인: 혼자이므로 바로 이동
@@ -413,7 +421,7 @@ public sealed class FloorTransition : NetworkBehaviour
     {
         bool authority = !IsSpawned || IsServer;
         if (!authority || _moving) return false;
-        if (up ? !HasUpperFloor : !(CanDescend && AllowsSide(side))) return false;
+        if (up || !(CanDescend && AllowsSide(side))) return false;   // 올라가기는 없음 (2026-12-07)
         _moving = true;
         if (IsSpawned) MoveRpc((byte)side, up);
         else StartCoroutine(Leave(side, up));

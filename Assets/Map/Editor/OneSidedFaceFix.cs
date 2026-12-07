@@ -25,9 +25,10 @@ namespace VoidLast.MapTools
 
         const int Res = 128;            // 한 방향 화면 크기 (칸)
         const float Range = 50f;        // 이 거리 안의 물체만 그림
-        const int MinTotal = 1000;      // 모든 화면에서 뚫린 칸이 이만큼 이상이거나
-        const int MinBest = 150;        // 한 화면에서 이만큼 이상(화면의 약 1%) 뚫려 보여야 고침 (벽 사이 가는 틈은 무시)
-        const int MinViews = 2;         // 서로 다른 화면 2개 이상에서 보여야 고침
+        public static int MinTotal = 1000;      // 모든 화면에서 뚫린 칸이 이만큼 이상이거나
+        public static int MinBest = 150;        // 한 화면에서 이만큼 이상(화면의 약 1%) 뚫려 보여야 고침 (벽 사이 가는 틈은 무시)
+        public static int MinViews = 2;         // 서로 다른 화면 2개 이상에서 보여야 고침
+        // 2026-12-07: 5층은 기준을 낮춰(합 30칸·2화면, 800곳) 다시 지움 — 플레이테스트에서 작은 물체도 뒷면이 보였음
 
         public class Hit
         {

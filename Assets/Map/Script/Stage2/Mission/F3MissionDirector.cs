@@ -216,6 +216,8 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         {
             if (d.kind == MissionInteractable.Kind.MonsterMonitor) return IsTransmitDevice(d) && TransmitReady(s);
             if (d.kind == MissionInteractable.Kind.BridgeStatus) return s.bridgeOpen && !s.statusChecked;
+            // 내려간 차단기는 보안실 감시 화면으로 찾는 일이라 스캔 안내(화살표·TAB 지도)에 넣지 않는다 (2026-12-07)
+            if (d.kind == MissionInteractable.Kind.Breaker) return false;
             return Available(d, s, out _);
         });
         if (goals.Count > 0) return;

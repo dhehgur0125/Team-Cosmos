@@ -30,6 +30,8 @@ namespace VoidLast.Player
             Current = Mathf.Clamp(startingHealth, 0, maximumHealth);
             // 캐비닛 숨기 (모든 대원에게 붙음: 내 대원·복제본·혼자 시험용 대원)
             if (GetComponent<FpsHiding>() == null) gameObject.AddComponent<FpsHiding>();
+            // 죽으면 1.5초 뒤 몸 숨기기 (고치가 있으니 시체는 남기지 않음, 2026-12-07)
+            if (GetComponent<FpsDeadBody>() == null && GetComponent<FpsInventory>() != null) gameObject.AddComponent<FpsDeadBody>();
             if (GetComponent<FpsBatteryCharge>() == null && GetComponent<FpsInventory>() != null) gameObject.AddComponent<FpsBatteryCharge>();
         }
         void Start() { if (IsDead) HandleDeath(); }

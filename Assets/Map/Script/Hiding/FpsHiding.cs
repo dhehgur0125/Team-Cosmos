@@ -4,7 +4,7 @@
    - 숨어 있으면(들어간 뒤 0.8초) 몬스터가 보지도·느끼지도·때리지도 못한다 → 쫓던 몬스터는 놓치고 마지막 위치 주변을 뒤진다.
      (StairSafeZone.Contains(FpsHealth)가 IsConcealed를 함께 본다. 모든 몬스터 AI가 그 판정을 쓴다)
    - 눈 있는 몬스터가 들어가는 모습을 봤으면(들어가기 시작할 때·다 들어갔을 때) 그 캐비닛을 열러 온다.
-   - 눈 없는 몬스터(촉수형·눈 없는 대형)는 들어갈 때 문 소리를 4m 안에서 듣고 열러 온다. → CabinetHunter
+   - (2026-12-07 삭제) 눈 없는 몬스터가 문 소리를 듣고 열러 오던 규칙은 없앴다. 캐비닛 문 소리도 없음.
    - 끌려 나오면 그 몬스터의 피해만큼 입고, 몬스터는 2~3초 멈춘다(그 틈에 도망).
    - 숨어 있는 동안 임무 방을 지키는 것으로 치지 않는다(F2·F3·F4 MissionDirector).
    판정(누가 어느 칸에 들어갔나, 몬스터 반응)은 방장(혼자 시험이면 자기 PC)이 하고, 번호는 FpsNetworkPlayer._hideCabinet로 모두에게 간다.
@@ -20,8 +20,6 @@ namespace VoidLast.Player
     public sealed class FpsHiding : MonoBehaviour
     {
         public const float EnterSeconds = 0.8f, ExitSeconds = 0.8f, PulledSeconds = 0.45f;
-        /// <summary>들어갈 때 문 소리가 들리는 거리 (눈 없는 몬스터)</summary>
-        public const float DoorNoiseRadius = 4f;
         /// <summary>캐비닛을 조준해 F를 누를 수 있는 거리</summary>
         public const float ReachDistance = 2.2f;
 
@@ -214,7 +212,7 @@ namespace VoidLast.Player
             }
         }
 
-        /// <summary>들어가는 모습을 본(눈 있는) 몬스터, 문 소리를 들은(눈 없는) 몬스터는 그 캐비닛을 열러 온다</summary>
+        /// <summary>들어가는 모습을 본(눈 있는) 몬스터는 그 캐비닛을 열러 온다 (문 소리 규칙은 2026-12-07 삭제)</summary>
         void Notice(HideCabinet cabinet, bool doorSound)
         {
             foreach (var monster in FindObjectsByType<MonsterHealth>(FindObjectsInactive.Exclude))
@@ -228,13 +226,8 @@ namespace VoidLast.Player
                     var vision = go.GetComponent<MonsterVision>();
                     notices = vision != null && vision.CanSee(health);
                 }
-                else if (doorSound && (go.GetComponent<BlindMonsterAI>() != null || go.GetComponent<BlindLargeMonsterAI>() != null))
-                {
-                    Vector3 d = go.transform.position - cabinet.transform.position; d.y = 0f;
-                    notices = d.magnitude <= DoorNoiseRadius;
-                }
                 if (notices && CabinetHunter.Assign(go, cabinet, this))
-                    Debug.Log("[Hide] " + go.name + "가 " + (doorSound ? "들어가는 것을 알아챔" : "다 들어가는 것을 봄") + " → 캐비닛 " + cabinet.id + "을 열러 감");
+                    Debug.Log("[Hide] " + go.name + "가 " + (doorSound ? "들어가는 것을 봄" : "다 들어가는 것을 봄") + " → 캐비닛 " + cabinet.id + "을 열러 감");
             }
         }
 

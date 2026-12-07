@@ -185,6 +185,32 @@ public sealed class VoiceChatService : MonoBehaviour
         return SyncAsync(channel);
     }
 
+    readonly HashSet<string> _rejoin = new HashSet<string>();
+
+    /// <summary>
+    /// 채널에 들어가 있어도 한 번 나갔다가 새로 들어간다 (2026-12-07, 고치에서 살아난 뒤 근거리 목소리가 안 들리던 문제).
+    /// 죽은 동안 '듣기만' 하던 상태·위치·참가자 정보가 남아 있으면 살아난 뒤 살아 있는 대원의 근거리 목소리가 안 들릴 수 있어서 깨끗하게 다시 시작한다.
+    /// </summary>
+    public Task RejoinFreshAsync(string channel, Channel3DProperties props)
+    {
+        if (string.IsNullOrEmpty(channel)) return Task.CompletedTask;
+        _wanted[channel] = props;
+        _rejoin.Add(channel);
+        _retryAt.Remove(channel); _failCount.Remove(channel);
+        return SyncAsync(channel);
+    }
+
+    /// <summary>그 채널에서 내 쪽에서 꺼 둔(로컬 음소거) 목소리를 모두 다시 켠다</summary>
+    public void UnmuteAllLocal(string channel)
+    {
+        try
+        {
+            if (!IsLoggedIn || !VivoxService.Instance.ActiveChannels.TryGetValue(channel, out var list)) return;
+            foreach (var p in list) if (!p.IsSelf) p.UnmutePlayerLocally();
+        }
+        catch (Exception e) { Debug.LogWarning($"[Voice] 로컬 음소거 풀기 실패: {e.Message}"); }
+    }
+
     public Task LeaveAsync(string channel)
     {
         if (string.IsNullOrEmpty(channel) || !_wanted.Remove(channel)) return Task.CompletedTask;
@@ -210,6 +236,12 @@ public sealed class VoiceChatService : MonoBehaviour
                 if (want)
                 {
                     if (!await EnsureLoggedInAsync()) { Backoff(channel); break; }
+                    // 새로 들어가기 요청(RejoinFreshAsync): 들어가 있어도 한 번 나갔다가 다시 들어간다
+                    if (_rejoin.Remove(channel) && IsInChannel(channel))
+                    {
+                        Debug.Log($"[Voice] 채널 새로 들어가기: {channel}");
+                        await LeaveNowAsync(channel);
+                    }
                     if (!_wanted.ContainsKey(channel) || IsInChannel(channel)) continue;
                     try
                     {
@@ -390,12 +422,15 @@ public sealed class VoiceChatService : MonoBehaviour
         await JoinPositionalAsync(NearChannel, props);   // 이미 들어가 있으면 그대로 (듣기 전용)
     }
 
-    /// <summary>고치에서 구출됐을 때: 사망자 채널에서 나와 근거리 채널에 다시 말한다.</summary>
+    /// <summary>
+    /// 고치에서 구출됐을 때: 사망자 채널에서 나와 근거리 채널에 다시 말한다.
+    /// 근거리 채널은 나갔다가 새로 들어간다(RejoinFreshAsync) — 예전엔 듣기만 하던 채널을 그대로 이어 써서 살아난 대원에게 동료 근거리 목소리가 안 들릴 때가 있었다.
+    /// </summary>
     public async Task LeaveDeadAsync(Channel3DProperties props)
     {
         SetTransmission(TransmissionMode.Single, NearChannel);
         await LeaveAsync(DeadChannel);
-        await JoinPositionalAsync(NearChannel, props);
+        await RejoinFreshAsync(NearChannel, props);
     }
 
     /// <summary>

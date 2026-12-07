@@ -252,7 +252,13 @@ namespace VoidLast.MapTools
                 if (vx != null && vx.IsLoggedIn)
                 {
                     var vlist = new System.Collections.Generic.List<string>();
-                    foreach (var kv in vx.ActiveChannels) vlist.Add(kv.Key + "(" + kv.Value.Count + ")");
+                    foreach (var kv in vx.ActiveChannels)
+                    {
+                        // 참가자마다 내 쪽 음소거 여부(m) — 살아난 뒤 근거리 목소리 확인용
+                        var muted = new System.Collections.Generic.List<string>();
+                        foreach (var part in kv.Value) if (!part.IsSelf && part.IsMuted) muted.Add(part.PlayerId.Substring(0, Math.Min(6, part.PlayerId.Length)));
+                        vlist.Add(kv.Key + "(" + kv.Value.Count + (muted.Count > 0 ? " muted " + string.Join("/", muted) : "") + ")");
+                    }
                     sb.AppendLine("voice key " + (VoiceChatService.Exists ? VoiceChatService.Instance.SessionKey : "-") + " channels " + string.Join(",", vlist) + " tx " + string.Join(",", vx.TransmittingChannels) + " mic " + (VoiceChatService.Exists && VoiceChatService.Instance.MicMuted ? "off" : "on"));
                 }
                 else sb.AppendLine("voice loggedOut");
@@ -264,6 +270,7 @@ namespace VoidLast.MapTools
                 var prompt = typeof(FloorTransition).GetField("_prompt", All)?.GetValue(ft) as TMPro.TMP_Text;
                 sb.AppendLine($"floor {ft.floor} moving {ft.IsMoving} inCutscene {FloorTransition.InCutscene} cleared {string.Join(",", FloorCarryOver.ClearedFloors)} prompt '{prompt?.text}'");
             }
+            if (FloorMapView.Instance != null) sb.AppendLine("map " + FloorMapView.Instance.DebugSummary());
             var local = FpsNetworkPlayer.Local;
             foreach (var p in FpsNetworkPlayer.All)
             {
@@ -272,7 +279,8 @@ namespace VoidLast.MapTools
                 var m = p.GetComponent<FpsMotor>();
                 var u = p.GetComponent<FpsUniqueItem>();
                 var hide = p.GetComponent<FpsHiding>();
-                sb.AppendLine($"player owner {p.OwnerClientId}{(p == local ? " (me)" : "")} pos {p.transform.position.ToString("F2")} rotY {p.transform.eulerAngles.y:0} hp {(h != null ? h.Current : -1)} stamina {(m != null ? m.Stamina : -1):0.00} unique {(u != null ? u.Kind.ToString() : "-")} hide {(hide != null ? hide.Cabinet + (hide.Concealed ? " concealed" : "") + (hide.Busy ? " busy" : "") : "-")}");
+                var body = p.GetComponent<FpsDeadBody>();
+                sb.AppendLine($"player owner {p.OwnerClientId}{(p == local ? " (me)" : "")} pos {p.transform.position.ToString("F2")} rotY {p.transform.eulerAngles.y:0} hp {(h != null ? h.Current : -1)} stamina {(m != null ? m.Stamina : -1):0.00} unique {(u != null ? u.Kind.ToString() : "-")} hide {(hide != null ? hide.Cabinet + (hide.Concealed ? " concealed" : "") + (hide.Busy ? " busy" : "") : "-")} bodyHidden {(body != null && body.Hidden)}");
             }
             // 캐비닛: 문이 열려 있거나 누가 있는 것만
             foreach (var c in HideCabinet.All)

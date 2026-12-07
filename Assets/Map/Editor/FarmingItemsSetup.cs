@@ -129,6 +129,7 @@ namespace VoidLast.MapTools
                     c.rewards.RemoveAt(i);
                 }
                 var r = c.randomReward;
+                if (r != null && r.name.StartsWith(CrateLootSetup.RandomBatteryName)) { EditorUtility.SetDirty(c); continue; }   // 층마다 무작위 상자 배터리 1개는 그대로 (메뉴 Items/Make All Crates Openable)
                 if (r != null && (r.Item == FarmingItemKind.AmmoPack || r.Item == FarmingItemKind.Syringe || r.Item == FarmingItemKind.Battery))
                 { Object.DestroyImmediate(r.gameObject); c.randomReward = null; removed++; }
                 EditorUtility.SetDirty(c);

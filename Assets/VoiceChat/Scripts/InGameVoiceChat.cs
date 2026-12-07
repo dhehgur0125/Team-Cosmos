@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using TMPro;
@@ -90,6 +91,37 @@ public sealed class InGameVoiceChat : MonoBehaviour
         _entered = true;
     }
 
+    Task _voiceTransition;
+    float _reviveCheckUntil, _nextReviveCheck;
+
+    /// <summary>죽음·부활 음성 전환은 앞의 전환이 끝난 뒤 차례로 한다 (빨리 죽었다 살아나도 순서가 꼬이지 않게)</summary>
+    async Task ChainVoice(Func<Task> next)
+    {
+        var prev = _voiceTransition;
+        if (prev != null) { try { await prev; } catch (Exception e) { Debug.LogWarning("[Voice] 앞 전환 경고: " + e.Message); } }
+        try { await next(); } catch (Exception e) { Debug.LogWarning("[Voice] 음성 전환 경고: " + e.Message); }
+    }
+
+    /// <summary>
+    /// 고치에서 살아났을 때 (2026-12-07): 살아난 대원에게 살아 있던 동료의 근거리 목소리가 안 들리던 문제(무전은 정상).
+    /// 내 쪽에서 꺼 둔 목소리를 모두 켜고, 근거리 채널을 나갔다가 새로 들어간 뒤, 바로 내 머리 위치를 알린다. 몇 초 동안 상태를 확인한다.
+    /// </summary>
+    async Task OnRevivedAsync()
+    {
+        if (_dead) return;   // 그사이 다시 죽음
+        foreach (var id in _nearMuted) _voice.SetLocalMute(_voice.NearChannel, id, false);
+        _nearMuted.Clear();
+        _voice.UnmuteAllLocal(_voice.NearChannel);
+        if (_listenPoint != null) { Destroy(_listenPoint); _listenPoint = null; }
+        await _voice.LeaveDeadAsync(NearProperties());
+        if (_dead || _player == null) return;
+        _voice.UnmuteAllLocal(_voice.NearChannel);
+        _nextPosition = 0f;
+        _voice.Set3DPosition(_player.ViewCamera != null ? _player.ViewCamera.gameObject : _player.gameObject, _voice.NearChannel);
+        _reviveCheckUntil = Time.unscaledTime + 6f;
+        Debug.Log("[Voice] 살아남: 근거리 채널 새로 들어감 (" + (_voice.IsInChannel(_voice.NearChannel) ? "들어가 있음" : "아직 없음") + ")");
+    }
+
     Channel3DProperties NearProperties() => new Channel3DProperties(audibleDistance, Mathf.Min(conversationalDistance, audibleDistance - 1), fadeIntensity, fadeModel);
 
     /// <summary>
@@ -167,13 +199,20 @@ public sealed class InGameVoiceChat : MonoBehaviour
             _dead = true;
             if (_transmitting) SetTransmitting(false);
             _radioJoined = false; _wantRadio = false;
-            _ = _voice.EnterDeadAsync(NearProperties());
+            _voiceTransition = ChainVoice(() => _voice.EnterDeadAsync(NearProperties()));
         }
-        // 고치에서 구출되면 근거리 채널로 돌아간다
+        // 고치에서 구출되면 근거리 채널로 돌아간다 (근거리 채널은 새로 들어간다, OnRevivedAsync)
         else if (_player != null && _entered && _dead && _player.Health != null && !_player.Health.IsDead)
         {
             _dead = false;
-            _ = _voice.LeaveDeadAsync(NearProperties());
+            _voiceTransition = ChainVoice(OnRevivedAsync);
+        }
+        if (_player != null && _entered && !_dead && Time.unscaledTime < _reviveCheckUntil && Time.unscaledTime >= _nextReviveCheck)
+        {
+            // 살아난 뒤 몇 초 동안: 근거리 채널에 실제로 들어가 있는지·말하는 채널이 맞는지 확인한다 (빠졌으면 서비스가 다시 들어감)
+            _nextReviveCheck = Time.unscaledTime + 1f;
+            if (!_voice.IsInChannel(_voice.NearChannel)) Debug.LogWarning("[Voice] 살아난 뒤 근거리 채널에 아직 없음 → 다시 들어가는 중");
+            else _voice.Set3DPosition(_player.ViewCamera != null ? _player.ViewCamera.gameObject : _player.gameObject, _voice.NearChannel);
         }
 
         if (_player != null && _entered && !_dead)

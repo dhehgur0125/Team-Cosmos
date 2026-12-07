@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using VoidLast.Player;
 
@@ -72,8 +73,16 @@ public sealed class MissionHud
         _note.textWrappingMode = TextWrappingModes.Normal;
         _note.lineSpacing = 8f;
         Stretch(_note.rectTransform); _note.rectTransform.offsetMin = new Vector2(36, 26); _note.rectTransform.offsetMax = new Vector2(-36, -28);
+        var close = Txt(_notePanel.transform, "Close Hint", "[ESC] 닫기", 14, HudStyle.Dim, TextAlignmentOptions.BottomRight);
+        Anchor(close.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(200, 22));
         _notePanel.gameObject.SetActive(false);
     }
+
+    /// <summary>읽을거리 창(2층 기록·3층 함교 상태)이 떠 있는지. 떠 있으면 ESC는 이 창을 닫는 데 쓴다 (PauseMenu가 봄)</summary>
+    public static bool NoteOpen => _openNote != null && _openNote.gameObject.activeInHierarchy;   // 씬이 바뀌어 창이 사라지면 저절로 false
+    static Image _openNote;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { _openNote = null; }
 
     // ------------------------------------------------------------------ 목표 목록 (매 프레임: Begin → Line… → End)
     public void BeginObjectives() { _lines.Clear(); _done.Clear(); _lineCount = 0; _undone = 0; }
@@ -136,6 +145,13 @@ public sealed class MissionHud
         _note.text = text;
         _notePanel.gameObject.SetActive(true);
         _noteUntil = Time.unscaledTime + seconds;
+        _openNote = _notePanel;
+    }
+
+    public void CloseNote()
+    {
+        if (_notePanel.gameObject.activeSelf) _notePanel.gameObject.SetActive(false);
+        if (_openNote == _notePanel) _openNote = null;
     }
 
     /// <summary>매 프레임: 알림·배너가 서서히 나타났다 사라지게</summary>
@@ -144,7 +160,15 @@ public sealed class MissionHud
         float t = Time.unscaledTime;
         _toastGroup.alpha = Mathf.MoveTowards(_toastGroup.alpha, t < _toastUntil ? 1 : 0, Time.unscaledDeltaTime * 3f);
         _bannerGroup.alpha = Mathf.MoveTowards(_bannerGroup.alpha, t < _bannerUntil ? 1 : 0, Time.unscaledDeltaTime * 1.5f);
-        if (_notePanel.gameObject.activeSelf && t > _noteUntil) _notePanel.gameObject.SetActive(false);
+        if (_notePanel.gameObject.activeSelf)
+        {
+            // ESC로 바로 닫기 (2026-12-07). 같은 ESC로 일시정지 메뉴가 열리지 않게 PauseMenu에 알린다.
+            var kb = Keyboard.current;
+            bool esc = kb != null && kb.escapeKey.wasPressedThisFrame && PauseMenu.EscUsedFrame != Time.frameCount
+                       && !PauseMenu.IsOpen && !SettingsWindow.IsOpen && !GameKeys.Listening;
+            if (esc) PauseMenu.EscUsedFrame = Time.frameCount;
+            if (esc || t > _noteUntil) CloseNote();
+        }
     }
 
     // ------------------------------------------------------------------ 만들기 도우미

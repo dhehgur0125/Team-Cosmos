@@ -146,7 +146,7 @@ namespace VoidLast.MapTools
         }
 
         /// <summary>충돌 메시를 이어진 조각으로 나눠, 볼록 충돌용 메시 목록을 만들어 저장 (작은 조각·큰 조각 안에 드는 조각은 뺌)</summary>
-        static List<Mesh> BuildHullMeshes(Mesh source, string name)
+        public static List<Mesh> BuildHullMeshes(Mesh source, string name)
         {
             var v = source.vertices; var t = source.triangles;
             // 같은 자리 점 합치기 → 이어진 조각 찾기

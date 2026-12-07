@@ -12,7 +12,7 @@ public sealed partial class NetworkPickupRegistry
     void StartLootSession()
     {
         LootContainer.Searched+=OnContainerSearched;
-        if(IsServer) { lootSeed=Random.Range(1,int.MaxValue);foreach(var box in Containers)box.SetSeed(lootSeed); }
+        if(IsServer) { lootSeed=Random.Range(1,int.MaxValue);LootContainer.SeedAll(Containers,lootSeed); }
         else RequestLootStateRpc();
     }
     [Rpc(SendTo.Server)]
@@ -21,7 +21,8 @@ public sealed partial class NetworkPickupRegistry
     void LootStateRpc(int seed,string searched,RpcParams rpc=default)
     {
         var ids=new HashSet<string>(searched.Split('\n'));
-        foreach(var box in Containers) { box.SetSeed(seed);box.searched=ids.Contains(box.containerId); }
+        LootContainer.SeedAll(Containers,seed);
+        foreach(var box in Containers) box.searched=ids.Contains(box.containerId);
     }
     void OnContainerSearched(LootContainer box)
     {

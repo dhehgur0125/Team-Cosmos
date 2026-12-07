@@ -49,7 +49,8 @@ namespace VoidLast.Player
             localRoot.localRotation = Quaternion.Euler(heldEuler + new Vector3(-8 * pose, 0, 0));
             if (usesLabel != null)
             {
-                usesLabel.enabled = medicalKit.IsLocal;
+                // 예전 글자는 쓰지 않음 (FpsHud 오른쪽 아래 숫자 + 가운데 아래 진행 막대로 표시, 2026-12-07)
+                usesLabel.enabled = false;
                 usesLabel.text = "의료 키트 " + medicalKit.RemainingUses + " / " + medicalKit.MaximumUses
                     + (medicalKit.IsUsing ? "\n치료 중 " + (medicalKit.UseProgress * medicalKit.UseDuration).ToString("F1") + " / " + medicalKit.UseDuration.ToString("F1") + " s" : "");
             }

@@ -18,8 +18,6 @@ namespace VoidLast.Player
         public Transform door;
         [Tooltip("문 위 표시등")]
         public Renderer statusLight;
-        public AudioSource audioSource;
-        public AudioClip openClip, closeClip;
         [Tooltip("문이 열리는 각도 (Y축, 바깥쪽)")]
         public float openAngle = 100f;
 
@@ -34,7 +32,6 @@ namespace VoidLast.Player
 
         // 문 움직임: 열림 정도 0~1. 누가 드나들면 OpenFor(초) 동안 열렸다가 닫힌다
         float openAmount, openUntil = -1f;
-        bool closeSoundPending;
         FpsHiding lastOccupant;
         bool started;
         MaterialPropertyBlock block;
@@ -61,7 +58,6 @@ namespace VoidLast.Player
         {
             if (door == null) door = transform.Find("Model/Cabinet_Door");
             if (statusLight == null) { var t = transform.Find("Model/Cabinet_StatusLight"); if (t != null) statusLight = t.GetComponent<Renderer>(); }
-            if (audioSource == null) audioSource = GetComponent<AudioSource>();
             block = new MaterialPropertyBlock();
         }
 
@@ -87,9 +83,7 @@ namespace VoidLast.Player
         /// <summary>문을 seconds 동안 열어 둔다 (열리는 데 0.2초, 닫히는 데 0.2초)</summary>
         public void OpenFor(float seconds)
         {
-            if (openUntil < Time.time && audioSource != null && openClip != null) audioSource.PlayOneShot(openClip, 0.8f);
             openUntil = Mathf.Max(openUntil, Time.time + seconds);
-            closeSoundPending = true;
         }
 
         void Update()
@@ -110,11 +104,6 @@ namespace VoidLast.Player
             {
                 float t = openAmount * openAmount * (3f - 2f * openAmount);
                 door.localRotation = Quaternion.Euler(0f, openAngle * t, 0f);
-            }
-            if (!open && closeSoundPending && openAmount < 0.35f)
-            {
-                closeSoundPending = false;
-                if (audioSource != null && closeClip != null) audioSource.PlayOneShot(closeClip, 0.9f);
             }
         }
 
