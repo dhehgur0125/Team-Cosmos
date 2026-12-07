@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using TMPro;
-using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,9 +12,9 @@ using VoidLast.Player;
 ///  - TAB(키 설정 "지도")을 누르고 있는 동안만 보인다. 보는 동안 걸을 수 있고, 사격·상호작용·칸 바꾸기는 막는다(FpsInput.MapOpen).
 ///    단, 스캐너를 든 대원은 TAB을 누른 채 왼쪽 클릭으로 스캔할 수 있다.
 ///  - 지도에는 방·통로·계단·방 이름만 그린다(Resources/Map/FloorMapLayout.json, 메뉴 Tools/VOID LAST/Map/Export Floor Map Layout).
-///    내 위치·동료 위치·바라보는 방향은 그리지 않는다.
-///  - TAB을 누른 채 스캔하면 그 결과(스캔한 자리, 몬스터, 배터리·임무 물건, 목표)가 지도에 찍히고, 모든 대원 지도에 같이 보인다.
-///    방장이 받아서 모두에게 나눠 주고(FpsNetworkPlayer.ScanMap.cs), 기록을 갖고 있다가 다시 참가한 대원에게도 보낸다.
+///    평소에는 내 위치·동료 위치·바라보는 방향을 그리지 않는다.
+///  - TAB을 누른 채 스캔하면 그 결과(스캔한 자리, 그 순간 동료 위치, 몬스터, 배터리·임무 물건, 목표)가 **스캔한 대원의 지도에만** 찍힌다
+///    (2026-12-07 사용자 결정: 다른 대원과 나누지 않음, 네트워크로 보내지 않음). 동료·몬스터 점은 스캔 순간 위치라 잠시 뒤 흐려진다.
 ///    TAB 없이 스캔하면 지금처럼 화면 표시만 (ItemDetector).
 ///  - 죽어서 관전할 때도 열 수 있다. 층을 옮기면 빈 지도로 시작한다.
 ///  - 3층 보안실 감시 화면(F3MonitorMap)이 떠 있으면 그쪽이 앞이라 이 지도는 숨긴다.
@@ -30,38 +29,17 @@ public sealed class FloorMapView : MonoBehaviour
     [Serializable] public class LayoutRoom { public string name; public float x0, z0, x1, z1; }
     [Serializable] public class LayoutRect { public float x0, z0, x1, z1; }
 
-    // ------------------------------------------------------------------ 스캔 기록 (네트워크로 보냄)
-    public enum MarkKind : byte { Origin = 0, Monster = 1, Item = 2, Box = 3, Goal = 4 }
-
-    public struct ScanMark : INetworkSerializable
-    {
-        public byte kind, item;
-        public Vector3 pos;
-        public FixedString64Bytes label;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
-        {
-            s.SerializeValue(ref kind); s.SerializeValue(ref item); s.SerializeValue(ref pos); s.SerializeValue(ref label);
-        }
-    }
-
-    public struct ScanReport : INetworkSerializable
-    {
-        public byte floor;
-        public double time;
-        public ScanMark[] marks;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
-        {
-            s.SerializeValue(ref floor); s.SerializeValue(ref time);
-            int n = marks != null ? marks.Length : 0;
-            s.SerializeValue(ref n);
-            if (s.IsReader) marks = new ScanMark[Mathf.Clamp(n, 0, 256)];
-            for (int i = 0; i < marks.Length; i++) marks[i].NetworkSerialize(s);
-        }
-    }
+    // ------------------------------------------------------------------ 스캔 표시 (내 지도에만)
+    public enum MarkKind : byte { Origin = 0, Monster = 1, Item = 2, Box = 3, Goal = 4, Crew = 5 }
 
     const float PanelWidth = 1120f, PanelHeight = 840f, MapWidth = 1060f, MapHeight = 670f;
-    const int MaxOrigins = 6, MaxHistory = 30, GoalCount = 3;
+    const int MaxOrigins = 6, GoalCount = 3;
     const float MonsterFadeSeconds = 14f;
+    // 우주복 색 (PlayerSuitColor와 같은 순서: 1P 주황, 2P 파랑, 3P 초록, 4P 보라)
+    static readonly Color[] CrewColors =
+    {
+        new Color(1f, 0.6f, 0.25f), new Color(0.35f, 0.62f, 1f), new Color(0.4f, 0.9f, 0.5f), new Color(0.78f, 0.5f, 1f),
+    };
     static readonly Color Paper = new Color(0.03f, 0.085f, 0.14f, 0.9f), Grid = new Color(0.3f, 0.55f, 0.8f, 0.08f),
         RoomFill = new Color(0.08f, 0.19f, 0.29f, 0.97f), RoomEdge = new Color(0.8f, 0.9f, 0.96f, 0.85f),
         CorridorFill = new Color(0.45f, 0.62f, 0.76f, 0.42f), StairFill = new Color(0.17f, 0.2f, 0.24f, 0.97f),
@@ -74,15 +52,11 @@ public sealed class FloorMapView : MonoBehaviour
     /// <summary>시험용: TAB 없이 지도를 연 것으로 친다 (코드로 시험할 때)</summary>
     public static bool DebugForceOpen;
 
-    static readonly List<ScanReport> _serverHistory = new List<ScanReport>();
-    static int _serverHistoryFloor = -1;
-    static readonly List<ScanReport> _pending = new List<ScanReport>();
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { Instance = null; DebugForceOpen = false; _serverHistory.Clear(); _serverHistoryFloor = -1; _pending.Clear(); }
+    static void ResetStatics() { Instance = null; DebugForceOpen = false; }
 
     int _floor;
-    bool _open, _built, _historyRequested;
+    bool _open, _built;
     CanvasGroup _group;
     RectTransform _mapRoot, _markRoot;
     Vector2 _center;
@@ -99,6 +73,7 @@ public sealed class FloorMapView : MonoBehaviour
         public FpsWorldPickup pickup;
         public LootContainer box;
         public bool resolved;
+        public Color color;
     }
     readonly List<LiveMark> _marks = new List<LiveMark>();
     readonly List<Image> _dots = new List<Image>();
@@ -124,13 +99,7 @@ public sealed class FloorMapView : MonoBehaviour
 
     void OnDisable() { FpsInput.MapOpen = false; _open = false; }
 
-    void Start()
-    {
-        Build();
-        // 지도가 만들어지기 전에 받은 기록
-        for (int i = 0; i < _pending.Count; i++) Apply(_pending[i]);
-        _pending.Clear();
-    }
+    void Start() { Build(); }
 
     // ------------------------------------------------------------------ 열고 닫기
     void Update()
@@ -152,13 +121,6 @@ public sealed class FloorMapView : MonoBehaviour
             if (_group.gameObject.activeSelf != show) _group.gameObject.SetActive(show);
         }
         if (_open) Redraw();
-
-        // 게임 도중 들어온 대원: 방장에게 이 층의 스캔 기록을 한 번 받는다
-        if (!_historyRequested && Stage2NetworkBootstrap.IsOnline && NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer)
-        {
-            var me = FpsNetworkPlayer.Local;
-            if (me != null && me.IsSpawned) { _historyRequested = true; me.RequestScanHistory(); }
-        }
     }
 
     // ------------------------------------------------------------------ 그리기 (한 번)
@@ -198,8 +160,8 @@ public sealed class FloorMapView : MonoBehaviour
         _scanHint = HudStyle.Text(panel.transform, "Hint", "", 15, HudStyle.Dim, TextAlignmentOptions.Center);
         HudStyle.Place(_scanHint.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(PanelWidth - 60, 48));
         _scanHint.textWrappingMode = TextWrappingModes.Normal;
-        _scanHint.text = "내 위치는 표시되지 않습니다 · 스캐너를 든 대원이 [" + GameKeys.Label(GameAction.Map) + "]을 누른 채 왼쪽 클릭으로 스캔하면 결과가 모든 대원 지도에 표시됩니다\n"
-                         + "<color=#6EE7B7>○</color> 스캔한 자리   <color=#FF544A>●</color> 몬스터(스캔 순간)   <color=#9FD4FF>■</color> 물건   <color=#F5C35B>●</color> 목표";
+        _scanHint.text = "내 위치는 표시되지 않습니다 · 스캐너를 든 채 [" + GameKeys.Label(GameAction.Map) + "]을 누르고 왼쪽 클릭으로 스캔하면 내 지도에 결과가 표시됩니다\n"
+                         + "<color=#6EE7B7>○</color> 스캔한 자리   <color=#FFFFFF>●</color> 동료(스캔 순간)   <color=#FF544A>●</color> 몬스터(스캔 순간)   <color=#9FD4FF>■</color> 물건   <color=#F5C35B>●</color> 목표";
 
         var mapGo = new GameObject("Map", typeof(RectTransform));
         mapGo.transform.SetParent(panel.transform, false);
@@ -330,6 +292,14 @@ public sealed class FloorMapView : MonoBehaviour
                     alpha = age <= fadeStart ? 1f : Mathf.Clamp01(1f - (age - fadeStart) / MonsterFadeSeconds);
                     Dot(used++, m.pos, 16f, WithAlpha(MonsterColor, alpha), HudStyle.Disc);
                     break;
+                case MarkKind.Crew:
+                    // 동료: 스캔 순간 위치. 몬스터와 같이 잠시 뒤 흐려진다 (가장 최근 스캔 것만 남김 — Apply)
+                    if (age > fadeStart + MonsterFadeSeconds) { _marks.RemoveAt(i); continue; }
+                    alpha = age <= fadeStart ? 1f : Mathf.Clamp01(1f - (age - fadeStart) / MonsterFadeSeconds);
+                    Dot(used++, m.pos, 20f, WithAlpha(Color.white, alpha * 0.9f), HudStyle.Disc);
+                    Dot(used++, m.pos, 14f, WithAlpha(m.color, alpha), HudStyle.Disc);
+                    if (!string.IsNullOrEmpty(m.label)) Label(labels++, m.pos, m.label, WithAlpha(m.color, Mathf.Max(0.35f, alpha)));
+                    break;
                 case MarkKind.Origin:
                     origins++;
                     alpha = origins == 1 ? 1f : 0.45f;   // 가장 최근 스캔만 진하게
@@ -422,25 +392,36 @@ public sealed class FloorMapView : MonoBehaviour
         label.transform.SetAsLastSibling();
     }
 
-    // ------------------------------------------------------------------ 스캔 → 지도
+    // ------------------------------------------------------------------ 스캔 → 내 지도
     static readonly List<MissionGoal> _goalBuffer = new List<MissionGoal>();
-    static readonly List<ScanMark> _markBuffer = new List<ScanMark>();
 
-    /// <summary>스캐너가 스캔했을 때 (ItemDetector.TryUseScanner). 지도가 열려 있을 때만 지도에 올린다.</summary>
+    /// <summary>스캐너가 스캔했을 때 (ItemDetector.TryUseScanner). 지도가 열려 있을 때만, 스캔한 대원 자신의 지도에 올린다.</summary>
     public static void ReportScan(ItemDetector detector)
     {
         if (!IsOpen || detector == null) return;
         var view = Instance;
+        double now = Now();
         Vector3 origin = detector.transform.position;
-        _markBuffer.Clear();
-        _markBuffer.Add(new ScanMark { kind = (byte)MarkKind.Origin, pos = origin });
+        var marks = new List<LiveMark> { new LiveMark { kind = MarkKind.Origin, pos = origin, time = now } };
+
+        // 동료: 같은 층에 있는 살아 있는 다른 대원 모두 (거리 제한 없음, 스캔 순간 위치)
+        var me = FpsNetworkPlayer.Local;
+        float floorY = (view._floor - 1) * 8f;
+        foreach (var p in FpsNetworkPlayer.All)
+        {
+            if (p == null || p == me || p.Health == null || p.Health.IsDead) continue;
+            if (Mathf.Abs(p.transform.position.y - floorY) > 5f) continue;
+            string name = string.IsNullOrEmpty(p.Nickname) ? "동료" : p.Nickname;
+            marks.Add(new LiveMark { kind = MarkKind.Crew, pos = p.transform.position, label = name, time = now,
+                                     color = CrewColors[Mathf.Clamp(p.SuitSlot, 0, CrewColors.Length - 1)] });
+        }
 
         float monsterRadius = GameBalance.Current != null ? GameBalance.Current.scanMonsterRadius : 30f;
         foreach (var monster in FindObjectsByType<MonsterHealth>(FindObjectsSortMode.None))
         {
             if (monster == null || !monster.isActiveAndEnabled || monster.gameObject.scene != detector.gameObject.scene) continue;
             if (Vector3.Distance(monster.transform.position, origin) > monsterRadius) continue;
-            _markBuffer.Add(new ScanMark { kind = (byte)MarkKind.Monster, pos = monster.transform.position });
+            marks.Add(new LiveMark { kind = MarkKind.Monster, pos = monster.transform.position, time = now });
         }
 
         float itemRadius = Mathf.Max(1f, detector.scannerRadius);
@@ -451,7 +432,7 @@ public sealed class FloorMapView : MonoBehaviour
             if (p.GetComponentInParent<FpsInventory>() != null) continue;   // 누가 들고 있는 것
             Vector3 d = p.transform.position - origin;
             if (Mathf.Abs(d.y) > 4f || d.sqrMagnitude > itemRadius * itemRadius) continue;
-            _markBuffer.Add(new ScanMark { kind = (byte)MarkKind.Item, item = (byte)p.Item, pos = p.transform.position });
+            marks.Add(new LiveMark { kind = MarkKind.Item, item = p.Item, pos = p.transform.position, time = now });
         }
         foreach (var b in FindObjectsByType<LootContainer>(FindObjectsSortMode.None))
         {
@@ -460,69 +441,29 @@ public sealed class FloorMapView : MonoBehaviour
             if (Mathf.Abs(d.y) > 4f || d.sqrMagnitude > itemRadius * itemRadius) continue;
             var reward = b.MissionReward;
             if (reward == null) continue;
-            _markBuffer.Add(new ScanMark { kind = (byte)MarkKind.Box, item = (byte)reward.Item, pos = b.transform.position });
+            marks.Add(new LiveMark { kind = MarkKind.Box, item = reward.Item, pos = b.transform.position, time = now });
         }
 
         // 목표 (스캔 화살표와 같은 것, 가까운 3곳)
         FloorMission.CollectGoals(detector.GetComponent<FpsHealth>(), _goalBuffer);
         _goalBuffer.Sort((a, b) => (a.Position - origin).sqrMagnitude.CompareTo((b.Position - origin).sqrMagnitude));
         for (int i = 0; i < _goalBuffer.Count && i < GoalCount; i++)
-            _markBuffer.Add(new ScanMark { kind = (byte)MarkKind.Goal, pos = _goalBuffer[i].Position, label = Fixed(_goalBuffer[i].label) });
+            marks.Add(new LiveMark { kind = MarkKind.Goal, pos = _goalBuffer[i].Position, label = _goalBuffer[i].label, time = now });
 
-        var report = new ScanReport { floor = (byte)view._floor, time = Now(), marks = _markBuffer.ToArray() };
-        var me = FpsNetworkPlayer.Local;
-        if (Stage2NetworkBootstrap.IsOnline && me != null && me.IsSpawned) me.SendScanMap(report);
-        else Receive(report);
-        Debug.Log("[FloorMap] 스캔을 지도에 올림: 표시 " + report.marks.Length + "개");
+        view.Apply(marks);
+        Debug.Log("[FloorMap] 스캔을 내 지도에 올림: 표시 " + marks.Count + "개");
     }
 
-    static FixedString64Bytes Fixed(string s)
+    void Apply(List<LiveMark> incoming)
     {
-        if (string.IsNullOrEmpty(s)) return default;
-        var f = new FixedString64Bytes();
-        // 64바이트를 넘으면 글자 단위로 자른다 (한글 = 3바이트)
-        for (int i = 0; i < s.Length; i++)
-            if (f.Append(s[i]) != FormatError.None) break;
-        return f;
-    }
-
-    /// <summary>방장: 받은 스캔을 기록한다 (이 층 것만). 나중에 들어온 대원에게 다시 보낸다.</summary>
-    public static bool ServerRecord(ScanReport r)
-    {
-        var ft = FloorTransition.Instance;
-        if (ft == null || r.floor != ft.floor) return false;
-        if (_serverHistoryFloor != ft.floor) { _serverHistory.Clear(); _serverHistoryFloor = ft.floor; }
-        _serverHistory.Add(r);
-        if (_serverHistory.Count > MaxHistory) _serverHistory.RemoveAt(0);
-        return true;
-    }
-
-    public static List<ScanReport> ServerHistory()
-    {
-        var ft = FloorTransition.Instance;
-        if (ft == null || _serverHistoryFloor != ft.floor) _serverHistory.Clear();
-        return _serverHistory;
-    }
-
-    /// <summary>모든 PC: 스캔 기록을 받아 지도에 넣는다</summary>
-    public static void Receive(ScanReport r)
-    {
-        if (Instance == null || !Instance._built) { _pending.Add(r); if (_pending.Count > MaxHistory) _pending.RemoveAt(0); return; }
-        Instance.Apply(r);
-    }
-
-    void Apply(ScanReport r)
-    {
-        if (r.floor != _floor || r.marks == null) return;
-        bool hasGoals = false;
-        foreach (var m in r.marks) if (m.kind == (byte)MarkKind.Goal) { hasGoals = true; break; }
-        if (hasGoals) _marks.RemoveAll(x => x.kind == MarkKind.Goal);   // 목표는 가장 최근 스캔 것만
-        foreach (var m in r.marks)
+        if (!_built) return;
+        // 목표·동료는 가장 최근 스캔 것만
+        _marks.RemoveAll(x => x.kind == MarkKind.Goal || x.kind == MarkKind.Crew);
+        foreach (var m in incoming)
         {
-            var kind = (MarkKind)m.kind;
-            if (kind == MarkKind.Item || kind == MarkKind.Box)
-                _marks.RemoveAll(x => x.kind == kind && x.item == (FarmingItemKind)m.item && (x.pos - m.pos).sqrMagnitude < 1f);   // 같은 물건은 한 번만
-            _marks.Add(new LiveMark { kind = kind, item = (FarmingItemKind)m.item, pos = m.pos, label = m.label.ToString(), time = r.time });
+            if (m.kind == MarkKind.Item || m.kind == MarkKind.Box)
+                _marks.RemoveAll(x => x.kind == m.kind && x.item == m.item && (x.pos - m.pos).sqrMagnitude < 1f);   // 같은 물건은 한 번만
+            _marks.Add(m);
         }
         // 스캔한 자리는 최근 몇 개만
         int origins = 0;
@@ -534,9 +475,9 @@ public sealed class FloorMapView : MonoBehaviour
     /// <summary>시험용: 지도에 있는 표시 수 (종류별)</summary>
     public string DebugSummary()
     {
-        int o = 0, mo = 0, it = 0, g = 0;
+        int o = 0, mo = 0, it = 0, g = 0, c = 0;
         foreach (var m in _marks)
-            switch (m.kind) { case MarkKind.Origin: o++; break; case MarkKind.Monster: mo++; break; case MarkKind.Goal: g++; break; default: it++; break; }
-        return "floor " + _floor + " open " + _open + " origin " + o + " monster " + mo + " item " + it + " goal " + g;
+            switch (m.kind) { case MarkKind.Origin: o++; break; case MarkKind.Monster: mo++; break; case MarkKind.Goal: g++; break; case MarkKind.Crew: c++; break; default: it++; break; }
+        return "floor " + _floor + " open " + _open + " origin " + o + " monster " + mo + " item " + it + " goal " + g + " crew " + c;
     }
 }

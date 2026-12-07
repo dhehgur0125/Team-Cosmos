@@ -78,6 +78,8 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
     public static event Action<FpsNetworkPlayer> LocalSpawned;
 
     public string Nickname => _nickname.Value.ToString();
+    /// <summary>우주복 색 번호 (0 = 1P 주황, 1 파랑, 2 초록, 3 보라)</summary>
+    public int SuitSlot => _suitSlot.Value;
     public string AuthPlayerId => _authId.Value.ToString();
     public bool IsRadioTalking => (_state.Value.flags & FlagRadioTalk) != 0;
     public FpsHealth Health => _healthComp;
