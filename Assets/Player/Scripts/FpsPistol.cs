@@ -1,5 +1,5 @@
 /* [ 코드 설명 ] 권총의 반자동 히트스캔·탄약을 관리합니다. 실제 명중한 피해 수신 대상에만 피해와 공격자를 전달하며 네트워크 처리는 하지 않습니다.
-   개편(2026-12-03): 전투 직업의 스턴 총. 탄은 GameBalance(시작 6·최대 12, 배터리 1개 +6), 재장전 없음(R = 배터리 충전, FpsBatteryCharge),
+   개편(2026-12-03): 전투 직업의 스턴 총. 탄은 GameBalance(시작 6·최대 없음, 배터리 1개 +6. 12-07), 재장전 없음(R = 배터리 충전, FpsBatteryCharge),
    발사 간격 0.6초·사거리 25m·조준하면 퍼짐 없음, 동료(대원)는 맞지 않고 통과. 몬스터는 맞으면 스턴(MonsterHealth). */
 using System;
 using UnityEngine;
@@ -38,6 +38,9 @@ namespace VoidLast.Player
         public bool IsReloading { get; private set; }
         /// <summary>스턴 총 최대 탄 수</summary>
         public int Capacity => magazineCapacity;
+        /// <summary>최대 탄이 없음 (GameBalance.stunMax 0). 화면에는 남은 발 수만 보인다</summary>
+        public bool Unlimited => magazineCapacity >= UnlimitedCapacity;
+        const int UnlimitedCapacity = 9999;
         public float ReloadProgress => IsReloading ? Mathf.Clamp01(reloadElapsed / reloadDuration) : 0;
         public float ReloadDuration => reloadDuration;
         public float ShotInterval => shotInterval;
@@ -63,7 +66,8 @@ namespace VoidLast.Player
             input = GetComponent<FpsInput>(); equipment = GetComponent<FpsEquipment>(); motor = GetComponent<FpsMotor>(); view = GetComponent<FpsWeaponView>();
             // 스턴 총 수치 (프리팹 값 대신 GameBalance)
             var b = GameBalance.Current;
-            magazineCapacity = Mathf.Max(1, b.stunMax); startingMagazine = b.stunStart; startingReserve = 0;
+            // stunMax 0 = 최대 없음 (배터리를 넣는 만큼 계속 쌓임)
+            magazineCapacity = b.stunMax > 0 ? b.stunMax : UnlimitedCapacity; startingMagazine = b.stunStart; startingReserve = 0;
             shotInterval = b.stunShotInterval; range = b.stunRange; aimSpreadMultiplier = 0;
             reloadDuration = Mathf.Max(0.1f, reloadDuration);
             Magazine = Mathf.Clamp(startingMagazine, 0, magazineCapacity); Reserve = 0;
@@ -118,7 +122,7 @@ namespace VoidLast.Player
             Magazine = Mathf.Clamp(magazine, 0, magazineCapacity); Reserve = 0; // old tickets cannot restore retired reserve ammo
             IsReloading = false; reloadElapsed = 0; Changed?.Invoke();
         }
-        /// <summary>배터리 충전: 탄을 더한다 (최대까지)</summary>
+        /// <summary>배터리 충전: 탄을 더한다 (최대가 있으면 최대까지, 없으면 계속 쌓임)</summary>
         public bool AddCharge(int rounds)
         {
             if (rounds <= 0 || Magazine >= magazineCapacity) return false;

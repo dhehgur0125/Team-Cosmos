@@ -12,8 +12,8 @@ public sealed class FpsScannerItem : MonoBehaviour
     public const string ModelChildName = "ScannerModel";
 
     [Header("1인칭 자세 (FPS Camera 기준)")]
-    public Vector3 heldPosition = new Vector3(0.2f, -0.2f, 0.42f);
-    public Vector3 heldEuler = new Vector3(0f, 180f, 0f);
+    public Vector3 heldPosition = new Vector3(0.205f, -0.3508f, 0.3833f);   // 흰 손잡이를 권총처럼 쥔 팔이 화면 밖으로 빠지고 화면(모니터)이 보이게 (12-07)
+    public Vector3 heldEuler = new Vector3(2.11f, 180.59f, 357.79f);
     [Min(0.1f)] public float firstPersonScale = 1f;
     [Range(0.2f, 0.6f)] public float equipDuration = 0.35f;
     public Vector3 equipOffset = new Vector3(0, -0.35f, -0.08f);
@@ -23,13 +23,15 @@ public sealed class FpsScannerItem : MonoBehaviour
 
     [Header("1인칭 장갑 (스캐너 모델 기준)")]
     // 권총(WeaponRoot)에서 장갑이 손잡이를 쥐는 위치 관계를 레이저건 손잡이(모델 기준 y≈0.05, z≈-0.08, 총구 -Z)에 옮긴 값
+    [Tooltip("옛 고정 장갑(뼈 없음). 플레이어에 스캐너용 팩 장갑(FpsItemHands followScanner)이 있으면 자동으로 끈다. 12-07")]
     public bool showGlove = true;
     public Vector3 glovePosition = new Vector3(0f, 0.065f, -0.12f);
     public Vector3 gloveEuler = new Vector3(90f, 180f, 0f);
 
     [Header("3인칭 (손 소켓 기준)")]
-    public Vector3 worldPosition = Vector3.zero;
-    public Vector3 worldEuler = Vector3.zero;
+    // 권총처럼 한 손으로 든다: 스턴 총과 같은 손 소켓(WorldWeaponSocket, +Z 총구 · +Y 위) 기준. 총구(모델 -Z)를 앞으로, 흰 손잡이가 주먹 안에 (12-07)
+    public Vector3 worldPosition = new Vector3(-0.0198f, -0.1125f, -0.13f);
+    public Vector3 worldEuler = new Vector3(0f, 180f, 0f);
     [Min(0.1f)] public float worldScale = 0.8f;
 
     [Header("쿨타임 표시")]
@@ -51,6 +53,8 @@ public sealed class FpsScannerItem : MonoBehaviour
     public bool IsHeld { get; private set; }
     public bool IsEquipped => IsHeld && equip >= 1f;
     public ItemDetector Detector => detector;
+    /// <summary>1인칭 스캐너 모델의 뿌리 (FpsItemHands가 팩 장갑을 여기에 맞춘다)</summary>
+    public Transform FirstPersonRoot => fpRoot;
     bool IsLocal => inventory != null && !inventory.IsNetworkProxy && input != null && input.isActiveAndEnabled;
 
     void Awake()
@@ -99,7 +103,7 @@ public sealed class FpsScannerItem : MonoBehaviour
             gun.transform.localPosition = Vector3.zero;
             gun.transform.localRotation = Quaternion.identity;
             gun.transform.localScale = Vector3.one;
-            if (showGlove && gloveSource != null)
+            if (showGlove && gloveSource != null && !HasPackHands())
             {
                 var glove = Instantiate(gloveSource.gameObject, fpRoot, false);
                 glove.name = "Scanner Glove (1P)";
@@ -115,11 +119,15 @@ public sealed class FpsScannerItem : MonoBehaviour
         if (worldSocket != null)
         {
             // WorldItemSocket은 주사기를 들 때만 켜지므로 같은 자리에 스캐너 전용 소켓을 따로 만든다 (무전기와 같은 방식)
+            // 권총처럼 쥐므로 스턴 총 소켓(WorldWeaponSocket)이 있으면 그 자리·축을 쓴다 (12-07)
+            var hand = worldSocket.parent != null ? worldSocket.parent : worldSocket;
+            var frame = hand.Find("WorldWeaponSocket");
+            if (frame == null) frame = worldSocket;
             var holder = new GameObject("ScannerSocket (3P)").transform;
-            holder.SetParent(worldSocket.parent != null ? worldSocket.parent : worldSocket, false);
-            holder.localPosition = worldSocket.localPosition;
-            holder.localRotation = worldSocket.localRotation;
-            holder.localScale = worldSocket.localScale;
+            holder.SetParent(hand, false);
+            holder.localPosition = frame.localPosition;
+            holder.localRotation = frame.localRotation;
+            holder.localScale = frame.localScale;
             worldRoot = Instantiate(model.gameObject, holder, false).transform;
             worldRoot.name = "Scanner (3P)";
             Prepare(worldRoot, worldSocket.gameObject.layer, worldRenderers);
@@ -128,6 +136,13 @@ public sealed class FpsScannerItem : MonoBehaviour
 
         var visibility = GetComponent<FpsLocalVisibility>();
         if (visibility != null) visibility.AddRenderers(worldRenderers.ToArray(), fpRenderers.ToArray());
+    }
+
+    // 플레이어 프리팹에 스캐너를 따라가는 팩 장갑이 있는가 (있으면 뼈 없는 옛 장갑은 만들지 않는다)
+    bool HasPackHands()
+    {
+        foreach (var hands in GetComponents<FpsItemHands>()) if (hands.FollowsScanner) return true;
+        return false;
     }
 
     static void Prepare(Transform root, int layer, List<Renderer> renderers)

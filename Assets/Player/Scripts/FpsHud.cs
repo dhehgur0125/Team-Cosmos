@@ -277,7 +277,7 @@ namespace VoidLast.Player
         {
             left = max = 0;
             var kind = unique != null ? unique.Kind : UniqueItemKind.None;
-            if (kind == UniqueItemKind.Stun && pistol != null) { left = pistol.Magazine; max = pistol.Capacity; return true; }
+            if (kind == UniqueItemKind.Stun && pistol != null) { left = pistol.Magazine; max = pistol.Unlimited ? 0 : pistol.Capacity; return true; }   // 최대 없음 → 0 (남은 발 수만 표시)
             if (kind == UniqueItemKind.Healer && medicalKit != null) { left = medicalKit.RemainingUses; max = medicalKit.MaximumUses; return true; }
             if (kind == UniqueItemKind.Scanner) { var d = GetComponent<ItemDetector>(); if (d != null) { left = d.ScannerUsesRemaining; max = d.ScannerMaxUses; return true; } }
             return false;
@@ -285,7 +285,7 @@ namespace VoidLast.Player
 
         void RefreshUniqueCount()
         {
-            string job = JobCharge(out int left, out int max) ? "1 · " + left + "/" + max : "1";
+            string job = JobCharge(out int left, out int max) ? "1 · " + left + (max > 0 ? "/" + max : "") : "1";
             if (barNumbers[0].text != job) barNumbers[0].text = job;
         }
 
@@ -304,12 +304,12 @@ namespace VoidLast.Player
             if (ammoName != null)
             {
                 var kind = unique != null ? unique.Kind : UniqueItemKind.None;
-                ammoName.text = kind == UniqueItemKind.Healer ? "구급상자" : kind == UniqueItemKind.Scanner ? "스캐너" : kind == UniqueItemKind.Stun ? "스턴 총" : "";
+                ammoName.text = kind == UniqueItemKind.Healer ? "구급상자" : kind == UniqueItemKind.Scanner ? "스캐너" : "";   // 스턴 총은 숫자만 (12-07)
             }
             JobCharge(out int left, out int max);
             ammoNow.text = left.ToString();
             ammoNow.color = left == 0 ? HudStyle.Danger : HudStyle.Ink;
-            ammoReserve.text = "/ " + max;
+            ammoReserve.text = max > 0 ? "/ " + max : "";   // 스턴 총은 최대가 없어서 남은 발 수만
             float w = ammoReserve.GetPreferredValues(ammoReserve.text).x;
             ammoNow.rectTransform.anchoredPosition = new Vector2(-(w + 8f), -2);
         }

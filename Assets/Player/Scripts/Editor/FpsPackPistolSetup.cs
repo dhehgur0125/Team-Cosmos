@@ -208,6 +208,77 @@ namespace VoidLast.Player.Editor
             Debug.Log("Ammo pack now held by the pack gloves (handle top " + handleTop.ToString("F3") + ")");
         }
 
+        /// <summary>손에 드는 고유 아이템 손 모양 (12-07).
+        /// 1인칭: 스캐너도 팩 장갑으로 쥐고(뼈 없는 옛 장갑 대신), 구급상자는 손잡이 위로 손을 옮겨 손가락을 감싼다.
+        /// 3인칭: 스턴 총 손잡이를 주먹 안으로, 구급상자는 손잡이를 쥐고 아래로 늘어뜨린다.</summary>
+        [MenuItem("VOID LAST/Player/Apply Item Hand Grips (Scanner, Medkit, 3P)")]
+        public static void ApplyScannerHands()
+        {
+            EditPlayer(player =>
+            {
+                var camera = player.GetComponentInChildren<Camera>(true).transform;
+                var arms = BuildArms(player, camera, "ItemArms (Scanner)");
+                FpsItemHands hands = null;
+                foreach (var existing in player.GetComponents<FpsItemHands>())
+                    if (new SerializedObject(existing).FindProperty("followScanner").boolValue) hands = existing;
+                if (hands == null) hands = player.AddComponent<FpsItemHands>();
+                var fields = new SerializedObject(hands);
+                fields.FindProperty("anchor").objectReferenceValue = null;
+                fields.FindProperty("carriedItem").intValue = (int)FarmingItemKind.None;
+                fields.FindProperty("followScanner").boolValue = true;
+                fields.FindProperty("arms").objectReferenceValue = arms;
+                fields.FindProperty("offsetPosition").vector3Value = ScannerArmsOffset;
+                fields.FindProperty("offsetEuler").vector3Value = ScannerArmsEuler;
+                SetGrip(fields, arms, ScannerFingerGrip);
+                fields.ApplyModifiedPropertiesWithoutUndo();
+
+                // 구급상자: 권총 그립 자세 그대로면 가로 손잡이 위에서 손가락이 벌어져 있다 → 더 굽혀 손잡이를 감싼다
+                foreach (var existing in player.GetComponents<FpsItemHands>())
+                {
+                    var f = new SerializedObject(existing);
+                    var a = f.FindProperty("arms").objectReferenceValue as Transform;
+                    if (a == null || a.name != "ItemArms (MedicalKit)") continue;
+                    f.FindProperty("offsetPosition").vector3Value = MedkitArmsOffset;
+                    SetGrip(f, a, MedkitFingerGrip);
+                    f.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                // 3인칭 소켓 (오른손 뼈 기준)
+                var hand = player.GetComponentInChildren<Animator>(true).GetBoneTransform(HumanBodyBones.RightHand);
+                // 팩 권총은 옛 SciFi 총보다 짧아 총구 자리에 맞추면 손잡이가 주먹 앞에 떠 있었다 → 총신 방향으로 5cm 뒤로
+                hand.Find("WorldWeaponSocket").localPosition = WeaponSocketPosition;
+                var kit = hand.Find("WorldMedicalKitSocket");
+                kit.localPosition = MedkitSocketPosition; kit.localRotation = MedkitSocketRotation;
+            });
+            Debug.Log("Item hand grips applied (scanner pack gloves, medkit grip, 3P sockets)");
+        }
+
+        // 플레이 화면을 보며 맞춘 값 (12-07). 팔 위치·회전은 스캐너 1인칭 모델(FirstPersonRoot) 기준.
+        static readonly Vector3 ScannerArmsOffset = new Vector3(0.2211f, -1.3427f, 0.6183f);
+        static readonly Vector3 ScannerArmsEuler = new Vector3(22.07f, 178.50f, 357.59f);
+        static readonly Vector3 MedkitArmsOffset = new Vector3(1.4752f, -0.1828f, 0.6000f);
+        // 손가락 마디별 추가 굽힘 (오른손 검지·중지·약지·소지, 마디 1~3). 이 팩 장갑은 Y축이 굽히는 축
+        static readonly Vector3[] ScannerFingerGrip = { new Vector3(0, 40, 0), new Vector3(0, 45, 0), new Vector3(0, 30, 0) };
+        static readonly Vector3[] MedkitFingerGrip = { new Vector3(0, 40, 0), new Vector3(0, 45, 0), new Vector3(0, 30, 0) };
+        // 3인칭 소켓 (오른손 뼈 기준)
+        static readonly Vector3 WeaponSocketPosition = new Vector3(0.1667f, -0.0289f, 0.0297f);
+        static readonly Vector3 MedkitSocketPosition = new Vector3(0.0924f, -0.0439f, -0.0092f);
+        static readonly Quaternion MedkitSocketRotation = new Quaternion(0.52190f, -0.44596f, 0.47782f, 0.54812f);
+        static readonly string[] GripFingers = { "Pointer", "Middle", "Second", "Pinky" };
+
+        static void SetGrip(SerializedObject fields, Transform arms, Vector3[] perJoint)
+        {
+            var bones = fields.FindProperty("gripBones"); var euler = fields.FindProperty("gripEuler");
+            bones.arraySize = euler.arraySize = GripFingers.Length * 3;
+            for (int f = 0; f < GripFingers.Length; f++)
+                for (int j = 0; j < 3; j++)
+                {
+                    int i = f * 3 + j;
+                    bones.GetArrayElementAtIndex(i).objectReferenceValue = FindChild(arms, GripFingers[f] + (j + 1) + ".R");
+                    euler.GetArrayElementAtIndex(i).vector3Value = perJoint[j];
+                }
+        }
+
         // Chosen from Play renders: self = pressed down toward the body (hand stays on screen); other = needle forward, arm reaching out.
         static readonly Vector3 SelfUseOffset = new Vector3(-0.04f, -0.05f, -0.03f);
         static readonly Vector3 SelfUseTilt = new Vector3(20, 0, 0);

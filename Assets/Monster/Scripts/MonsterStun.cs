@@ -20,7 +20,11 @@ namespace VoidLast.Monster
         public bool Resisting => !IsStunned && endsAt > 0 && Time.time < endsAt + GameBalance.Current.stunResistSeconds;
         /// <summary>이 몬스터가 스턴에 걸린 횟수 (추격 기록·시험용)</summary>
         public int Count { get; private set; }
-        void Awake() => health = GetComponent<MonsterHealth>();
+        void Awake()
+        {
+            health = GetComponent<MonsterHealth>();
+            if (GetComponent<MonsterStunVisual>() == null) gameObject.AddComponent<MonsterStunVisual>();   // 기절 연출 (모든 대원 화면)
+        }
         void OnDisable() => endsAt = 0;
         public bool Apply(float duration)
         {

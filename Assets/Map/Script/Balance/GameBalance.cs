@@ -72,23 +72,23 @@ public sealed class GameBalance : ScriptableObject
 
     [Header("몬스터 (3인 기준. 인원별 HP 배율은 아래)")]
     // 기획서 "VOID LAST 개편 기획서: 학습형 추격 AI"(2026-12-02) 값. 체력(health)·움찔은 죽지 않는 몬스터(monstersImmortal)에서는 쓰지 않는다
-    public MonsterStats small = new MonsterStats { health = 300, chaseSpeed = 4.8f, damage = 15, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 3, flinchSeconds = 1f, stunSeconds = 2f };
-    public MonsterStats frog = new MonsterStats { health = 450, chaseSpeed = 3.5f, damage = 20, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 4, flinchSeconds = 1f, stunSeconds = 2.5f };
+    public MonsterStats small = new MonsterStats { health = 300, chaseSpeed = 4.8f, damage = 15, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 3, flinchSeconds = 1f, stunSeconds = 5f };
+    public MonsterStats frog = new MonsterStats { health = 450, chaseSpeed = 3.5f, damage = 20, hitSlowTo = 0.4f, hitSlowSeconds = 0.4f, flinchHits = 4, flinchSeconds = 1f, stunSeconds = 5f };
     [Tooltip("개구리 점프 착지 피해")]
     [Min(0)] public float frogLandDamage = 45;
-    public MonsterStats tentacle = new MonsterStats { health = 900, chaseSpeed = 5.2f, damage = 35, hitSlowTo = 0.5f, hitSlowSeconds = 0.3f, flinchHits = 5, flinchSeconds = 0.8f, stunSeconds = 3f };
-    public MonsterStats eyedLarge = new MonsterStats { health = 1200, chaseSpeed = 4.0f, damage = 60, hitSlowTo = 0.6f, hitSlowSeconds = 0.25f, flinchHits = 6, flinchSeconds = 0.8f, stunSeconds = 2f };
-    public MonsterStats blindLarge = new MonsterStats { health = 1800, chaseSpeed = 1.6f, damage = 100, hitSlowTo = 0.7f, hitSlowSeconds = 0.2f, flinchHits = 8, flinchSeconds = 0.6f, stunSeconds = 1.5f };
+    public MonsterStats tentacle = new MonsterStats { health = 900, chaseSpeed = 5.2f, damage = 35, hitSlowTo = 0.5f, hitSlowSeconds = 0.3f, flinchHits = 5, flinchSeconds = 0.8f, stunSeconds = 5f };
+    public MonsterStats eyedLarge = new MonsterStats { health = 1200, chaseSpeed = 4.0f, damage = 60, hitSlowTo = 0.6f, hitSlowSeconds = 0.25f, flinchHits = 6, flinchSeconds = 0.8f, stunSeconds = 5f };
+    public MonsterStats blindLarge = new MonsterStats { health = 1800, chaseSpeed = 1.6f, damage = 100, hitSlowTo = 0.7f, hitSlowSeconds = 0.2f, flinchHits = 8, flinchSeconds = 0.6f, stunSeconds = 5f };
 
     [Header("몬스터 개편 (쓰러뜨릴 수 없음)")]
     [Tooltip("켜면 몬스터는 체력이 줄지 않고 쓰러지지 않는다. 총에 맞으면 종류별 stunSeconds 동안 멈춘다")]
     public bool monstersImmortal = true;
     [Tooltip("스턴이 끝난 뒤 이 시간(초) 동안은 맞아도 다시 멈추지 않고 잠깐 느려지기만 한다 (총으로 계속 묶어 두기 방지)")]
-    [Min(0)] public float stunResistSeconds = 5;
+    [Min(0)] public float stunResistSeconds = 8;   // 스턴 5초로 늘리면서(12-07) 총으로 계속 묶어 두지 못하게 5 → 8
     [Tooltip("스턴 저항 중에 맞으면: 이 비율(0~1)의 속도로")]
-    [Range(0, 1)] public float resistSlowTo = 0.6f;
+    [Range(0, 1)] public float resistSlowTo = 0.35f;   // 12-07: 0.6 → 0.35 (느려지는 게 잘 안 보여서)
     [Tooltip("스턴 저항 중에 맞으면: 느려지는 시간 (초)")]
-    [Min(0)] public float resistSlowSeconds = 0.5f;
+    [Min(0)] public float resistSlowSeconds = 2f;   // 12-07: 0.5 → 2초
     [Tooltip("대원을 때리거나 캐비닛에서 끌어낸 뒤 공격 모션으로 멈춰 있는 시간 (초). 이 사이에서 무작위")]
     [Min(0)] public float attackPauseMin = 2;
     [Min(0)] public float attackPauseMax = 3;
@@ -169,7 +169,8 @@ public sealed class GameBalance : ScriptableObject
 
     [Header("직업 장비 (개편: 전투 스턴 총·스캔 스캐너·힐러 구급상자, 배터리로 충전)")]
     [Min(0)] public int stunStart = 6;
-    [Min(1)] public int stunMax = 12;
+    [Tooltip("스턴 총 최대 탄. 0이면 최대 없이 배터리를 넣는 만큼 계속 쌓인다 (개편 12-07)")]
+    [Min(0)] public int stunMax = 0;
     [Min(1)] public int stunPerBattery = 6;
     [Min(0.05f)] public float stunShotInterval = 0.6f;
     [Min(1)] public float stunRange = 25;

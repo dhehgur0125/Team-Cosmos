@@ -43,7 +43,7 @@ MonoBehaviour:
     hitSlowSeconds: 0.4
     flinchHits: 3
     flinchSeconds: 1
-    stunSeconds: 2
+    stunSeconds: 5
   frog:
     health: 450
     chaseSpeed: 3.5
@@ -52,7 +52,7 @@ MonoBehaviour:
     hitSlowSeconds: 0.4
     flinchHits: 4
     flinchSeconds: 1
-    stunSeconds: 2.5
+    stunSeconds: 5
   frogLandDamage: 45
   tentacle:
     health: 900
@@ -62,7 +62,7 @@ MonoBehaviour:
     hitSlowSeconds: 0.3
     flinchHits: 5
     flinchSeconds: 0.8
-    stunSeconds: 3
+    stunSeconds: 5
   eyedLarge:
     health: 1200
     chaseSpeed: 4
@@ -71,7 +71,7 @@ MonoBehaviour:
     hitSlowSeconds: 0.25
     flinchHits: 6
     flinchSeconds: 0.8
-    stunSeconds: 2
+    stunSeconds: 5
   blindLarge:
     health: 1800
     chaseSpeed: 1.6
@@ -80,11 +80,11 @@ MonoBehaviour:
     hitSlowSeconds: 0.2
     flinchHits: 8
     flinchSeconds: 0.6
-    stunSeconds: 1.5
+    stunSeconds: 5
   monstersImmortal: 1
-  stunResistSeconds: 5
-  resistSlowTo: 0.6
-  resistSlowSeconds: 0.5
+  stunResistSeconds: 8
+  resistSlowTo: 0.35
+  resistSlowSeconds: 2
   attackPauseMin: 2
   attackPauseMax: 3
   chaseLoseSeconds: 10
@@ -117,7 +117,7 @@ MonoBehaviour:
   holdoutFinalSeconds: 30
   holdoutFinalInterval: 10
   stunStart: 6
-  stunMax: 12
+  stunMax: 0
   stunPerBattery: 6
   stunShotInterval: 0.6
   stunRange: 25

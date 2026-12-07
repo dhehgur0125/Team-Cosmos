@@ -82,12 +82,15 @@ namespace VoidLast.Monster
             if (target == (int)MonsterAnimState.Attack && source.AttackCount != attacks) { attacks = source.AttackCount; current = -1; }
             if (target != current)
             {
+                int previous = current;
                 current = target; hit = false; animator.speed = 1;
                 if (target == (int)MonsterAnimState.Attack && attackClip != null)
                     animator.SetFloat(AttackSpeed, attackClip.length / Mathf.Max(0.05f, source.AttackDuration));
                 if (target == (int)MonsterAnimState.Alert && alertClip != null)
                     animator.SetFloat(AlertSpeed, Mathf.Clamp(alertClip.length / Mathf.Max(0.05f, source.AlertDuration), 0.5f, 3f));
-                animator.CrossFadeInFixedTime(States[target], target == (int)MonsterAnimState.Dead ? 0.15f : 0.1f, 0, 0);
+                // 기절(쓰러진 자세)에서 일어날 때는 천천히 섞어 튀지 않게 (MonsterStunVisual)
+                float fade = target == (int)MonsterAnimState.Dead ? 0.15f : previous == (int)MonsterAnimState.Stunned ? 0.6f : 0.1f;
+                animator.CrossFadeInFixedTime(States[target], fade, 0, 0);
             }
             else if (target == (int)MonsterAnimState.Dead)
             {

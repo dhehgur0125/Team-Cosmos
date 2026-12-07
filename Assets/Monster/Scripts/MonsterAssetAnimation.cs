@@ -68,9 +68,11 @@ namespace VoidLast.Monster
         void Apply(int value)
         {
             if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null || current == value) return;
+            int previous = current;
             current = value;
             animator.SetInteger(State, value);
-            animator.CrossFadeInFixedTime(States[value], 0.08f, 0, 0);
+            // 기절(쓰러진 자세, 상태 5)에서 일어날 때는 천천히 섞어 튀지 않게 (MonsterStunVisual)
+            animator.CrossFadeInFixedTime(States[value], previous == 5 ? 0.6f : 0.08f, 0, 0);
         }
         void LateUpdate()
         {
