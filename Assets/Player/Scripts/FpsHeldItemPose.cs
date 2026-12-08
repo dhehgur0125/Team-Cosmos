@@ -1,4 +1,4 @@
-/* [ 코드 설명 ] 기존 Humanoid 상체 애니메이션에 손 IK를 더해 권총을 양손으로 잡고 주사기를 오른손으로 듭니다. 손가락은 든 물건마다 쥐는 세기를 따로 둡니다(12-07). 장비별 그립 회전과 가슴 기준 손 위치를 분리하며 하체·이동·원본 모델은 변경하지 않습니다. */
+/* [ 코드 설명 ] 기존 Humanoid 상체 애니메이션에 손 IK를 더해 권총을 양손으로 잡고 주사기를 오른손으로 듭니다. 스캐너는 오른손바닥을 위로 펴 원반을 얹고, 구급상자는 두 손으로 상자 양옆을 잡습니다(12-08). 손가락은 든 물건마다 쥐는 세기를 따로 둡니다. 장비별 그립 회전과 가슴 기준 손 위치를 분리하며 하체·이동·원본 모델은 변경하지 않습니다. */
 using UnityEngine;
 
 namespace VoidLast.Player
@@ -13,15 +13,20 @@ namespace VoidLast.Player
         [SerializeField] Vector3 pistolAimPosition = new Vector3(0.045f, 0.13f, 0.38f);
         [SerializeField] Vector3 supportHandOffset = new Vector3(-0.075f, -0.015f, 0.035f);
         [SerializeField] Vector3 syringeHandPosition = new Vector3(0.2f, -0.12f, 0.25f);
-        [Tooltip("스캐너: 권총처럼 손목을 세워 오른손 하나로 앞을 겨눈다 (가슴 기준 손 위치). 12-07")]
-        [SerializeField] Vector3 scannerHandPosition = new Vector3(0.14f, -0.06f, 0.3f);
+        [Tooltip("스캐너(손바닥 홀로그램 원반): 오른손바닥을 위로 펴 가슴 앞에 내민다 (가슴 기준 손목 위치, 손 뼈 회전). 12-08")]
+        [SerializeField] Vector3 scannerHandPosition = new Vector3(0.13f, -0.12f, 0.28f);
+        [SerializeField] Quaternion scannerRightRotation = new Quaternion(-0.53177f, -0.12536f, -0.83095f, 0.10502f);
+        [Tooltip("구급상자: 손잡이 없이 두 손바닥으로 상자 양옆을 잡는다. 오른손 위치(가슴 기준), 왼손은 좌우 대칭. 12-08")]
+        [SerializeField] Vector3 medkitHandPosition = new Vector3(0.14f, -0.185f, 0.30f);
+        [SerializeField] Quaternion medkitRightRotation = new Quaternion(-0.42442f, -0.47577f, -0.52141f, 0.56713f);
+        [SerializeField] Quaternion medkitLeftRotation = new Quaternion(0.56713f, 0.52141f, -0.47577f, 0.42442f);
         [SerializeField] HumanBodyBones[] fingerBones;
         [SerializeField] Quaternion[] closedFingerRotations;
         [Header("손가락 쥐는 세기 (closedFingerRotations 기준 배수, 1 = 기본 그립, 1.6 ≈ 꽉 쥔 주먹). 12-07")]
         [SerializeField] float pistolGrip = 1.5f;
         [SerializeField] float supportGrip = 1.2f;
-        [SerializeField] float scannerGrip = 1.5f;
-        [SerializeField] float medkitGrip = 1.7f;
+        [SerializeField] float scannerGrip = 0.12f;   // 12-08: 원반을 얹은 손바닥, 손가락만 살짝
+        [SerializeField] float medkitGrip = 0.6f;   // 12-08: 상자 옆면에 손바닥을 대고 손가락만 살짝 굽힌다 (양손)
         [SerializeField] float itemGrip = 1f;   // 주사기 등 파밍 아이템: 예전과 같은 세기
         Animator animator;
         FpsEquipment equipment;
@@ -61,7 +66,7 @@ namespace VoidLast.Player
                 leftCalibrated = true;
             }
             if (fingerBones == null || closedFingerRotations == null) return;
-            // 손가락: 든 물건마다 쥐는 세기가 다르다. 손 IK와 따로 움직여서, 옆에 늘어뜨려 드는 구급상자도 손잡이를 쥔다.
+            // 손가락: 든 물건마다 쥐는 세기가 다르다. 구급상자는 두 손 모두 상자 옆면을 잡는다 (12-08).
             bool alive = !motor.IsDead;
             bool pistol = alive && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Pistol;
             var farming = inventory.ItemAt(inventory.SelectedIndex);
@@ -69,7 +74,7 @@ namespace VoidLast.Player
             bool medkit = alive && unique != null && unique.InHand(UniqueItemKind.Healer);
             float rightTarget = pistol ? pistolGrip : scanner ? scannerGrip : medkit ? medkitGrip : alive && farming != FarmingItemKind.None ? itemGrip : 0;
             rightCurl = Mathf.MoveTowards(rightCurl, rightTarget, Time.deltaTime * 8);
-            leftCurl = Mathf.MoveTowards(leftCurl, pistol ? supportGrip : 0, Time.deltaTime * 8);
+            leftCurl = Mathf.MoveTowards(leftCurl, pistol ? supportGrip : medkit ? medkitGrip : 0, Time.deltaTime * 8);
             for (int i = 0; i < fingerBones.Length && i < closedFingerRotations.Length; i++)
             {
                 var bone = animator.GetBoneTransform(fingerBones[i]); if (bone == null) continue;
@@ -82,22 +87,24 @@ namespace VoidLast.Player
         {
             if (layerIndex != 1 || chest == null) return;
             bool pistol = !motor.IsDead && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Pistol;
-            // 주사기·무전기 등 파밍 아이템은 오른손으로 든다. 스캐너는 권총처럼 한 손으로 앞을 겨눈다 (12-07)
+            // 주사기·무전기 등 파밍 아이템은 오른손으로 든다. 스캐너는 손바닥을 위로 펴 원반을 얹고 가슴 앞에 내민다 (12-08)
             var held = inventory.ItemAt(inventory.SelectedIndex);
             bool scanner = !motor.IsDead && !pistol && (held == FarmingItemKind.Scanner || FpsUniqueItem.HoldsHandItem(inventory));
             bool syringe = !motor.IsDead && (held != FarmingItemKind.None || FpsUniqueItem.HoldsHandItem(inventory));
-            rightWeight = Mathf.MoveTowards(rightWeight, pistol || syringe ? 1 : 0, Time.deltaTime * 8);
-            leftWeight = Mathf.MoveTowards(leftWeight, pistol ? 1 : 0, Time.deltaTime * 8);
+            // 구급상자: 손잡이 없이 두 손으로 상자 양옆을 잡고 가슴 앞에 든다 (12-08)
+            bool medkit = !motor.IsDead && !pistol && !syringe && unique != null && unique.InHand(UniqueItemKind.Healer);
+            rightWeight = Mathf.MoveTowards(rightWeight, pistol || syringe || medkit ? 1 : 0, Time.deltaTime * 8);
+            leftWeight = Mathf.MoveTowards(leftWeight, pistol || medkit ? 1 : 0, Time.deltaTime * 8);
             aim = Mathf.MoveTowards(aim, pistol && equipment.IsAiming ? 1 : 0, Time.deltaTime * 8);
             Quaternion facing = player.rotation;
             float pitch = cameraPivot == null ? 0 : Mathf.Clamp(Mathf.DeltaAngle(0, cameraPivot.localEulerAngles.x), -35, 35);
             Quaternion aimRotation = facing * Quaternion.Euler(pitch * aim, 0, 0);
-            Vector3 position = pistol ? Vector3.Lerp(pistolHandPosition, pistolAimPosition, aim) : scanner ? scannerHandPosition : syringeHandPosition;
+            Vector3 position = pistol ? Vector3.Lerp(pistolHandPosition, pistolAimPosition, aim) : scanner ? scannerHandPosition : medkit ? medkitHandPosition : syringeHandPosition;
             if (syringe && inventory.IsUsing) position += inventory.IsUsingOnOther ? new Vector3(-0.08f, 0.02f, 0.12f) : new Vector3(-0.1f, -0.02f, -0.04f);
             RightTarget = chest.position + aimRotation * position;
-            LeftTarget = RightTarget + aimRotation * supportHandOffset;
-            rightGoal = aimRotation * (pistol || scanner ? pistolRightRotation : syringeRightRotation);
-            leftGoal = aimRotation * pistolLeftRotation;
+            LeftTarget = medkit ? chest.position + aimRotation * new Vector3(-position.x, position.y, position.z) : RightTarget + aimRotation * supportHandOffset;
+            rightGoal = aimRotation * (pistol ? pistolRightRotation : scanner ? scannerRightRotation : medkit ? medkitRightRotation : syringeRightRotation);
+            leftGoal = aimRotation * (medkit ? medkitLeftRotation : pistolLeftRotation);
             // 옆·뒤로 걸으면 걷기 동작이 허리를 진행 방향으로 돌린다. 손은 앞을 향한 총에 고정되어 있어 팔이 몸통을 뚫으므로
             // 총을 든 동안에는 상체(척추)를 바라보는 방향으로 되돌린다. LookAt은 손 IK보다 먼저 풀린다.
             animator.SetLookAtWeight(leftWeight, 1f, 0.7f, 0f, 0.2f);

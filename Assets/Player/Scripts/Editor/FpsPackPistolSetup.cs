@@ -152,13 +152,10 @@ namespace VoidLast.Player.Editor
                 var camera = player.GetComponentInChildren<Camera>(true).transform;
                 Vector3 down = GripDown.normalized;
 
-                // Medical kit: the top carry handle runs through the fist (kit +X along the grip); the hand comes in from the right side.
+                // Medical kit: held with both hands on its sides (12-08, no carry handle any more).
                 var kitRoot = camera.Find("MedicalKitRoot");
-                Vector3 kitForward = Vector3.ProjectOnPlane(Vector3.forward, down).normalized;
-                Quaternion kitGrip = Quaternion.LookRotation(kitForward, Vector3.Cross(kitForward, down));
-                var kitArms = BuildArms(player, camera, "ItemArms (MedicalKit)");
                 HideOldGlove(kitRoot.Find("FPS Right Glove"));
-                HandsFor(player, kitRoot, kitArms, kitGrip, GripCentre - kitGrip * new Vector3(0, -0.015f, 0)).ApplyModifiedPropertiesWithoutUndo();
+                ApplyMedkitHands(player, camera);
 
                 // Flash emitter: held like a torch, the lower body in the fist and the lit head standing above it.
                 var emitterRoot = camera.Find("FlashEmitterRoot");
@@ -229,19 +226,16 @@ namespace VoidLast.Player.Editor
                 fields.FindProperty("arms").objectReferenceValue = arms;
                 fields.FindProperty("offsetPosition").vector3Value = ScannerArmsOffset;
                 fields.FindProperty("offsetEuler").vector3Value = ScannerArmsEuler;
-                SetGrip(fields, arms, ScannerFingerGrip);
+                var bones = fields.FindProperty("gripBones"); var euler = fields.FindProperty("gripEuler");
+                bones.arraySize = euler.arraySize = ScannerBones.Length;
+                for (int i = 0; i < ScannerBones.Length; i++)
+                {
+                    bones.GetArrayElementAtIndex(i).objectReferenceValue = FindChild(arms, ScannerBones[i]);
+                    euler.GetArrayElementAtIndex(i).vector3Value = ScannerBoneEuler[i];
+                }
                 fields.ApplyModifiedPropertiesWithoutUndo();
 
-                // 구급상자: 권총 그립 자세 그대로면 가로 손잡이 위에서 손가락이 벌어져 있다 → 더 굽혀 손잡이를 감싼다
-                foreach (var existing in player.GetComponents<FpsItemHands>())
-                {
-                    var f = new SerializedObject(existing);
-                    var a = f.FindProperty("arms").objectReferenceValue as Transform;
-                    if (a == null || a.name != "ItemArms (MedicalKit)") continue;
-                    f.FindProperty("offsetPosition").vector3Value = MedkitArmsOffset;
-                    SetGrip(f, a, MedkitFingerGrip);
-                    f.ApplyModifiedPropertiesWithoutUndo();
-                }
+                ApplyMedkitHands(player, camera);
 
                 // 3인칭 소켓 (오른손 뼈 기준)
                 var hand = player.GetComponentInChildren<Animator>(true).GetBoneTransform(HumanBodyBones.RightHand);
@@ -249,34 +243,127 @@ namespace VoidLast.Player.Editor
                 hand.Find("WorldWeaponSocket").localPosition = WeaponSocketPosition;
                 var kit = hand.Find("WorldMedicalKitSocket");
                 kit.localPosition = MedkitSocketPosition; kit.localRotation = MedkitSocketRotation;
+                var pose = new SerializedObject(player.GetComponentInChildren<FpsHeldItemPose>(true));
+                pose.FindProperty("medkitHandPosition").vector3Value = MedkitHandPosition3P;
+                pose.FindProperty("medkitRightRotation").quaternionValue = MedkitRightRotation3P;
+                pose.FindProperty("medkitLeftRotation").quaternionValue = MedkitLeftRotation3P;
+                pose.FindProperty("medkitGrip").floatValue = 0.6f;   // 손잡이 없는 상자 옆면: 손가락만 살짝 (옛 손잡이 주먹 1.7이 남아 있었다)
+                // 스캐너: 오른손바닥을 위로 펴 원반을 얹는다 (FpsScannerItem.worldPosition/worldEuler와 짝)
+                pose.FindProperty("scannerHandPosition").vector3Value = ScannerHandPosition3P;
+                pose.FindProperty("scannerRightRotation").quaternionValue = ScannerRightRotation3P;
+                pose.FindProperty("scannerGrip").floatValue = ScannerGrip3P;
+                pose.ApplyModifiedPropertiesWithoutUndo();
+
+                // 위 손잡이를 뗀 구급상자 (1·3인칭 모두, 12-08)
+                var handleless = HandlelessKit();
+                kit.GetComponentInChildren<MeshFilter>(true).sharedMesh = handleless;
+                var kitRoot = camera.Find("MedicalKitRoot");
+                if (kitRoot != null) kitRoot.GetComponentInChildren<MeshFilter>(true).sharedMesh = handleless;
             });
-            Debug.Log("Item hand grips applied (scanner pack gloves, medkit grip, 3P sockets)");
+            Debug.Log("Item hand grips applied (scanner pack gloves, medkit two hands, 3P sockets)");
         }
 
-        // 플레이 화면을 보며 맞춘 값 (12-07). 팔 위치·회전은 스캐너 1인칭 모델(FirstPersonRoot) 기준.
-        static readonly Vector3 ScannerArmsOffset = new Vector3(0.2211f, -1.3427f, 0.6183f);
-        static readonly Vector3 ScannerArmsEuler = new Vector3(22.07f, 178.50f, 357.59f);
-        static readonly Vector3 MedkitArmsOffset = new Vector3(1.4752f, -0.1828f, 0.6000f);
-        // 손가락 마디별 추가 굽힘 (오른손 검지·중지·약지·소지, 마디 1~3). 이 팩 장갑은 Y축이 굽히는 축
-        static readonly Vector3[] ScannerFingerGrip = { new Vector3(0, 40, 0), new Vector3(0, 45, 0), new Vector3(0, 30, 0) };
-        static readonly Vector3[] MedkitFingerGrip = { new Vector3(0, 40, 0), new Vector3(0, 45, 0), new Vector3(0, 30, 0) };
+        // 1인칭 구급상자: 화면 가운데 아래에 H 면을 앞으로 들고, 두 팩 장갑 손바닥이 상자 양옆을 잡는다 (12-08).
+        // 오른팔은 권총 대기 자세에서 팔꿈치(Forearm.R)·손목(Hand.R)을 다시 굽혀 어깨가 화면 오른쪽 아래 밖에 오게 맞춘 값,
+        // 왼팔은 같은 오른팔을 X 스케일 -1로 뒤집어 상자 가운데(상자 X=0)를 기준으로 좌우 대칭으로 둔다.
+        static void ApplyMedkitHands(GameObject player, Transform camera)
+        {
+            var view = new SerializedObject(player.GetComponent<FpsMedicalKitView>());
+            view.FindProperty("heldPosition").vector3Value = MedkitHeldPosition;
+            view.FindProperty("heldEuler").vector3Value = MedkitHeldEuler;
+            view.FindProperty("selfOffset").vector3Value = new Vector3(0f, 0.02f, -0.06f);   // 좌우로 밀지 않는다 (양손 대칭)
+            view.FindProperty("otherOffset").vector3Value = new Vector3(0f, 0.02f, 0.07f);
+            view.ApplyModifiedPropertiesWithoutUndo();
+            var kitRoot = camera.Find("MedicalKitRoot");
+            var mirrored = Quaternion.Euler(MedkitArmsEuler); mirrored = new Quaternion(mirrored.x, -mirrored.y, -mirrored.z, mirrored.w);
+            for (int side = 0; side < 2; side++)
+            {
+                var arms = BuildArms(player, camera, side == 0 ? "ItemArms (MedicalKit)" : "ItemArms (MedicalKit L)");
+                if (side == 1) arms.localScale = new Vector3(-arms.localScale.x, arms.localScale.y, arms.localScale.z);
+                FpsItemHands hands = null;
+                foreach (var existing in player.GetComponents<FpsItemHands>())
+                    if (new SerializedObject(existing).FindProperty("arms").objectReferenceValue == arms) hands = existing;
+                if (hands == null) hands = player.AddComponent<FpsItemHands>();
+                var f = new SerializedObject(hands);
+                f.FindProperty("anchor").objectReferenceValue = kitRoot;
+                f.FindProperty("arms").objectReferenceValue = arms;
+                f.FindProperty("offsetPosition").vector3Value = side == 0 ? MedkitArmsOffset : new Vector3(-MedkitArmsOffset.x, MedkitArmsOffset.y, MedkitArmsOffset.z);
+                f.FindProperty("offsetEuler").vector3Value = side == 0 ? MedkitArmsEuler : mirrored.eulerAngles;
+                var bones = f.FindProperty("gripBones"); var euler = f.FindProperty("gripEuler");
+                bones.arraySize = euler.arraySize = MedkitBones.Length;
+                for (int i = 0; i < MedkitBones.Length; i++)
+                {
+                    bones.GetArrayElementAtIndex(i).objectReferenceValue = FindChild(arms, MedkitBones[i]);
+                    euler.GetArrayElementAtIndex(i).vector3Value = MedkitBoneEuler[i];
+                }
+                f.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        // 스캐너 1인칭 (12-08, 손바닥 홀로그램 원반): 팔 위치·회전은 스캐너 1인칭 뿌리(FirstPersonRoot = 원반 바닥 가운데) 기준.
+        // 손바닥을 위로(카메라 쪽으로 약 25°) 펴 원반을 얹고, 손가락은 왼쪽 앞으로 뻗어 원반 가장자리를 살짝 감싼다.
+        // 권총 대기 자세에서 팔꿈치(Forearm.R)·손목(Hand.R)을 다시 굽혀 어깨가 화면 오른쪽 아래 밖에 오게 맞춘 값 (FpsScannerItem.heldPosition/heldEuler와 짝)
+        static readonly Vector3 ScannerHandPosition3P = new Vector3(0.13f, -0.12f, 0.28f);
+        static readonly Quaternion ScannerRightRotation3P = new Quaternion(-0.53177f, -0.12536f, -0.83095f, 0.10502f);
+        const float ScannerGrip3P = 0.12f;
+        static readonly Vector3 ScannerArmsOffset =new Vector3(-0.3209f, -0.6513f, 1.1602f);
+        static readonly Vector3 ScannerArmsEuler = new Vector3(308.81f, 287.74f, 55.12f);
+        static readonly string[] ScannerBones = {
+            "Pointer1.R", "Pointer2.R", "Pointer3.R", "Middle1.R", "Middle2.R", "Middle3.R",
+            "Second1.R", "Second2.R", "Second3.R", "Pinky1.R", "Pinky2.R", "Pinky3.R", "Forearm.R", "Hand.R" };
+        static readonly Vector3[] ScannerBoneEuler = {
+            new Vector3(351.1f, 0f, 359.8f), Vector3.zero, new Vector3(0.1f, 0f, 336.5f),
+            new Vector3(346.1f, 1.1f, 351f), new Vector3(359.4f, 0.3f, 303.9f), new Vector3(359.5f, 0.1f, 332.4f),
+            new Vector3(357.2f, 0.4f, 344.8f), new Vector3(0.7f, 359.7f, 318.5f), new Vector3(358.8f, 0.3f, 328.8f),
+            new Vector3(11.2f, 0.1f, 0.5f), new Vector3(359.6f, 0.2f, 321.1f), new Vector3(359.9f, 0f, 315.8f),
+            new Vector3(34.32f, 345.51f, 317.13f), new Vector3(33.20f, 228.75f, 356.68f) };
+        // 구급상자 1인칭 (12-08): 상자 뿌리(MedicalKitRoot)는 카메라 앞 가운데 아래, H 면이 카메라 쪽 (Y 180°)
+        static readonly Vector3 MedkitHeldPosition = new Vector3(0f, -0.06f, 0.45f);
+        static readonly Vector3 MedkitHeldEuler = new Vector3(12f, 180f, 0f);
+        // 오른팔 (상자 뿌리 기준). 손바닥이 상자 오른쪽 면 가운데(높이 45%)에 붙고, 손가락은 앞으로 뻗어 상자 뒷모서리를 감싼다
+        static readonly Vector3 MedkitArmsOffset = new Vector3(-0.4503f, -0.7922f, -1.2853f);
+        static readonly Vector3 MedkitArmsEuler = new Vector3(321.96f, 120.38f, 66.49f);
+        static readonly string[] MedkitBones = {
+            "Pointer1.R", "Pointer2.R", "Pointer3.R", "Middle1.R", "Middle2.R", "Middle3.R",
+            "Second1.R", "Second2.R", "Second3.R", "Pinky1.R", "Pinky2.R", "Pinky3.R", "Forearm.R", "Hand.R" };
+        static readonly Vector3[] MedkitBoneEuler = {
+            Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, new Vector3(359.9f, 0f, 351.9f), new Vector3(0f, 0f, 359.4f),
+            Vector3.zero, Vector3.zero, new Vector3(359.8f, 0f, 355.8f), Vector3.zero, Vector3.zero, new Vector3(0f, 0f, 342.8f),
+            new Vector3(12.52f, 358.39f, 347.32f), new Vector3(35.54f, 323.47f, 342.17f) };
+        // 3인칭 (가슴 기준 오른손 위치, 손 뼈 회전 = 바라보는 방향 기준). 왼손은 X 대칭
+        // 손목 위치는 상자(가슴 앞 0.36m, 0.2m 아래) 가운데에서 손바닥 반 길이만큼 뒤. 손가락은 앞·조금 아래, 손바닥은 상자 쪽
+        static readonly Vector3 MedkitHandPosition3P = new Vector3(0.14f, -0.185f, 0.30f);
+        static readonly Quaternion MedkitRightRotation3P = new Quaternion(-0.42442f, -0.47577f, -0.52141f, 0.56713f);
+        static readonly Quaternion MedkitLeftRotation3P = new Quaternion(0.56713f, 0.52141f, -0.47577f, 0.42442f);
         // 3인칭 소켓 (오른손 뼈 기준)
         static readonly Vector3 WeaponSocketPosition = new Vector3(0.1667f, -0.0289f, 0.0297f);
-        static readonly Vector3 MedkitSocketPosition = new Vector3(0.0924f, -0.0439f, -0.0092f);
-        static readonly Quaternion MedkitSocketRotation = new Quaternion(0.52190f, -0.44596f, 0.47782f, 0.54812f);
-        static readonly string[] GripFingers = { "Pointer", "Middle", "Second", "Pinky" };
+        // 3인칭 구급상자 소켓: 상자 오른쪽 면이 오른손바닥에 붙고 상자 가운데가 두 손 사이에 오게 (12-08)
+        static readonly Vector3 MedkitSocketPosition = new Vector3(0.0397f, -0.1294f, 0.1386f);
+        static readonly Quaternion MedkitSocketRotation = new Quaternion(0.42442f, 0.47577f, 0.52141f, 0.56713f);
 
-        static void SetGrip(SerializedObject fields, Transform arms, Vector3[] perJoint)
+        const string HandlelessKitPath = "Assets/Player/Prefabs/Item/SciFiMedKit01_NoHandle.asset";
+        const float HandleBottom = 0.345f;   // 모델 좌표: 상자 윗면은 y ≤ 0.337, 손잡이 아치는 y ≥ 0.352
+
+        // 위 손잡이 아치를 뗀 구급상자 메시. 손잡이와 상자가 한 덩어리라 높이로 자른다 (자른 자리는 윗면의 홈으로 남는다)
+        static Mesh HandlelessKit()
         {
-            var bones = fields.FindProperty("gripBones"); var euler = fields.FindProperty("gripEuler");
-            bones.arraySize = euler.arraySize = GripFingers.Length * 3;
-            for (int f = 0; f < GripFingers.Length; f++)
-                for (int j = 0; j < 3; j++)
-                {
-                    int i = f * 3 + j;
-                    bones.GetArrayElementAtIndex(i).objectReferenceValue = FindChild(arms, GripFingers[f] + (j + 1) + ".R");
-                    euler.GetArrayElementAtIndex(i).vector3Value = perJoint[j];
-                }
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(HandlelessKitPath);
+            var source = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/TirgamesAssets/SciFiWorld/Shared/Weapons/Models/SciFiMedKit01.FBX");
+            var mesh = UnityEngine.Object.Instantiate(source); mesh.name = "SciFiMedKit01_NoHandle";
+            var vertices = mesh.vertices;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                var triangles = mesh.GetTriangles(sub); var kept = new List<int>();
+                for (int i = 0; i < triangles.Length; i += 3)
+                    if (vertices[triangles[i]].y <= HandleBottom && vertices[triangles[i + 1]].y <= HandleBottom && vertices[triangles[i + 2]].y <= HandleBottom)
+                    { kept.Add(triangles[i]); kept.Add(triangles[i + 1]); kept.Add(triangles[i + 2]); }
+                mesh.SetTriangles(kept, sub);
+            }
+            mesh.RecalculateBounds();
+            if (existing == null) AssetDatabase.CreateAsset(mesh, HandlelessKitPath);
+            else { EditorUtility.CopySerialized(mesh, existing); UnityEngine.Object.DestroyImmediate(mesh); mesh = existing; }
+            AssetDatabase.SaveAssets();
+            return mesh;
         }
 
         // Chosen from Play renders: self = pressed down toward the body (hand stays on screen); other = needle forward, arm reaching out.
@@ -330,8 +417,12 @@ namespace VoidLast.Player.Editor
         static SerializedObject HandsFor(GameObject player, Transform anchor, Transform arms, Quaternion gripRotation, Vector3 gripPosition)
         {
             FpsItemHands hands = null;
+            // 같은 anchor를 두 장갑이 따라갈 수 있어(구급상자 양손) 팔까지 같은 것을 찾는다
             foreach (var existing in player.GetComponents<FpsItemHands>())
-                if (new SerializedObject(existing).FindProperty("anchor").objectReferenceValue == anchor) hands = existing;
+            {
+                var e = new SerializedObject(existing);
+                if (e.FindProperty("anchor").objectReferenceValue == anchor && e.FindProperty("arms").objectReferenceValue == arms) hands = existing;
+            }
             if (hands == null) hands = player.AddComponent<FpsItemHands>();
             var fields = new SerializedObject(hands);
             fields.FindProperty("anchor").objectReferenceValue = anchor;
