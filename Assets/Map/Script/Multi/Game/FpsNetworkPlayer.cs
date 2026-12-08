@@ -97,6 +97,9 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
     FpsRadioView _radio;
     FpsWeaponFlashlight _flashlight;
     FpsUniqueItem _unique;
+    FpsHiding _hiding;
+    Vector3 _hidePrevPosition;
+    float _hidePrevTime;
     bool _radioTalking;
     float _nextWrite, _nextCarrySave, _nextUniqueTrack;
     bool _uniqueRestorePending, _uniqueTracked;   // 방장 전용: 고유 아이템 횟수 되돌리기·기억
@@ -240,7 +243,7 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
         float pitch = cameraPivot != null ? Mathf.DeltaAngle(0, cameraPivot.localEulerAngles.x) : 0;
         var s = new NetState
         {
-            velocity = Quantize(_motor.LocalVelocity, 50f),
+            velocity = Quantize(SentVelocity(), 50f),
             verticalSpeed = Mathf.Round(_motor.VerticalSpeed * 20f) / 20f,
             crouch = Mathf.Round(_motor.CrouchFraction * 50f) / 50f,
             pitch = Mathf.Round(pitch * 2f) / 2f,
@@ -258,6 +261,30 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
         if (_radioTalking) s.flags |= FlagRadioTalk;
         if (_flashlight != null && _flashlight.On) s.flags |= FlagFlashlight;
         if (!s.Equals(_state.Value)) _state.Value = s;
+    }
+
+    /// <summary>
+    /// 다른 대원 화면의 다리 동작에 쓸 이동 속도.
+    /// 캐비닛에 들어가고 나오는 동안(FpsHiding)은 몸을 순간이동으로 옮겨서 모터 속도가 0이거나 크게 튄다(다리가 휘청이고 몸이 미끄러짐, 12-09).
+    /// 그동안은 실제로 움직인 거리로 속도를 계산하고 걷기 속도 안으로 줄여 보낸다.
+    /// </summary>
+    Vector2 SentVelocity()
+    {
+        if (_hiding == null) _hiding = GetComponent<FpsHiding>();   // FpsHealth.Awake가 실행 중에 붙인다
+        Vector3 position = transform.position;
+        float now = Time.time;
+        bool hiding = _hiding != null && _hiding.Busy;
+        Vector2 velocity = _motor.LocalVelocity;
+        if (hiding && _hidePrevTime > 0f && now > _hidePrevTime)
+        {
+            Vector3 local = transform.InverseTransformDirection((position - _hidePrevPosition) / (now - _hidePrevTime));
+            velocity = Vector2.ClampMagnitude(new Vector2(local.x, local.z), _motor.WalkSpeed);
+            if (velocity.sqrMagnitude < 0.2f * 0.2f) velocity = Vector2.zero;   // 캐비닛 안에서 자리 맞추기
+        }
+        else if (hiding) velocity = Vector2.zero;
+        _hidePrevPosition = position;
+        _hidePrevTime = hiding ? now : 0f;
+        return velocity;
     }
 
     static Vector2 Quantize(Vector2 v, float steps) => new Vector2(Mathf.Round(v.x * steps) / steps, Mathf.Round(v.y * steps) / steps);

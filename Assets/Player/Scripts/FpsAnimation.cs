@@ -23,6 +23,15 @@ namespace VoidLast.Player
         [Tooltip("이 체력 비율 이하에서 부상 대기 자세로 바뀝니다")]
         [SerializeField, Range(0, 1)] float woundedHealth = 0.35f;
         [SerializeField, Min(2)] float idleBreakMin = 8, idleBreakMax = 16;
+        [Header("제자리 돌기 (12-09): 서서 좌우로 돌면 몸이 통째로 미끄러지듯 돌던 것 → 옆걸음으로 발을 떼며 돈다")]
+        [Tooltip("이 속도(도/초)보다 빨리 돌면 발을 뗀다")]
+        [SerializeField, Min(0)] float turnStepMinRate = 50;
+        [Tooltip("도는 속도 1도/초당 다리 속도(m/s)")]
+        [SerializeField, Min(0)] float turnStepPerDegree = 0.006f;
+        [Tooltip("돌 때 다리 속도 최대값(걷기 속도 대비)")]
+        [SerializeField, Range(0, 1)] float turnStepMaxGait = 0.6f;
+        float lastYaw, turnRate;
+        bool yawReady;
         static readonly int MoveX = Animator.StringToHash("MoveX"), MoveY = Animator.StringToHash("MoveY"),
             Crouch = Animator.StringToHash("Crouch"), Slot = Animator.StringToHash("Slot"), Aim = Animator.StringToHash("Aim"),
             Dead = Animator.StringToHash("Dead"), Melee = Animator.StringToHash("Melee");
@@ -59,7 +68,7 @@ namespace VoidLast.Player
         void Update()
         {
             if (animator == null || !animator.isInitialized) return;
-            Vector2 velocity = motor.LocalVelocity;
+            Vector2 velocity = TurnStep(motor.LocalVelocity);
             float speed = velocity.magnitude;
             if (speed > 0.03f)
             {
@@ -115,6 +124,20 @@ namespace VoidLast.Player
                 hitWeight = Mathf.MoveTowards(hitWeight, flinching && !motor.IsDead ? 1 : 0, Time.deltaTime * 6);
                 animator.SetLayerWeight(3, hitWeight);
             }
+        }
+        /// <summary>제자리에서 좌우로 돌 때: 거의 서 있으면 도는 쪽으로 천천히 옆걸음하는 것처럼 다리를 움직인다 (실제 위치는 그대로).</summary>
+        Vector2 TurnStep(Vector2 velocity)
+        {
+            float yaw = transform.eulerAngles.y;
+            float rate = yawReady && Time.deltaTime > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastYaw, yaw) / Time.deltaTime, -720, 720) : 0;
+            lastYaw = yaw; yawReady = true;
+            turnRate = Mathf.Lerp(turnRate, rate, 1 - Mathf.Exp(-Time.deltaTime * 8));
+            if (motor.IsDead || motor.IsAirborne || velocity.magnitude > motor.WalkSpeed * 0.3f) return velocity;
+            float extra = Mathf.Abs(turnRate) - turnStepMinRate;
+            if (extra <= 0) return velocity;
+            float walk = motor.IsCrouching ? motor.CrouchSpeed : motor.WalkSpeed;
+            float side = Mathf.Min(extra * turnStepPerDegree * walk / motor.WalkSpeed, walk * turnStepMaxGait);
+            return velocity + new Vector2(Mathf.Sign(turnRate) * side, 0);
         }
         void Attack()
         {

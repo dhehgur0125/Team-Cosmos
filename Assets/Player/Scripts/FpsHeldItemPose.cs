@@ -14,7 +14,7 @@ namespace VoidLast.Player
         [SerializeField] Vector3 supportHandOffset = new Vector3(-0.075f, -0.015f, 0.035f);
         [SerializeField] Vector3 syringeHandPosition = new Vector3(0.2f, -0.12f, 0.25f);
         [Tooltip("스캐너(손바닥 홀로그램 원반): 오른손바닥을 위로 펴 가슴 앞에 내민다 (가슴 기준 손목 위치, 손 뼈 회전). 12-08")]
-        [SerializeField] Vector3 scannerHandPosition = new Vector3(0.13f, -0.12f, 0.28f);
+        [SerializeField] Vector3 scannerHandPosition = new Vector3(0.2f, -0.05f, 0.38f);   // 12-09: 몸 오른쪽 앞으로 내밀어 원반이 보이게 (예전 0.13, -0.12, 0.28은 배꼽 앞)
         [SerializeField] Quaternion scannerRightRotation = new Quaternion(-0.53177f, -0.12536f, -0.83095f, 0.10502f);
         [Tooltip("구급상자: 손잡이 없이 두 손바닥으로 상자 양옆을 잡는다. 오른손 위치(가슴 기준), 왼손은 좌우 대칭. 12-08")]
         [SerializeField] Vector3 medkitHandPosition = new Vector3(0.14f, -0.185f, 0.30f);
@@ -28,6 +28,16 @@ namespace VoidLast.Player
         [SerializeField] float scannerGrip = 0.12f;   // 12-08: 원반을 얹은 손바닥, 손가락만 살짝
         [SerializeField] float medkitGrip = 0.6f;   // 12-08: 상자 옆면에 손바닥을 대고 손가락만 살짝 굽힌다 (양손)
         [SerializeField] float itemGrip = 1f;   // 주사기 등 파밍 아이템: 예전과 같은 세기
+        [Header("고개 위아래 (12-09): 보는 방향(카메라 위아래)만큼 목·머리를 숙이고 든다. 다른 대원 화면에서 어디를 보는지 보이게")]
+        [Tooltip("목이 맡는 비율")]
+        [SerializeField, Range(0, 1)] float neckPitchShare = 0.4f;
+        [Tooltip("머리가 맡는 비율")]
+        [SerializeField, Range(0, 1)] float headPitchShare = 0.45f;
+        [Tooltip("숙이거나 드는 최대 각도(도)")]
+        [SerializeField, Range(0, 89)] float maxHeadPitch = 60f;
+        Transform neck, head;
+        Quaternion neckBefore, headBefore;
+        bool headApplied;
         Animator animator;
         FpsEquipment equipment;
         FpsInventory inventory;
@@ -49,10 +59,36 @@ namespace VoidLast.Player
             unique = GetComponentInParent<FpsUniqueItem>();
             player = equipment.transform; cameraPivot = player.Find("CameraPivot");
             chest = animator.GetBoneTransform(HumanBodyBones.Chest);
+            neck = animator.GetBoneTransform(HumanBodyBones.Neck); head = animator.GetBoneTransform(HumanBodyBones.Head);
+            HelmetFollowsHead.Apply(animator);   // 12-09: 헬멧이 가슴뼈에 붙어 있어 고개를 숙여도 안 움직이던 것
         }
-        void OnDisable() { rightWeight = leftWeight = aim = rightCurl = leftCurl = 0; }
+        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = 0; }
+        // 지난 프레임에 돌린 목·머리를 애니메이션 계산 전에 되돌린다 (애니메이터가 안 덮어쓰는 경우에도 쌓이지 않게)
+        void Update() => RestoreHead();
+        void RestoreHead()
+        {
+            if (!headApplied) return;
+            headApplied = false;
+            if (neck != null) neck.localRotation = neckBefore;
+            if (head != null) head.localRotation = headBefore;
+        }
+        /// <summary>고개 위아래: 손 IK가 끝난 뒤 목·머리만 돌리므로 손·든 물건 위치는 바뀌지 않는다.
+        /// 권총 조준 중에는 이미 상체 전체가 보는 방향을 따라가므로(OnAnimatorIK의 LookAt) 그만큼 뺀다.</summary>
+        void PitchHead()
+        {
+            if (motor.IsDead || head == null || cameraPivot == null) return;
+            float pitch = Mathf.Clamp(Mathf.DeltaAngle(0, cameraPivot.localEulerAngles.x), -maxHeadPitch, maxHeadPitch) * (1 - aim);
+            if (Mathf.Abs(pitch) < 0.5f) return;
+            Vector3 axis = player.right;
+            neckBefore = neck != null ? neck.localRotation : Quaternion.identity;
+            headBefore = head.localRotation;
+            if (neck != null) neck.rotation = Quaternion.AngleAxis(pitch * neckPitchShare, axis) * neck.rotation;
+            head.rotation = Quaternion.AngleAxis(pitch * headPitchShare, axis) * head.rotation;
+            headApplied = true;
+        }
         void LateUpdate()
         {
+            PitchHead();
             // Humanoid IK goals use avatar axes, which differ from this model's wrist axes.
             // Measure the fixed difference only after a full-weight solve, then reuse it.
             if (!rightCalibrated && rightWeight >= 0.999f)

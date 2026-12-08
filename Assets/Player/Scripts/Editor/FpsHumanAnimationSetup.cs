@@ -65,13 +65,14 @@ namespace VoidLast.Player.Editor
             var sm = c.layers[0].stateMachine;
             var idle = Tree(c, "Idle", BlendTreeType.Simple1D, "Wounded");
             idle.AddChild(Clip("HumanM@Idle01"), 0); idle.AddChild(Clip("HumanM@IdleWounded01"), 1);
+            // 12-09: 옆·대각선은 몸을 돌려 걷는 Walk01_Right 등 대신 정면을 본 채 옆걸음하는 Strafe 동작 (다른 대원 화면에서 몸이 옆으로 돌지 않게).
             // Playback rates make the feet travel at the motor's real speed (pack clips: walk/crouch 1.9 m/s, run 3.8 m/s).
-            var walk = Directional(c, "Walk", WalkSpeed / PackWalk, "Walk01_Forward", "Walk01_ForwardRight", "Walk01_Right", "Walk01_BackwardRight", "Walk01_Backward", "Walk01_BackwardLeft", "Walk01_Left", "Walk01_ForwardLeft");
+            var walk = Directional(c, "Walk", WalkSpeed / PackWalk, "Walk01_Forward", "StrafeWalk01_ForwardRight", "StrafeWalk01_Right", "StrafeWalk01_BackwardRight", "Walk01_Backward", "StrafeWalk01_BackwardLeft", "StrafeWalk01_Left", "StrafeWalk01_ForwardLeft");
             // One run cycle for all eight directions: mixing Sprint (5.7-7.4 m/s, 0.53 s) with Run (3.8 m/s, 0.6 s) made the feet stutter between directions.
-            var run = Directional(c, "Run", RunSpeed / PackRun, "Run01_Forward", "Run01_ForwardRight", "Run01_Right", "Run01_BackwardRight", "Run01_Backward", "Run01_BackwardLeft", "Run01_Left", "Run01_ForwardLeft");
+            var run = Directional(c, "Run", RunSpeed / PackRun, "Run01_Forward", "StrafeRun01_ForwardRight", "StrafeRun01_Right", "StrafeRun01_BackwardRight", "Run01_Backward", "StrafeRun01_BackwardLeft", "StrafeRun01_Left", "StrafeRun01_ForwardLeft");
             var standing = Tree(c, "Standing Locomotion", BlendTreeType.Simple1D, "Gait");
             standing.AddChild(idle, 0); standing.AddChild(walk, 1); standing.AddChild(run, 2);
-            var crouchWalk = Directional(c, "Crouch Walk", CrouchSpeed / PackWalk, "Crouch01_Walk_Forward", "Crouch01_Walk_ForwardRight", "Crouch01_Walk_Right", "Crouch01_Walk_BackwardRight", "Crouch01_Walk_Backward", "Crouch01_Walk_BackwardLeft", "Crouch01_Walk_Left", "Crouch01_Walk_ForwardLeft");
+            var crouchWalk = Directional(c, "Crouch Walk", CrouchSpeed / PackWalk, "Crouch01_Walk_Forward", "CrouchStrafe01_ForwardRight", "CrouchStrafe01_Right", "CrouchStrafe01_BackwardRight", "Crouch01_Walk_Backward", "CrouchStrafe01_BackwardLeft", "CrouchStrafe01_Left", "CrouchStrafe01_ForwardLeft");
             var crouched = Tree(c, "Crouched Locomotion", BlendTreeType.Simple1D, "CrouchAmount");
             crouched.AddChild(Clip("HumanM@Crouch01_Idle"), 0); crouched.AddChild(crouchWalk, 1);
 
