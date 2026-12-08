@@ -352,14 +352,13 @@ private void Update()
         if (!isActiveAndEnabled || !IsReady || ScannerUsesRemaining<=0) return false;
         if (inventory != null && (!inventory.IsAlive || !(inventory.HasItem(FarmingItemKind.Scanner) || FpsUniqueItem.For(gameObject).Has(UniqueItemKind.Scanner)))) return false;
         scannerUses = ScannerUsesRemaining - 1;
-        Scan(GameBalance.Current.scanCooldown, 50f);
-        RevealMonsters(transform.position);
-        ShowGoals();   // 길 안내: 지금 할 일 쪽 (거리 제한 없음)
-        FloorMapView.ReportScan(this);   // TAB 지도를 보는 중이면 결과를 모든 대원 지도에 올린다
+        // 2026-12-08: 화면에는 파동만 (물건 빛남·이름표·화살표·몬스터 표시 없음), 찾은 정보는 TAB 지도에만
+        Scan(GameBalance.Current.scanCooldown, 50f, false);
+        FloorMapView.ReportScan(this);   // 지도를 열지 않아도 스캔한 대원 자신의 지도에 올린다
         return true;
     }
 
-    private void Scan(float cooldownSeconds, float radius)
+    private void Scan(float cooldownSeconds, float radius, bool showInfo = true)
     {
         LastCooldownDuration = Mathf.Max(0.01f, cooldownSeconds);
         nextReadyTime = Time.time + cooldownSeconds;
@@ -375,6 +374,8 @@ private void Update()
         // 눈 없는 몬스터에게 스캔 소리를 알린다 (파동이 닿는 시간에 맞춰 각자 반응)
         if (!StairSafeZone.Contains(origin))
             ScanNoise.Emit(origin, GameBalance.Current.scanNoiseRadius, waveSpeed);
+
+        if (!showInfo) { Debug.Log("<color=cyan>[탐지기 작동] 파동만 (정보는 지도에)</color>"); return; }
 
         var items = DetectableItem.All;
         for (int i = 0; i < items.Count; i++)

@@ -21,7 +21,7 @@ public sealed partial class F2MissionDirector
         public ScenarioLine(string objective, string dialogue) { this.objective = objective; this.dialogue = dialogue; }
     }
     public ScenarioLine[] scenarioLines = {
-        new ScenarioLine("화물 분류실에서 검역 카드 찾기", "격납고로 내려가려면 전력과 연료부터 확보해야 해. 화물 분류실에 남은 검역 카드를 찾아보자. 스캐너로 스캔하면 다음 목표 방향과 주변 임무 물건을 확인할 수 있어."),
+        new ScenarioLine("화물 분류실에서 검역 카드 찾기", "격납고로 내려가려면 전력과 연료부터 확보해야 해. 화물 분류실에 남은 검역 카드를 찾아보자. 스캐너로 스캔하면 지도(TAB)에 다음 목표와 주변 임무 물건이 표시돼."),
         new ScenarioLine("검역 관제실 콘솔에서 봉쇄 해제", "검역 카드를 확보했어. 검역 관제실 콘솔에 사용하면 장비 작업실의 봉쇄를 풀 수 있어."),
         new ScenarioLine("장비 작업실에서 절단기 확보", "봉쇄가 풀렸어. 장비 작업실에서 절단기를 챙기자. 전력 모듈을 꺼낼 때 필요해."),
         new ScenarioLine("정비 보관실에서 전력 모듈 꺼내기", "절단기를 확보했어. 정비 보관실의 랙을 열자. 금속 소리가 나면 근처 녀석들이 몰려올 수 있으니 주변을 살펴."),

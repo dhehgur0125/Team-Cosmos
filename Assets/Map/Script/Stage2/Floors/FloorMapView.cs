@@ -13,9 +13,9 @@ using VoidLast.Player;
 ///    단, 스캐너를 든 대원은 TAB을 누른 채 왼쪽 클릭으로 스캔할 수 있다.
 ///  - 지도에는 방·통로·계단·방 이름만 그린다(Resources/Map/FloorMapLayout.json, 메뉴 Tools/VOID LAST/Map/Export Floor Map Layout).
 ///    평소에는 내 위치·동료 위치·바라보는 방향을 그리지 않는다.
-///  - TAB을 누른 채 스캔하면 그 결과(스캔한 자리, 그 순간 동료 위치, 몬스터, 배터리·임무 물건, 목표)가 **스캔한 대원의 지도에만** 찍힌다
+///  - 스캔하면(TAB을 누르지 않아도) 그 결과(스캔한 자리, 그 순간 동료 위치, 몬스터, 배터리·임무 물건, 목표)가 **스캔한 대원의 지도에만** 찍힌다
 ///    (2026-12-07 사용자 결정: 다른 대원과 나누지 않음, 네트워크로 보내지 않음). 동료·몬스터 점은 스캔 순간 위치라 잠시 뒤 흐려진다.
-///    TAB 없이 스캔하면 지금처럼 화면 표시만 (ItemDetector).
+///    화면에는 파동만 나간다 (2026-12-08, ItemDetector.TryUseScanner).
 ///  - 죽어서 관전할 때도 열 수 있다. 층을 옮기면 빈 지도로 시작한다.
 ///  - 3층 보안실 감시 화면(F3MonitorMap)이 떠 있으면 그쪽이 앞이라 이 지도는 숨긴다.
 /// FloorTransition.Awake가 층 씬마다 만든다.
@@ -40,7 +40,7 @@ public sealed class FloorMapView : MonoBehaviour
     {
         new Color(1f, 0.6f, 0.25f), new Color(0.35f, 0.62f, 1f), new Color(0.4f, 0.9f, 0.5f), new Color(0.78f, 0.5f, 1f),
     };
-    static readonly Color Paper = new Color(0.03f, 0.085f, 0.14f, 0.9f), Grid = new Color(0.3f, 0.55f, 0.8f, 0.08f),
+    static readonly Color Paper = new Color(0.03f, 0.085f, 0.14f, 0.75f), Grid = new Color(0.3f, 0.55f, 0.8f, 0.08f),
         RoomFill = new Color(0.08f, 0.19f, 0.29f, 0.97f), RoomEdge = new Color(0.8f, 0.9f, 0.96f, 0.85f),
         CorridorFill = new Color(0.45f, 0.62f, 0.76f, 0.42f), StairFill = new Color(0.17f, 0.2f, 0.24f, 0.97f),
         OriginColor = new Color(0.43f, 0.91f, 0.72f), MonsterColor = new Color(1f, 0.33f, 0.28f),
@@ -61,7 +61,6 @@ public sealed class FloorMapView : MonoBehaviour
     RectTransform _mapRoot, _markRoot;
     Vector2 _center;
     float _scale = 6f;
-    TMP_Text _scanHint;
 
     class LiveMark
     {
@@ -132,12 +131,20 @@ public sealed class FloorMapView : MonoBehaviour
         _group = root.gameObject.AddComponent<CanvasGroup>();
         _group.interactable = false; _group.blocksRaycasts = false; _group.alpha = 0f;
 
-        var dim = HudStyle.Img(root, "Dim", new Color(0f, 0f, 0f, 0.35f));
+        var dim = HudStyle.Img(root, "Dim", new Color(0f, 0f, 0f, 0.15f));
         HudStyle.Stretch(dim.rectTransform);
         var panel = HudStyle.Img(root, "Panel", Paper);
         HudStyle.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(PanelWidth, PanelHeight));
-        var edge = panel.gameObject.AddComponent<Outline>();
-        edge.effectColor = new Color(RoomEdge.r, RoomEdge.g, RoomEdge.b, 0.35f); edge.effectDistance = new Vector2(1.5f, -1.5f);
+        // 테두리: Outline 효과는 판 전체를 밝은 색으로 겹쳐 그려 바탕이 회색으로 떠서, 얇은 선 4개로 그린다
+        var edgeColor = new Color(RoomEdge.r, RoomEdge.g, RoomEdge.b, 0.35f);
+        var edges = new[] {
+            (new Vector2(0.5f, 1f), new Vector2(PanelWidth, 1.5f)), (new Vector2(0.5f, 0f), new Vector2(PanelWidth, 1.5f)),
+            (new Vector2(0f, 0.5f), new Vector2(1.5f, PanelHeight)), (new Vector2(1f, 0.5f), new Vector2(1.5f, PanelHeight)) };
+        foreach (var (anchor, size) in edges)
+        {
+            var line = HudStyle.Img(panel.transform, "Edge", edgeColor);
+            HudStyle.Place(line.rectTransform, anchor, anchor, Vector2.zero, size);
+        }
 
         // 모눈
         for (float x = -PanelWidth * 0.5f + 40; x < PanelWidth * 0.5f; x += 40)
@@ -154,14 +161,6 @@ public sealed class FloorMapView : MonoBehaviour
         var title = HudStyle.Text(panel.transform, "Title", FloorTransition.FloorName(_floor) + " · 지도", 28, HudStyle.Ink, TextAlignmentOptions.Left);
         title.fontStyle = FontStyles.Bold;
         HudStyle.Place(title.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(30, -18), new Vector2(700, 40));
-        var north = HudStyle.Text(panel.transform, "North", "위쪽이 북쪽", 15, HudStyle.Dim, TextAlignmentOptions.Right);
-        HudStyle.Place(north.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -26), new Vector2(300, 24));
-
-        _scanHint = HudStyle.Text(panel.transform, "Hint", "", 15, HudStyle.Dim, TextAlignmentOptions.Center);
-        HudStyle.Place(_scanHint.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(PanelWidth - 60, 48));
-        _scanHint.textWrappingMode = TextWrappingModes.Normal;
-        _scanHint.text = "내 위치는 표시되지 않습니다 · 스캐너를 든 채 [" + GameKeys.Label(GameAction.Map) + "]을 누르고 왼쪽 클릭으로 스캔하면 내 지도에 결과가 표시됩니다\n"
-                         + "<color=#6EE7B7>○</color> 스캔한 자리   <color=#FFFFFF>●</color> 동료(스캔 순간)   <color=#FF544A>●</color> 몬스터(스캔 순간)   <color=#9FD4FF>■</color> 물건   <color=#F5C35B>●</color> 목표";
 
         var mapGo = new GameObject("Map", typeof(RectTransform));
         mapGo.transform.SetParent(panel.transform, false);
@@ -395,11 +394,11 @@ public sealed class FloorMapView : MonoBehaviour
     // ------------------------------------------------------------------ 스캔 → 내 지도
     static readonly List<MissionGoal> _goalBuffer = new List<MissionGoal>();
 
-    /// <summary>스캐너가 스캔했을 때 (ItemDetector.TryUseScanner). 지도가 열려 있을 때만, 스캔한 대원 자신의 지도에 올린다.</summary>
+    /// <summary>스캐너가 스캔했을 때 (ItemDetector.TryUseScanner). 지도를 열지 않아도, 스캔한 대원 자신의 지도에 올린다.</summary>
     public static void ReportScan(ItemDetector detector)
     {
-        if (!IsOpen || detector == null) return;
         var view = Instance;
+        if (view == null || detector == null) return;
         double now = Now();
         Vector3 origin = detector.transform.position;
         var marks = new List<LiveMark> { new LiveMark { kind = MarkKind.Origin, pos = origin, time = now } };
