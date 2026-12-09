@@ -16388,6 +16388,9 @@ MonoBehaviour:
   woundedHealth: 0.35
   idleBreakMin: 8
   idleBreakMax: 16
+  turnStepMinRate: 50
+  turnStepPerDegree: 0.006
+  turnStepMaxGait: 0.6
 --- !u!114 &2956255063060754906
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23759,6 +23762,9 @@ MonoBehaviour:
   scannerGrip: 0.12
   medkitGrip: 0.6
   itemGrip: 1
+  neckPitchShare: 0.4
+  headPitchShare: 0.45
+  maxHeadPitch: 60
 --- !u!1001 &543913896921285087
 PrefabInstance:
   m_ObjectHideFlags: 0

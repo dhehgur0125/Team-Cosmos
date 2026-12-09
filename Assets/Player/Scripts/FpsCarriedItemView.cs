@@ -105,6 +105,7 @@ namespace VoidLast.Player
                         float scale = hand.lossyScale.x;
                         view.world.transform.localPosition = position / scale;
                         view.world.transform.localRotation = rotation;
+                        if (hold.scale > 0) view.world.transform.localScale = Vector3.one * hold.scale;   // 카드: 실제 크기로 줄인다 (12-09)
                         view.world.transform.localScale /= scale;
                     }
                     else Fit(view.world, WorldMaxSize);

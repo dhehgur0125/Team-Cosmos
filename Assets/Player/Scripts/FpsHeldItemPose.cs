@@ -51,7 +51,7 @@ namespace VoidLast.Player
         FpsMotor motor;
         FpsUniqueItem unique;
         Transform chest, player, cameraPivot;
-        float rightWeight, leftWeight, aim, rightCurl, leftCurl;
+        float rightWeight, leftWeight, aim, rightCurl, leftCurl, rightThumbCurl, rightIndexCurl;
         Quaternion rightGoal, leftGoal, rightIkOffset = Quaternion.identity, leftIkOffset = Quaternion.identity;
         bool rightCalibrated, leftCalibrated;
         public Vector3 RightTarget { get; private set; }
@@ -72,7 +72,7 @@ namespace VoidLast.Player
             leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot); rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             HelmetFollowsHead.Apply(animator);   // 12-09: 헬멧이 가슴뼈에 붙어 있어 고개를 숙여도 안 움직이던 것
         }
-        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = lean = 0; carrying = false; }
+        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = rightThumbCurl = rightIndexCurl = lean = 0; carrying = false; }
         // 지난 프레임에 돌린 목·머리를 애니메이션 계산 전에 되돌린다 (애니메이터가 안 덮어쓰는 경우에도 쌓이지 않게)
         void Update() => RestoreHead();
         void RestoreHead()
@@ -149,12 +149,19 @@ namespace VoidLast.Player
             bool carry = alive && carrying;
             float rightTarget = pistol ? pistolGrip : carry ? carryPose.curl : scanner ? scannerGrip : medkit ? medkitGrip : alive && farming != FarmingItemKind.None ? itemGrip : 0;
             rightCurl = Mathf.MoveTowards(rightCurl, rightTarget, Time.deltaTime * 8);
+            // 카드 집기(12-09): 엄지·검지만 따로 굽혀 두 손가락 끝이 만나게 한다. 값이 없으면 다른 손가락과 같다
+            rightThumbCurl = Mathf.MoveTowards(rightThumbCurl, carry && carryPose.thumbCurl >= 0 ? carryPose.thumbCurl : rightTarget, Time.deltaTime * 8);
+            rightIndexCurl = Mathf.MoveTowards(rightIndexCurl, carry && carryPose.indexCurl >= 0 ? carryPose.indexCurl : rightTarget, Time.deltaTime * 8);
             leftCurl = Mathf.MoveTowards(leftCurl, pistol ? supportGrip : medkit ? medkitGrip : carry && carryPose.style == HoldStyle.TwoHand ? carryPose.curl : 0, Time.deltaTime * 8);
             for (int i = 0; i < fingerBones.Length && i < closedFingerRotations.Length; i++)
             {
                 var bone = animator.GetBoneTransform(fingerBones[i]); if (bone == null) continue;
-                bool left = fingerBones[i] >= HumanBodyBones.LeftThumbProximal && fingerBones[i] <= HumanBodyBones.LeftLittleDistal;
-                float curl = left ? leftCurl : rightCurl;
+                var b = fingerBones[i];
+                bool left = b >= HumanBodyBones.LeftThumbProximal && b <= HumanBodyBones.LeftLittleDistal;
+                float curl = left ? leftCurl
+                    : b >= HumanBodyBones.RightThumbProximal && b <= HumanBodyBones.RightThumbDistal ? rightThumbCurl
+                    : b >= HumanBodyBones.RightIndexProximal && b <= HumanBodyBones.RightIndexDistal ? rightIndexCurl
+                    : rightCurl;
                 if (curl > 0.001f) bone.localRotation = Quaternion.SlerpUnclamped(bone.localRotation, closedFingerRotations[i], curl);
             }
         }
@@ -190,7 +197,7 @@ namespace VoidLast.Player
             animator.SetLookAtPosition(chest.position + aimRotation * Vector3.forward * 10f);
             Hand(AvatarIKGoal.RightHand, RightTarget, rightGoal * rightIkOffset, rightWeight);
             Hand(AvatarIKGoal.LeftHand, LeftTarget, leftGoal * leftIkOffset, leftWeight);
-            Hint(AvatarIKHint.RightElbow, chest.position + facing * new Vector3(0.4f, -0.25f, 0.05f), rightWeight);
+            Hint(AvatarIKHint.RightElbow, chest.position + facing * (carrying && carryPose.elbow != Vector3.zero ? carryPose.elbow : new Vector3(0.4f, -0.25f, 0.05f)), rightWeight);
             Hint(AvatarIKHint.LeftElbow, chest.position + facing * new Vector3(-0.4f, -0.25f, 0.05f), leftWeight);
         }
         void CarryTargets(Quaternion facing)
@@ -225,9 +232,26 @@ namespace VoidLast.Player
             public float curl;
             /// <summary>상체를 뒤로 젖히는 각도 (도)</summary>
             public float lean;
+            /// <summary>엄지·검지만 따로 굽히는 세기. 0보다 작으면 curl과 같다</summary>
+            public float thumbCurl, indexCurl;
+            /// <summary>오른쪽 팔꿈치가 향하는 곳: 가슴뼈 기준 (m). 0이면 기본 (0.4, -0.25, 0.05)</summary>
+            public Vector3 elbow;
+            /// <summary>3인칭 모델 크기 배수. 0이면 바닥 모델 크기 그대로</summary>
+            public float scale;
         }
         static HoldPose Pose(HoldStyle style, Vector3 item, Vector3 itemEuler, Vector3 grip, Vector3 fingers, Vector3 palm, float curl, float lean = 0) =>
-            new HoldPose { style = style, item = item, itemEuler = itemEuler, grip = grip, fingers = fingers, palm = palm, curl = curl, lean = lean };
+            new HoldPose { style = style, item = item, itemEuler = itemEuler, grip = grip, fingers = fingers, palm = palm, curl = curl, lean = lean, thumbCurl = -1, indexCurl = -1 };
+        /// <summary>카드 집기 (12-09, 사용자 확인): 손목을 펴고 팔꿈치를 69°로 굽혀 손을 가슴 위 앞으로 올리고,
+        /// 엄지 끝(뒷면)과 검지 끝(앞면)으로 세로로 세운 카드의 오른쪽 위 귀퉁이를 집는다. 카드 앞면이 앞을 본다. 실제 카드 크기(0.47배)</summary>
+        static HoldPose CardPose()
+        {
+            var pose = Pose(HoldStyle.Pinch, new Vector3(0.0142f, 0.1426f, 0.2873f), new Vector3(0, 90, 90), new Vector3(0.0089f, -0.0315f, 0.0967f),
+                new Vector3(0.612f, 0.764f, -0.204f), new Vector3(-0.325f, 0.008f, -0.946f), 0.6f);
+            pose.thumbCurl = 0.55f; pose.indexCurl = 0.85f;
+            pose.elbow = new Vector3(0.3f, -0.3f, -0.05f);
+            pose.scale = 0.47f;
+            return pose;
+        }
 
         /// <summary>물건마다 드는 자세. 새 물건은 여기에 한 줄 더한다. 모델 원점은 바닥 가운데, 위가 +y.</summary>
         public static bool TryHold(FarmingItemKind kind, out HoldPose pose)
@@ -236,10 +260,9 @@ namespace VoidLast.Player
             {
                 // 한 손 쥐기: 원통 가운데를 감아 쥐고 오른쪽 허리 앞, 위쪽을 살짝 앞으로 (손전등 들 듯)
                 case FarmingItemKind.Battery: pose = Pose(HoldStyle.OneHand, new Vector3(0.2f, -0.5f, 0.2f), new Vector3(15, 0, 0), new Vector3(0.057f, 0.109f, 0), Vector3.forward, Vector3.left, 1.3f); return true;
-                // 집기: 레고 손처럼 카드 오른쪽 끝을 엄지(뒷면)와 네 손가락(앞면) 사이에 끼운다. 손바닥은 몸 쪽(안쪽)을 보고 손가락은 위로.
-                // 카드 앞면이 앞을 보고 위가 조금 뒤로 (가슴 아래 오른쪽 앞). 카드 그림의 위쪽이 모델 +z라서 앞면 안에서 180° 돌린다
+                // 집기: 엄지 끝·검지 끝으로 세로 카드 귀퉁이를 집어 가슴 위 앞에 든다 (CardPose)
                 case FarmingItemKind.QuarantineCard:
-                case FarmingItemKind.AdminCard: pose = Pose(HoldStyle.Pinch, new Vector3(0.14f, -0.22f, 0.3f), new Vector3(-75, 180, 0), new Vector3(-0.07f, 0, -0.045f), Vector3.forward, new Vector3(1, -0.3f, 0).normalized, 0.6f); return true;
+                case FarmingItemKind.AdminCard: pose = CardPose(); return true;
                 // 한 손 쥐기: 위 손잡이를 쥐고 허리 옆, 날(+x)이 앞·아래 30°
                 case FarmingItemKind.Cutter: pose = Pose(HoldStyle.OneHand, new Vector3(0.25f, -0.55f, 0.12f), new Vector3(0, -90, -30), new Vector3(-0.16f, 0.2f, -0.015f), Vector3.down, Vector3.forward, 1.4f); return true;
                 // 한 손 쥐기: 관 가운데를 쥐고 허리 옆, 긴 쪽이 앞뒤 (파이프 들고 다니듯)
