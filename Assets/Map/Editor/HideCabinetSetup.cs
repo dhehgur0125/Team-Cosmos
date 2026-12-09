@@ -193,10 +193,17 @@ namespace VoidLast.MapTools
                     candidates.Add(spot);
                 }
 
+            // 2F: room-to-room corridors only, 19 cabinets (2026-12-09 playtest request).
+            if (floor == 2) candidates.RemoveAll(s => s.room != "복도"
+                || !data.cors.Any(c => c.rects != null && c.rects.Any(r =>
+                    s.pos.x >= r.x0 && s.pos.x <= r.x1 && s.pos.z >= r.z0 && s.pos.z <= r.z1)));
+            int minCount = floor == 2 ? 19 : MinCount;
+            int maxCount = floor == 2 ? 19 : MaxCount;
+
             // 4) 고르기
             var chosen = new List<Spot>();
             bool FarEnough(Spot s) => chosen.All(c => Flat(c.pos - s.pos) >= MinSpacing);
-            var missionRoom = MissionRoom(floor);
+            var missionRoom = floor == 2 ? (Bounds?)null : MissionRoom(floor);
             // 임무 방 범위는 벽보다 조금 안쪽까지라 벽에 붙인 자리가 빠짐 → 옆으로 0.6m씩 넓혀서 봄
             if (missionRoom.HasValue) { var mb = missionRoom.Value; mb.Expand(new Vector3(1.2f, 0f, 1.2f)); missionRoom = mb; }
             if (missionRoom.HasValue)
@@ -216,7 +223,7 @@ namespace VoidLast.MapTools
             var covered = new bool[standable.Count];
             void Cover(Spot s) { for (int i = 0; i < standable.Count; i++) if (!covered[i] && Flat(standable[i] - s.pos) <= CoverRadius) covered[i] = true; }
             foreach (var c in chosen) Cover(c);
-            while (chosen.Count < MaxCount)
+            while (chosen.Count < maxCount)
             {
                 Spot pick = default; int bestGain = 0;
                 foreach (var s in candidates)
@@ -230,7 +237,7 @@ namespace VoidLast.MapTools
                 chosen.Add(pick); Cover(pick);
             }
             // 다 덮였는데 12개가 안 되면, 가장 가까운 캐비닛이 먼 자리부터 채움
-            while (chosen.Count < MinCount)
+            while (chosen.Count < minCount)
             {
                 Spot pick = default; float bestDist = 0f;
                 foreach (var s in candidates)
@@ -239,7 +246,7 @@ namespace VoidLast.MapTools
                     if (d > bestDist) { bestDist = d; pick = s; }
                 }
                 if (bestDist < 4f) break;
-                chosen.Add(pick);
+                chosen.Add(pick); Cover(pick);
             }
             int uncovered = covered.Count(c => !c);
 

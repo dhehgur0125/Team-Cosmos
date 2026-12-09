@@ -165,8 +165,51 @@ namespace VoidLast.MapTools
                 }
                 random = "무작위 배터리 1 (상자 " + boxes.Length + "개 중 하나)";
             }
+            if (floor == 2) random += ", 추가 상자 배터리 " + AddSecondFloorCrateBatteries();
             EditorSceneManager.MarkSceneDirty(scene);
             return "상자 새로 " + added + " · 원래 " + kept + " · 높아서 뺌 " + high + " · 바닥 없어 뺌 " + away + " · 지운 예전 물건 " + removedOld + " · " + random + " · " + farming;
+        }
+
+        // Two guaranteed extra crate batteries on 2F, independent of player-count gates.
+        // Also called by the rebuild pipeline so regeneration preserves the playtest change.
+        public static int AddSecondFloorCrateBatteries()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.name != "Stage2_Ship_2f") return 0;
+            var boxes = Object.FindObjectsByType<LootContainer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(b => b.gameObject.scene == scene).ToArray();
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BatteryPrefabPath);
+            if (prefab == null) throw new System.InvalidOperationException("Battery prefab missing");
+            var root = GameObject.Find(RootName);
+            if (root == null) root = new GameObject(RootName);
+            var targets = new[] { new Vector3(35.5f, 8f, -31.5f), new Vector3(-33.08f, 8f, 25.83f) };
+            int added = 0;
+            for (int i = 0; i < targets.Length; i++)
+            {
+                string name = "Extra Crate Battery 2F " + (i + 1);
+                if (root.transform.Find(name) != null) continue;
+                var target = targets[i];
+                var box = boxes.Where(b => b.gameObject.activeInHierarchy && !b.rewards.Any(p => p != null))
+                    .OrderBy(b => (b.transform.position - target).sqrMagnitude)
+                    .ThenBy(b => b.containerId, System.StringComparer.Ordinal).FirstOrDefault();
+                if (box == null) throw new System.InvalidOperationException("No empty crate for extra battery");
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
+                go.name = name;
+                go.transform.position = box.transform.position;
+                var pickup = go.GetComponent<FpsWorldPickup>();
+                pickup.storedInContainer = true;
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { r.enabled = false; PrefabUtility.RecordPrefabInstancePropertyModifications(r); }
+                foreach (var c in go.GetComponentsInChildren<Collider>(true)) { c.enabled = false; PrefabUtility.RecordPrefabInstancePropertyModifications(c); }
+                foreach (var d in go.GetComponentsInChildren<DetectableItem>(true)) { d.enabled = false; PrefabUtility.RecordPrefabInstancePropertyModifications(d); }
+                PrefabUtility.RecordPrefabInstancePropertyModifications(pickup);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+                box.rewards.Add(pickup);
+                EditorUtility.SetDirty(box);
+                if (PrefabUtility.IsPartOfPrefabInstance(box)) PrefabUtility.RecordPrefabInstancePropertyModifications(box);
+                added++;
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            return added;
         }
 
         static void EnsureCollider(GameObject root, Renderer[] renderers, Bounds bounds)

@@ -33,6 +33,8 @@ namespace VoidLast.Player
         FpsWeaponView view;
         bool shown, playedAim, wasReloading, holstering;
         float busyUntil;
+        Transform casingBone;
+        Vector3 casingScale;
                 public bool IsShown => shown;
         public bool IsHolstering => holstering;
         public string CurrentState { get; private set; } = "";
@@ -42,6 +44,9 @@ namespace VoidLast.Player
         void Awake()
         {
             pistol = GetComponent<FpsPistol>(); equipment = GetComponent<FpsEquipment>(); motor = GetComponent<FpsMotor>(); view = GetComponent<FpsWeaponView>();
+            // Casing geometry is part of the skinned pistol mesh. Cache its bone once.
+            if (gunAnimator != null) casingBone = gunAnimator.transform.Find("PistolRig/brass");
+            if (casingBone != null) { casingScale = casingBone.localScale; casingBone.localScale = Vector3.zero; }
             foreach (var animator in new[] { handAnimator, gunAnimator })
             {
                 if (animator == null) continue;
@@ -114,8 +119,24 @@ namespace VoidLast.Player
                 else animator.Play(state, 0, 0);
             }
         }
+        void UpdateCasingVisibility()
+        {
+            if (casingBone == null || gunAnimator == null) return;
+            bool visible = false;
+            if (shown && !holstering && gunAnimator.isActiveAndEnabled
+                && (CurrentState == "PistolHipFire" || CurrentState == "PistolAdsFire"))
+            {
+                var state = gunAnimator.IsInTransition(0)
+                    ? gunAnimator.GetNextAnimatorStateInfo(0) : gunAnimator.GetCurrentAnimatorStateInfo(0);
+                visible = state.IsName(CurrentState) && state.normalizedTime < 1f;
+            }
+            // Pack clips hold their final pose forever, including the ejected casing.
+            // Override after Animator evaluation; preserve the gun and hand animation.
+            casingBone.localScale = visible ? casingScale : Vector3.zero;
+        }
         void LateUpdate()
         {
+            UpdateCasingVisibility();
             if (!shown) return;
             foreach (var follower in followers)
             {
