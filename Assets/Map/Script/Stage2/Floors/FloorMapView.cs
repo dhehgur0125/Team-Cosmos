@@ -44,7 +44,7 @@ public sealed class FloorMapView : MonoBehaviour
         RoomFill = new Color(0.08f, 0.19f, 0.29f, 0.97f), RoomEdge = new Color(0.8f, 0.9f, 0.96f, 0.85f),
         CorridorFill = new Color(0.45f, 0.62f, 0.76f, 0.42f), StairFill = new Color(0.17f, 0.2f, 0.24f, 0.97f),
         OriginColor = new Color(0.43f, 0.91f, 0.72f), MonsterColor = new Color(1f, 0.33f, 0.28f),
-        ItemColor = new Color(0.62f, 0.83f, 1f), GoalColor = new Color(0.96f, 0.77f, 0.36f), DownColor = new Color(0.43f, 0.91f, 0.72f, 0.9f);
+        ItemColor = new Color(0.62f, 0.83f, 1f), GoalColor = new Color(0.96f, 0.77f, 0.36f);
 
     public static FloorMapView Instance { get; private set; }
     /// <summary>내 화면에 지도가 열려 있는지 (TAB 누르는 중)</summary>
@@ -252,11 +252,7 @@ public sealed class FloorMapView : MonoBehaviour
         }
         var name = HudStyle.Text(_mapRoot, side + " Stair", side + " 계단", 15, HudStyle.Ink, TextAlignmentOptions.Center);
         HudStyle.Place(name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), ToMap(world.center.x, world.yMin) + new Vector2(0, 4), new Vector2(160, 22));
-        var ft = FloorTransition.Instance;
-        bool down = ft != null && ft.HasNextFloor && ft.AllowsSide(side);
-        if (!down) return;
-        var hint = HudStyle.Text(_mapRoot, side + " Down", "내려가는 계단", 13, DownColor, TextAlignmentOptions.Center);
-        HudStyle.Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), ToMap(world.center.x, world.yMax) - new Vector2(0, 4), new Vector2(160, 20));
+        // 12-09: "내려가는 계단" 안내 글씨는 뺐다 (요청). 계단 이름(A·B 계단)만 남긴다
     }
 
     // ------------------------------------------------------------------ 표시 (열려 있는 동안 매 프레임)
