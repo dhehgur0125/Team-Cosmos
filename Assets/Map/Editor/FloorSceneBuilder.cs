@@ -137,7 +137,7 @@ namespace VoidLast.MapTools
             var ft = ftGo.AddComponent<FloorTransition>();
             ft.floor = floor;
             ft.nextSceneName = floor > 1 ? SceneName(floor - 1) : "";
-            ft.descentSides = floor == 2 ? "A" : "AB";   // 2층은 기획상 A 계단으로만 내려간다
+            ft.descentSides = "AB";   // 2층도 A·B 어느 쪽이든 내려감 (2026-12-09 변경)
 
             // 6b) 3층 임무·몬스터 (원본 씬에는 없고 3층 씬에만 만든다. B 계단으로만 내려가게 바뀜)
             if (floor == 3) log.Add(F3MissionSetup.BuildInOpenScene());

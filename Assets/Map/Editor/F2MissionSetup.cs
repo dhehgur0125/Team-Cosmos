@@ -168,7 +168,7 @@ namespace VoidLast.MapTools
 
             // 2층은 A 계단으로만 내려간다 (층별 씬에만 있음)
             var floorTransition = Object.FindFirstObjectByType<FloorTransition>(FindObjectsInactive.Include);
-            if (floorTransition != null) { floorTransition.descentSides = "A"; EditorUtility.SetDirty(floorTransition); }
+            if (floorTransition != null) { floorTransition.descentSides = "AB"; EditorUtility.SetDirty(floorTransition); }   // 2층: A·B 어느 쪽이든 모두 모이면 내려감 (2026-12-09)
 
             // 쪼꼬미가 봉쇄된 장비 작업실 안에서 시작하지 않도록 중앙 화물창으로 옮긴다
             var small = GameObject.Find("VOID_LAST_Integration_Test/VOID_LAST_SmallMonster");

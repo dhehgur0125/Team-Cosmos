@@ -20,11 +20,11 @@ using UnityEngine.InputSystem;
 ///  2. 장비 작업실에서 절단기를 얻는다.
 ///  3. 정비 보관실(NW)에서 절단기로 전력 모듈을 꺼낸다. 금속음이 소형 정찰형(쪼꼬미)을 부른다.
 ///     모듈은 중앙 화물창(C) 리프트에 실어 1층으로 내려보낸다.
-///  4. 연료 커플러를 찾는다. 후보 위치 중 한 곳에 판마다 다르게 나타나고, 스캔으로 찾을 수 있다 (스캔 소리는 눈 없는 몬스터를 부른다).
-///  5. 연료 공급실(SW)에 커플러를 끼우고 90초 충전한다. 살아 있는 대원이 연료 공급실 안에 있어야 진행되고, 비우면 멈춘다.
-///     충전 중간에 컨테이너 보관실(S)의 밸브가 고장 나면 고칠 때까지 멈춘다. 펌프 소음이 쪼꼬미를 부른다.
+///  4. 리프트에 모듈을 실은 대원이 연료 커플러를 바로 받는다 (2026-12-09부터. 예전엔 후보 위치 중 무작위 한 곳을 찾아야 했음).
+///  5. 연료 공급실(SW)에 커플러를 끼우고 90초 충전한다. 자리를 비워도 진행된다 (2026-12-09부터).
+///     충전 중간에 컨테이너 보관실(S)의 밸브가 고장 나면 고칠 때까지 멈춘다. 펌프 소음이 몬스터를 부른다.
 ///  6. (선택) 검역 보관실(SE)의 기록을 조사하면 그 자리에 배터리가 나타난다.
-///  7. A 계단으로 내려간다 (StairDoorController, FloorTransition).
+///  7. A 또는 B 계단 한 곳에 모두 모여 내려간다 (StairDoorController, FloorTransition, descentSides = "AB").
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
 ///
 /// 임무 물건은 일반 아이템처럼 인벤토리에 들어가고, 장치에 쓰면 사라진다. 죽으면 그 자리에 떨어지고, 게임을 나가면 마지막 위치에 떨어진다.
@@ -149,7 +149,6 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
     public static event Action FloorCleared;
 
     readonly NetworkVariable<MissionState> _net = new NetworkVariable<MissionState>();
-    readonly HoldoutGrace _holdoutGrace = new HoldoutGrace();
     MissionState _offline;
     MissionState _shown;
     bool _shownInit;
@@ -162,6 +161,8 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
     MissionInteractable _target;
     string _lastStatusKey;
     AudioClip _clankClip, _alarmClip, _liftClip;
+    Vector3 _couplerDropAt;
+    float _couplerMissing, _couplerCheck;
 
     public MissionState State => IsSpawned ? _net.Value : _offline;
     bool HasAuthority => !IsSpawned || IsServer;
@@ -181,8 +182,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         if (!s.lockdownLifted) NeedItem(FarmingItemKind.QuarantineCard, "검역 카드 줍기");
         else if (s.module == 0) NeedItem(FarmingItemKind.Cutter, "절단기 줍기");
         else if (s.module == 1) NeedItem(FarmingItemKind.PowerModule, "전력 모듈 → 화물 리프트");
-        else if (s.fuel == 0) NeedItem(FarmingItemKind.FuelCoupler, "연료 커플러 줍기");
-        else if (s.fuel == 1) FloorMission.AddDevices(this, goals, d => d.kind == MissionInteractable.Kind.FuelPump, "연료 공급 지키기");
+        else if (s.fuel == 0) NeedItem(FarmingItemKind.FuelCoupler, "연료 커플러 → 연료 공급실");
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -274,22 +274,19 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         // 실패: 대원이 있었는데 모두 사망
         if (_players.Count > 0 && alive == 0) { s.phase = (byte)Phase.Failed; SetState(s); return; }
 
-        // 연료 커플러가 나타날 곳을 판마다 하나 고른다
-        if (s.couplerSpot == 0 && couplerSpots != null && couplerSpots.Length > 0)
-            s.couplerSpot = (byte)UnityEngine.Random.Range(1, couplerSpots.Length + 1);
+        // 연료 커플러는 리프트에 모듈을 실은 대원에게 바로 주어진다 (예전: 후보 위치 중 무작위 한 곳). 안전장치만 돈다
+        EnsureCouplerExists(s, dt);
 
         if (s.phase == (byte)Phase.Objectives)
         {
             if (s.fuel == 1)
             {
-                bool guarded = false;
-                foreach (var p in _players) if (Alive(p) && !FpsHiding.IsInCabinet(p) && fuelRoom.Contains(p.transform.position + Vector3.up)) { guarded = true; break; }   // 캐비닛에 숨은 대원은 지키는 것으로 치지 않음
-                float allowedSeconds = _holdoutGrace.Advance(guarded, dt, GameBalance.Current.holdoutEmptyGraceSeconds);
-                s.fuelPaused = !guarded && _holdoutGrace.Remaining <= 0f;
+                // 충전은 연료 공급실에 대원이 없어도 진행된다 (2026-12-09 변경). 밸브 고장만 멈춘다
+                s.fuelPaused = false;
                 if (_fuelAccum < s.fuelProgress) _fuelAccum = s.fuelProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 // 충전 중간에 밸브가 한 번 고장 난다: 고칠 때까지 충전이 멈춘다
                 if (!_valveBrokeOnce && _fuelAccum >= _valveBreakAt) { _valveBrokeOnce = true; s.valveBroken = true; }
-                if (allowedSeconds > 0f && !s.valveBroken) _fuelAccum = Mathf.Min(1f, _fuelAccum + allowedSeconds / fuelSeconds);
+                if (!s.valveBroken) _fuelAccum = Mathf.Min(1f, _fuelAccum + dt / fuelSeconds);
                 // 화면/네트워크용 값은 0.5% 단위로 끊어서 보낸다 (매 프레임 아주 작게 늘어나는 값을 반올림하면 0에 머무르므로 내림)
                 s.fuelProgress = _fuelAccum >= 1f ? 1f : Mathf.Floor(_fuelAccum * 200f) / 200f;
                 if (Time.time >= _nextNoise) { _nextNoise = Time.time + GameBalance.NextHoldoutNoise((1f - _fuelAccum) * fuelSeconds); MissionNoise(fuelPump, pumpNoiseRadius); }
@@ -388,7 +385,6 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
                 break;
             case MissionInteractable.Kind.FuelPump:
                 if (!objectives || s.fuel != 0 || s.module != 2) return;
-                _holdoutGrace.Reset(GameBalance.Current.holdoutEmptyGraceSeconds);
                 s.fuel = 1; s.fuelProgress = 0f; s.fuelPaused = false; s.valveBroken = false; _fuelAccum = 0f; _valveBrokeOnce = false;
                 _valveBreakAt = UnityEngine.Random.Range(valveBreakRange.x, valveBreakRange.y);
                 _nextNoise = Time.time + GameBalance.NextHoldoutNoise(fuelSeconds);
@@ -407,6 +403,55 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         }
         SetState(s);
         if (need != FarmingItemKind.None) ConsumeItem(inventory, need, clientId);
+        // 리프트에 모듈을 실으면 그 대원에게 연료 커플러를 바로 준다 (모듈이 빠진 칸에 들어감)
+        if (kind == MissionInteractable.Kind.CargoLift)
+        {
+            _couplerDropAt = from + Vector3.up * 0.6f;
+            _couplerMissing = 0f;
+            GiveItem(inventory, FarmingItemKind.FuelCoupler, clientId);
+        }
+    }
+
+    void GiveItem(FpsInventory inventory, FarmingItemKind kind, ulong clientId)
+    {
+        if (!IsSpawned || clientId == NetworkManager.LocalClientId) { if (inventory != null) inventory.TryAdd(kind); }
+        else GiveItemRpc((byte)kind, RpcTarget.Single(clientId, RpcTargetUse.Temp));
+    }
+
+    [Rpc(SendTo.SpecifiedInParams)]
+    void GiveItemRpc(byte kind, RpcParams rpcParams = default)
+    {
+        var local = FpsNetworkPlayer.Local;
+        if (local != null && local.Inventory != null) local.Inventory.TryAdd((FarmingItemKind)kind);
+    }
+
+    /// <summary>안전장치: 커플러를 끼우기 전인데 아무도 안 들고 있고 바닥에도 없으면(받지 못함 등) 리프트를 쓴 자리에 떨어뜨린다</summary>
+    void EnsureCouplerExists(MissionState s, float dt)
+    {
+        if (s.phase != (byte)Phase.Objectives || s.module != 2 || s.fuel != 0) { _couplerMissing = 0f; return; }
+        _couplerCheck -= dt;
+        if (_couplerCheck > 0f) return;
+        _couplerCheck = 1f;
+        bool exists = TeamHas(FarmingItemKind.FuelCoupler);
+        if (!exists)
+            foreach (var p in FindObjectsByType<FpsWorldPickup>(FindObjectsSortMode.None))
+                if (p.Item == FarmingItemKind.FuelCoupler && !p.IsClaimed && p.gameObject.activeInHierarchy) { exists = true; break; }
+        if (exists) { _couplerMissing = 0f; return; }
+        _couplerMissing += 1f;
+        if (_couplerMissing < 4f) return;   // 지급 직후 인벤토리 동기화를 기다림
+        _couplerMissing = 0f;
+        Vector3 at = _couplerDropAt != Vector3.zero ? _couplerDropAt : cargoLift != null ? cargoLift.transform.position + Vector3.up : transform.position;
+        if (IsSpawned)
+        {
+            var registry = FindAnyObjectByType<NetworkPickupRegistry>();
+            if (registry != null) registry.ServerSpawnDrop(FarmingItemKind.FuelCoupler, at);
+        }
+        else
+        {
+            var prefab = FarmingItems.PickupPrefab(FarmingItemKind.FuelCoupler);
+            if (prefab != null) Instantiate(prefab, at, Quaternion.identity).ConfigureDrop(null);
+        }
+        Debug.Log("[F2] 연료 커플러가 아무 데도 없어 리프트를 쓴 자리에 다시 놓음: " + at);
     }
 
     /// <summary>장치에 쓴 임무 물건을 그 대원의 인벤토리에서 없앤다 (인벤토리는 대원 본인 화면이 관리한다)</summary>
@@ -578,7 +623,6 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
 
         // 임무가 진행되면 나타나는 물건
         if (s.module >= 1) Reveal(modulePickup);
-        if (s.module == 2 && s.couplerSpot > 0 && couplerSpots != null && s.couplerSpot <= couplerSpots.Length) Reveal(couplerSpots[s.couplerSpot - 1]);
         if (s.trace) Reveal(batteryReward);
 
         if (rallyLights != null)
@@ -645,10 +689,9 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         if (!_shownInit) { _shownInit = true; _shown = s; if (s.trace) _logShownOnce = true; return; }
         if (!_shown.lockdownLifted && s.lockdownLifted) { Toast("검역 봉쇄 해제 · <b>장비 작업실</b>로 가는 문이 열렸습니다"); PlayAt(quarantineConsole, _clankClip); }
         if (_shown.module == 0 && s.module == 1) { Toast("<color=#6EE7B7>" + s.carrier + "</color> 대원이 전력 모듈을 꺼냈습니다 · <color=#FCA5A5>금속음이 퍼집니다!</color> 중앙 화물창 리프트로 옮기십시오"); PlayAt(powerModule, _clankClip); }
-        if (_shown.module == 1 && s.module == 2) { Toast("전력 모듈을 1층으로 보냈습니다 · 이제 <b>연료 커플러</b>를 찾으십시오 (위치는 판마다 다릅니다)"); PlayAt(cargoLift, _liftClip); }
-        if (_shown.fuel == 0 && s.fuel == 1) Toast("연료 공급 시작 · <color=#FCA5A5>펌프 소음이 퍼집니다!</color> 연료가 찰 때까지 연료 공급실을 지키십시오 · 방을 비우면 " + GameBalance.Current.holdoutEmptyGraceSeconds.ToString("0.#") + "초 유예");
+        if (_shown.module == 1 && s.module == 2) { Toast("전력 모듈을 1층으로 보냈습니다 · <b>연료 커플러</b>를 받았습니다. 연료 공급실 펌프에 끼우십시오"); PlayAt(cargoLift, _liftClip); }
+        if (_shown.fuel == 0 && s.fuel == 1) Toast("연료 공급 시작 · <color=#FCA5A5>펌프 소음이 퍼집니다!</color> 충전은 자리를 비워도 계속됩니다");
         if (_shown.fuel == 1 && s.fuel == 2) Toast("연료 공급 완료");
-        if (!_shown.fuelPaused && s.fuelPaused && s.fuel == 1) Toast("<color=#FCA5A5>연료 공급실에 아무도 없어 유예가 끝나 공급이 멈췄습니다</color>");
         if (!_shown.valveBroken && s.valveBroken)
         {
             Toast("<color=#FCA5A5>연료 밸브 고장!</color> 컨테이너 보관실의 밸브를 고칠 때까지 공급이 멈춥니다");
@@ -662,7 +705,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         }
         if (_shown.phase != s.phase)
         {
-            if (s.phase == (byte)Phase.Rally) Toast(FloorTransition.Instance != null ? "탈출 준비 완료 · <b>A 계단 안으로 들어가 1층으로 내려가십시오</b> (계단 반쯤에서 F)" : "탈출 준비 완료 · <b>1층으로 내려가는 계단</b>으로 들어가십시오 (문 앞에서 F)");
+            if (s.phase == (byte)Phase.Rally) Toast(FloorTransition.Instance != null ? "탈출 준비 완료 · <b>A 또는 B 계단 한 곳에 모두 모여 1층으로 내려가십시오</b> (계단 반쯤에서 F)" : "탈출 준비 완료 · <b>1층으로 내려가는 계단</b>으로 들어가십시오 (문 앞에서 F)");
             if (s.phase == (byte)Phase.Cleared) { Banner("2층 클리어", "1층 보조 우주선 격납고로 내려가십시오", Green); FloorCleared?.Invoke(); }
             if (s.phase == (byte)Phase.Failed) Banner("임무 실패", "살아남은 대원이 없습니다", Red);
         }
@@ -690,8 +733,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         if (s.lockdownLifted) _hud.Line(cutterDone, "장비 작업실에서 절단기 확보");
         if (cutterDone) _hud.Line(s.module != 0, "정비 보관실에서 전력 모듈 꺼내기");
         if (s.module != 0) _hud.Line(s.module == 2, "중앙 화물창 리프트로 전력 모듈 내려보내기");
-        if (s.module == 2) _hud.Line(couplerDone, "연료 커플러 찾기");
-        if (s.module == 2 && !couplerDone) _hud.Raw("위치는 판마다 다릅니다");
+        if (s.module == 2 && !couplerDone) _hud.Line(false, "연료 커플러 찾기 (떨어뜨린 커플러 줍기)");
         if (couplerDone)
         {
             if (s.fuel == 0) _hud.Line(false, "연료 공급실에 커플러를 끼우고 충전 시작");
@@ -699,13 +741,12 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
             {
                 _hud.Line(false, "연료 충전 중  " + Mathf.RoundToInt(s.fuelProgress * 100) + "%");
                 _hud.Raw(s.valveBroken ? "<color=#E0533F>컨테이너 보관실 밸브 수리 필요</color>"
-                    : s.fuelPaused ? "<color=#E0533F>연료 공급실에 대원 필요</color>"
-                    : "소음 주의 · 연료 공급실을 지키십시오");
+                    : "소음 주의 · 자리를 비워도 충전은 계속됩니다");
             }
             else _hud.Line(true, "연료 충전 완료");
         }
         if (s.phase == (byte)Phase.Rally)
-            _hud.Line(false, FloorTransition.Instance != null ? "A 계단 안에서 1층으로 내려가기" : "1층으로 내려가는 계단으로 이동  " + s.rallyIn + " / " + s.rallyNeed + "명");
+            _hud.Line(false, FloorTransition.Instance != null ? "A 또는 B 계단에 모두 모여 1층으로 내려가기" : "1층으로 내려가는 계단으로 이동  " + s.rallyIn + " / " + s.rallyNeed + "명");
         else if (s.phase == (byte)Phase.Cleared) _hud.Raw("2층 클리어");
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#E0533F>임무 실패</color>");
         if (s.trace) _hud.Line(true, "(선택) 기록 조사");
