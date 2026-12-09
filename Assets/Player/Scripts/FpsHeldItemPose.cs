@@ -1,4 +1,4 @@
-/* [ 코드 설명 ] 기존 Humanoid 상체 애니메이션에 손 IK를 더해 권총을 양손으로 잡고 주사기를 오른손으로 듭니다. 스캐너는 오른손바닥을 위로 펴 원반을 얹고, 구급상자는 두 손으로 상자 양옆을 잡습니다(12-08). 손가락은 든 물건마다 쥐는 세기를 따로 둡니다. 장비별 그립 회전과 가슴 기준 손 위치를 분리하며 하체·이동·원본 모델은 변경하지 않습니다. */
+/* [ 코드 설명 ] 기존 Humanoid 상체 애니메이션에 손 IK를 더해 권총을 양손으로 잡고 주사기를 오른손으로 듭니다. 스캐너는 오른손바닥을 위로 펴 원반을 얹고, 구급상자는 두 손으로 상자 양옆을 잡습니다(12-08). 손가락은 든 물건마다 쥐는 세기를 따로 둡니다. 배터리·임무 물건 8가지는 자세 표(TryHold)대로 한 손 쥐기·카드 집기·옆으로 늘어뜨리기·두 손 안기로 듭니다(12-09). 장비별 그립 회전과 가슴 기준 손 위치를 분리하며 하체·이동·원본 모델은 변경하지 않습니다. */
 using UnityEngine;
 
 namespace VoidLast.Player
@@ -35,9 +35,16 @@ namespace VoidLast.Player
         [SerializeField, Range(0, 1)] float headPitchShare = 0.45f;
         [Tooltip("숙이거나 드는 최대 각도(도)")]
         [SerializeField, Range(0, 89)] float maxHeadPitch = 60f;
-        Transform neck, head;
-        Quaternion neckBefore, headBefore;
-        bool headApplied;
+        [Header("든 물건 자세 (12-09): 전력 셀처럼 무거운 물건을 안으면 상체를 뒤로 젖히는 속도(도/초)")]
+        [SerializeField, Min(1)] float leanSpeed = 30f;
+        [Tooltip("기획서 걷기 표: 한 손 물건을 들면 왼팔은 걷기 동작대로 흔든다. 두 발 앞뒤 간격 1m당 팔 각도(도). 상체 레이어가 팔을 대기 자세로 잡고 있어서 따로 흔든다")]
+        [SerializeField, Min(0)] float leftArmSwingPerMeter = 50f;
+        Transform neck, head, spine, leftUpperArm, leftFoot, rightFoot;
+        Quaternion neckBefore, headBefore, spineBefore, leftArmBefore;
+        bool headApplied, spineApplied, leftArmApplied;
+        HoldPose carryPose;
+        bool carrying;
+        float lean;
         Animator animator;
         FpsEquipment equipment;
         FpsInventory inventory;
@@ -60,17 +67,42 @@ namespace VoidLast.Player
             player = equipment.transform; cameraPivot = player.Find("CameraPivot");
             chest = animator.GetBoneTransform(HumanBodyBones.Chest);
             neck = animator.GetBoneTransform(HumanBodyBones.Neck); head = animator.GetBoneTransform(HumanBodyBones.Head);
+            spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            leftUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot); rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             HelmetFollowsHead.Apply(animator);   // 12-09: 헬멧이 가슴뼈에 붙어 있어 고개를 숙여도 안 움직이던 것
         }
-        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = 0; }
+        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = lean = 0; carrying = false; }
         // 지난 프레임에 돌린 목·머리를 애니메이션 계산 전에 되돌린다 (애니메이터가 안 덮어쓰는 경우에도 쌓이지 않게)
         void Update() => RestoreHead();
         void RestoreHead()
         {
+            if (spineApplied) { spineApplied = false; spine.localRotation = spineBefore; }
+            if (leftArmApplied) { leftArmApplied = false; leftUpperArm.localRotation = leftArmBefore; }
             if (!headApplied) return;
             headApplied = false;
             if (neck != null) neck.localRotation = neckBefore;
             if (head != null) head.localRotation = headBefore;
+        }
+        /// <summary>한 손 물건: 오른발이 앞에 있으면 왼팔이 앞으로 (걷기처럼 엇갈려 흔든다). 서 있으면 두 발 간격이 없어 흔들지 않는다.</summary>
+        void SwingLeftArm()
+        {
+            if (!carrying || carryPose.style == HoldStyle.TwoHand || leftUpperArm == null || leftFoot == null || rightFoot == null) return;
+            float stride = Vector3.Dot(rightFoot.position - leftFoot.position, player.forward);
+            float angle = Mathf.Clamp(stride * leftArmSwingPerMeter, -25, 25);
+            if (Mathf.Abs(angle) < 0.5f) return;
+            leftArmBefore = leftUpperArm.localRotation;
+            leftUpperArm.rotation = Quaternion.AngleAxis(-angle, player.right) * leftUpperArm.rotation;
+            leftArmApplied = true;
+        }
+        /// <summary>무거운 물건(전력 셀): 손 IK가 끝난 뒤 허리뼈를 뒤로 젖힌다. 팔·손·물건(손 뼈 아래)이 같이 따라간다.</summary>
+        void LeanBack()
+        {
+            lean = Mathf.MoveTowards(lean, carrying ? carryPose.lean : 0, Time.deltaTime * leanSpeed);
+            if (lean < 0.01f || spine == null) return;
+            spineBefore = spine.localRotation;
+            spine.rotation = Quaternion.AngleAxis(-lean, player.right) * spine.rotation;
+            spineApplied = true;
         }
         /// <summary>고개 위아래: 손 IK가 끝난 뒤 목·머리만 돌리므로 손·든 물건 위치는 바뀌지 않는다.
         /// 권총 조준 중에는 이미 상체 전체가 보는 방향을 따라가므로(OnAnimatorIK의 LookAt) 그만큼 뺀다.</summary>
@@ -101,6 +133,12 @@ namespace VoidLast.Player
                 leftIkOffset = Quaternion.Inverse(animator.GetBoneTransform(HumanBodyBones.LeftHand).rotation) * leftGoal;
                 leftCalibrated = true;
             }
+            CurlFingers();
+            SwingLeftArm();
+            LeanBack();
+        }
+        void CurlFingers()
+        {
             if (fingerBones == null || closedFingerRotations == null) return;
             // 손가락: 든 물건마다 쥐는 세기가 다르다. 구급상자는 두 손 모두 상자 옆면을 잡는다 (12-08).
             bool alive = !motor.IsDead;
@@ -108,9 +146,10 @@ namespace VoidLast.Player
             var farming = inventory.ItemAt(inventory.SelectedIndex);
             bool scanner = alive && (farming == FarmingItemKind.Scanner || FpsUniqueItem.HoldsHandItem(inventory));
             bool medkit = alive && unique != null && unique.InHand(UniqueItemKind.Healer);
-            float rightTarget = pistol ? pistolGrip : scanner ? scannerGrip : medkit ? medkitGrip : alive && farming != FarmingItemKind.None ? itemGrip : 0;
+            bool carry = alive && carrying;
+            float rightTarget = pistol ? pistolGrip : carry ? carryPose.curl : scanner ? scannerGrip : medkit ? medkitGrip : alive && farming != FarmingItemKind.None ? itemGrip : 0;
             rightCurl = Mathf.MoveTowards(rightCurl, rightTarget, Time.deltaTime * 8);
-            leftCurl = Mathf.MoveTowards(leftCurl, pistol ? supportGrip : medkit ? medkitGrip : 0, Time.deltaTime * 8);
+            leftCurl = Mathf.MoveTowards(leftCurl, pistol ? supportGrip : medkit ? medkitGrip : carry && carryPose.style == HoldStyle.TwoHand ? carryPose.curl : 0, Time.deltaTime * 8);
             for (int i = 0; i < fingerBones.Length && i < closedFingerRotations.Length; i++)
             {
                 var bone = animator.GetBoneTransform(fingerBones[i]); if (bone == null) continue;
@@ -129,8 +168,11 @@ namespace VoidLast.Player
             bool syringe = !motor.IsDead && (held != FarmingItemKind.None || FpsUniqueItem.HoldsHandItem(inventory));
             // 구급상자: 손잡이 없이 두 손으로 상자 양옆을 잡고 가슴 앞에 든다 (12-08)
             bool medkit = !motor.IsDead && !pistol && !syringe && unique != null && unique.InHand(UniqueItemKind.Healer);
+            // 배터리·임무 물건: 자세 표대로 든다 (12-09). 두 손 물건은 왼손도 쓴다
+            carrying = !motor.IsDead && !pistol && TryHold(held, out carryPose);
+            bool twoHands = carrying && carryPose.style == HoldStyle.TwoHand;
             rightWeight = Mathf.MoveTowards(rightWeight, pistol || syringe || medkit ? 1 : 0, Time.deltaTime * 8);
-            leftWeight = Mathf.MoveTowards(leftWeight, pistol || medkit ? 1 : 0, Time.deltaTime * 8);
+            leftWeight = Mathf.MoveTowards(leftWeight, pistol || medkit || twoHands ? 1 : 0, Time.deltaTime * 8);
             aim = Mathf.MoveTowards(aim, pistol && equipment.IsAiming ? 1 : 0, Time.deltaTime * 8);
             Quaternion facing = player.rotation;
             float pitch = cameraPivot == null ? 0 : Mathf.Clamp(Mathf.DeltaAngle(0, cameraPivot.localEulerAngles.x), -35, 35);
@@ -141,6 +183,7 @@ namespace VoidLast.Player
             LeftTarget = medkit ? chest.position + aimRotation * new Vector3(-position.x, position.y, position.z) : RightTarget + aimRotation * supportHandOffset;
             rightGoal = aimRotation * (pistol ? pistolRightRotation : scanner ? scannerRightRotation : medkit ? medkitRightRotation : syringeRightRotation);
             leftGoal = aimRotation * (medkit ? medkitLeftRotation : pistolLeftRotation);
+            if (carrying) CarryTargets(facing);
             // 옆·뒤로 걸으면 걷기 동작이 허리를 진행 방향으로 돌린다. 손은 앞을 향한 총에 고정되어 있어 팔이 몸통을 뚫으므로
             // 총을 든 동안에는 상체(척추)를 바라보는 방향으로 되돌린다. LookAt은 손 IK보다 먼저 풀린다.
             animator.SetLookAtWeight(leftWeight, 1f, 0.7f, 0f, 0.2f);
@@ -149,6 +192,80 @@ namespace VoidLast.Player
             Hand(AvatarIKGoal.LeftHand, LeftTarget, leftGoal * leftIkOffset, leftWeight);
             Hint(AvatarIKHint.RightElbow, chest.position + facing * new Vector3(0.4f, -0.25f, 0.05f), rightWeight);
             Hint(AvatarIKHint.LeftElbow, chest.position + facing * new Vector3(-0.4f, -0.25f, 0.05f), leftWeight);
+        }
+        void CarryTargets(Quaternion facing)
+        {
+            var p = carryPose;
+            Vector3 item = chest.position + facing * p.item;
+            item.y = Mathf.Max(item.y, player.position.y + FloorClearance);   // 앉아도 물건(바닥 원점)이 바닥에 안 닿게, 팔을 굽혀 들어 올린다
+            Quaternion itemRotation = facing * Quaternion.Euler(p.itemEuler);
+            Quaternion rightInItem = RightHandInItem(p);
+            rightGoal = itemRotation * rightInItem;
+            RightTarget = item + itemRotation * p.grip - rightGoal * PalmPoint(p.style);
+            if (p.style != HoldStyle.TwoHand) return;
+            // 왼손: 물건 기준 좌우(x) 대칭. 두 손 물건은 좌우 대칭 모양이다
+            leftGoal = itemRotation * Basis(Mirror(p.fingers), Mirror(p.palm)) * Quaternion.Inverse(LeftHandBasis);
+            LeftTarget = item + itemRotation * Mirror(p.grip) + leftGoal * PalmPoint(p.style);
+        }
+
+        // ───── 든 물건 자세 표 (12-09, 다른 대원 화면) ─────
+        public enum HoldStyle { OneHand, Pinch, Hang, TwoHand }
+        public struct HoldPose
+        {
+            public HoldStyle style;
+            /// <summary>물건 원점(바닥 가운데) 자리: 가슴뼈 기준, 몸이 보는 방향 (x 오른쪽·y 위·z 앞, m)</summary>
+            public Vector3 item;
+            /// <summary>물건 회전 (몸 방향 기준, 도)</summary>
+            public Vector3 itemEuler;
+            /// <summary>오른손바닥 가운데(집기는 엄지와 검지 사이 오목한 곳)가 닿는 점: 물건 기준 (m)</summary>
+            public Vector3 grip;
+            /// <summary>오른손 손가락이 뻗는 방향, 손바닥이 보는 방향: 물건 기준</summary>
+            public Vector3 fingers, palm;
+            /// <summary>손가락 굽힘 (closedFingerRotations 배수)</summary>
+            public float curl;
+            /// <summary>상체를 뒤로 젖히는 각도 (도)</summary>
+            public float lean;
+        }
+        static HoldPose Pose(HoldStyle style, Vector3 item, Vector3 itemEuler, Vector3 grip, Vector3 fingers, Vector3 palm, float curl, float lean = 0) =>
+            new HoldPose { style = style, item = item, itemEuler = itemEuler, grip = grip, fingers = fingers, palm = palm, curl = curl, lean = lean };
+
+        /// <summary>물건마다 드는 자세. 새 물건은 여기에 한 줄 더한다. 모델 원점은 바닥 가운데, 위가 +y.</summary>
+        public static bool TryHold(FarmingItemKind kind, out HoldPose pose)
+        {
+            switch (kind)
+            {
+                // 한 손 쥐기: 원통 가운데를 감아 쥐고 오른쪽 허리 앞, 위쪽을 살짝 앞으로 (손전등 들 듯)
+                case FarmingItemKind.Battery: pose = Pose(HoldStyle.OneHand, new Vector3(0.2f, -0.5f, 0.2f), new Vector3(15, 0, 0), new Vector3(0.057f, 0.109f, 0), Vector3.forward, Vector3.left, 1.3f); return true;
+                // 집기: 레고 손처럼 카드 오른쪽 끝을 엄지(뒷면)와 네 손가락(앞면) 사이에 끼운다. 손바닥은 몸 쪽(안쪽)을 보고 손가락은 위로.
+                // 카드 앞면이 앞을 보고 위가 조금 뒤로 (가슴 아래 오른쪽 앞). 카드 그림의 위쪽이 모델 +z라서 앞면 안에서 180° 돌린다
+                case FarmingItemKind.QuarantineCard:
+                case FarmingItemKind.AdminCard: pose = Pose(HoldStyle.Pinch, new Vector3(0.14f, -0.22f, 0.3f), new Vector3(-75, 180, 0), new Vector3(-0.07f, 0, -0.045f), Vector3.forward, new Vector3(1, -0.3f, 0).normalized, 0.6f); return true;
+                // 한 손 쥐기: 위 손잡이를 쥐고 허리 옆, 날(+x)이 앞·아래 30°
+                case FarmingItemKind.Cutter: pose = Pose(HoldStyle.OneHand, new Vector3(0.25f, -0.55f, 0.12f), new Vector3(0, -90, -30), new Vector3(-0.16f, 0.2f, -0.015f), Vector3.down, Vector3.forward, 1.4f); return true;
+                // 한 손 쥐기: 관 가운데를 쥐고 허리 옆, 긴 쪽이 앞뒤 (파이프 들고 다니듯)
+                case FarmingItemKind.FuelCoupler: pose = Pose(HoldStyle.OneHand, new Vector3(0.29f, -0.55f, 0.1f), new Vector3(0, -90, 0), new Vector3(0, 0.15f, -0.06f), Vector3.down, Vector3.forward, 1.3f); return true;
+                // 늘어뜨리기: 위 손잡이를 쥐고 팔을 내려 오른쪽 허벅지 바깥 (서류 가방 들듯)
+                case FarmingItemKind.ToolKit: pose = Pose(HoldStyle.Hang, new Vector3(0.33f, -0.95f, 0), new Vector3(0, -90, 0), new Vector3(0, 0.225f, -0.012f), Vector3.down, Vector3.forward, 1.4f); return true;
+                // 두 손 안기: 두 손바닥으로 양옆 아래쪽을 받쳐 배 앞
+                case FarmingItemKind.PowerModule: pose = Pose(HoldStyle.TwoHand, new Vector3(0, -0.62f, 0.25f), Vector3.zero, new Vector3(0.205f, 0.08f, 0.05f), new Vector3(0, -0.3f, 1).normalized, Vector3.left, 0.7f); return true;
+                // 두 손 안기: 끌어안듯 세워 가슴~배 앞, 상체를 뒤로 젖혀 무게감
+                case FarmingItemKind.PowerCell: pose = Pose(HoldStyle.TwoHand, new Vector3(0, -0.6f, 0.21f), Vector3.zero, new Vector3(0.138f, 0.33f, 0.02f), Vector3.forward, Vector3.left, 0.9f, 6f); return true;
+                default: pose = default; return false;
+            }
+        }
+        const float FloorClearance = 0.08f;   // 발(플레이어 원점)에서 물건 바닥까지 최소 높이 (m)
+        // 손 뼈 축 (이 모델): 오른손은 손가락 +x·손바닥 -y, 왼손은 손가락 -x·손바닥 +y (프리팹 손가락 뼈 위치로 잰 값)
+        static readonly Quaternion RightHandBasis = Basis(Vector3.right, Vector3.down), LeftHandBasis = Basis(Vector3.left, Vector3.up);
+        static Quaternion Basis(Vector3 fingers, Vector3 palm) => Quaternion.LookRotation(fingers, -palm);
+        static Vector3 Mirror(Vector3 v) => new Vector3(-v.x, v.y, v.z);
+        /// <summary>오른손바닥 가운데(집기는 엄지와 검지 사이 오목한 곳): 손 뼈 기준. 왼손은 부호를 모두 뒤집은 값</summary>
+        static Vector3 PalmPoint(HoldStyle style) => style == HoldStyle.Pinch ? new Vector3(0.06f, -0.03f, 0.03f) : new Vector3(0.075f, -0.03f, 0);
+        static Quaternion RightHandInItem(HoldPose p) => Basis(p.fingers, p.palm) * Quaternion.Inverse(RightHandBasis);
+        /// <summary>물건을 오른손 뼈 아래에 붙일 자리 (FpsCarriedItemView). 손이 어디로 가든 물건이 손을 따라간다.</summary>
+        public static void ItemInRightHand(HoldPose p, out Vector3 position, out Quaternion rotation)
+        {
+            rotation = Quaternion.Inverse(RightHandInItem(p));
+            position = PalmPoint(p.style) - rotation * p.grip;
         }
         void Hand(AvatarIKGoal hand, Vector3 position, Quaternion rotation, float weight)
         {

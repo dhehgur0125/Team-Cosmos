@@ -1,4 +1,4 @@
-/* [ 코드 설명 ] 배터리·임무 물건을 손에 들었을 때의 모습입니다. 무전기와 같은 자리(1인칭 카메라 앞, 3인칭 손 소켓)에 Resources의 바닥 프리팹 모델을 복제해 보여 줍니다. */
+/* [ 코드 설명 ] 배터리·임무 물건을 손에 들었을 때의 모습입니다. 무전기와 같은 자리(1인칭 카메라 앞, 3인칭 손 소켓)에 Resources의 바닥 프리팹 모델을 복제해 보여 줍니다. 3인칭에서 자세 표(FpsHeldItemPose.TryHold)에 있는 물건은 원래 크기로 손 뼈에 붙입니다(12-09). */
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,7 +18,7 @@ namespace VoidLast.Player
         public static readonly Vector3 AmmoHeldEuler = new Vector3(350, 340, 0);
         static readonly Vector3 AmmoUsePosition = new Vector3(0.18f, -0.36f, 0.4f);
         static readonly Vector3 AmmoUseEuler = new Vector3(25, 350, -20);
-        // 큰 물건(전력 모듈)이 화면을 가리지 않도록 들고 있을 때만 이 크기 안으로 줄인다 (m)
+        // 큰 물건(전력 모듈)이 화면을 가리지 않도록 들고 있을 때만 이 크기 안으로 줄인다 (m). 3인칭은 자세 표(FpsHeldItemPose.TryHold)에 없는 물건만
         const float FirstPersonMaxSize = 0.18f, WorldMaxSize = 0.3f;
 
         readonly Dictionary<FarmingItemKind, Held> _views = new Dictionary<FarmingItemKind, Held>();
@@ -95,14 +95,19 @@ namespace VoidLast.Player
                 }
                 if (_worldSocket != null)
                 {
-                    view.world = Clone(model, _worldSocket.parent != null ? _worldSocket.parent : _worldSocket, _worldSocket.localPosition, _worldSocket.localRotation, _worldSocket.gameObject.layer, world);
+                    var hand = _worldSocket.parent != null ? _worldSocket.parent : _worldSocket;
+                    view.world = Clone(model, hand, _worldSocket.localPosition, _worldSocket.localRotation, _worldSocket.gameObject.layer, world);
                     view.world.name = kind + " (3P)";
-                    if (WorldGrip(kind, out var gripPosition, out var gripEuler))
+                    if (FpsHeldItemPose.TryHold(kind, out var hold))
                     {
-                        view.world.transform.localPosition = _worldSocket.localPosition + _worldSocket.localRotation * gripPosition;
-                        view.world.transform.localRotation = _worldSocket.localRotation * Quaternion.Euler(gripEuler);
+                        // 자세 표가 있는 물건(12-09): 원래 크기로, 손바닥이 쥐는 점에 오게 손 뼈에 붙인다
+                        FpsHeldItemPose.ItemInRightHand(hold, out var position, out var rotation);
+                        float scale = hand.lossyScale.x;
+                        view.world.transform.localPosition = position / scale;
+                        view.world.transform.localRotation = rotation;
+                        view.world.transform.localScale /= scale;
                     }
-                    Fit(view.world, WorldMaxSize);
+                    else Fit(view.world, WorldMaxSize);
                 }
                 if (_visibility != null) _visibility.AddRenderers(world.ToArray(), fp.ToArray());
                 Show(view, false);
@@ -110,22 +115,6 @@ namespace VoidLast.Player
             _views[kind] = view;
             return view;
         }
-
-        /// <summary>
-        /// 3인칭(다른 대원 화면): 물건마다 손에 쥐는 자리를 고친다 (손 소켓 기준 위치 m·회전 도). 없으면 소켓 그대로.
-        /// 배터리는 소켓 그대로면 손등 위에 서 있어서 손바닥에 눕혀 쥐게 한다 (12-09).
-        /// </summary>
-        static bool WorldGrip(FarmingItemKind kind, out Vector3 position, out Vector3 euler)
-        {
-            switch (kind)
-            {
-                case FarmingItemKind.Battery: position = BatteryGripPosition; euler = BatteryGripEuler; return true;
-                default: position = Vector3.zero; euler = Vector3.zero; return false;
-            }
-        }
-        // 주먹 안에 넣고 긴 쪽이 앞(살짝 위 20°)을 향하게 (방장 화면에서 다른 대원을 보며 맞춘 값)
-        static readonly Vector3 BatteryGripPosition = new Vector3(0.010f, -0.064f, -0.099f);
-        static readonly Vector3 BatteryGripEuler = new Vector3(270f, 180f, 0f);
 
         static void Fit(GameObject go, float maxSize)
         {
