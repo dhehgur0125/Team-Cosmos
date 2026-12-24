@@ -203,6 +203,12 @@ public sealed class GameBalance : ScriptableObject
     public float[] syncWindowByPlayers = { 10f, 10f, 10f, 8f };
 
     [Header("시험")]
+    [Header("3층 전송·탈출")]
+    [Tooltip("내려간 차단기를 올려야 하는 시간 (초). 지금 살아 있는 대원 1·2·3·4명 기준: 한 명은 보안실 화면을 보므로 나머지가 뛰어갈 시간 (차단기 사이가 최대 111m)")]
+    public float[] breakerSecondsByCrew = { 60f, 45f, 32f, 25f };
+    [Tooltip("첫 대원이 계단실에 들어간 뒤 문이 닫히기까지 (초). 콘솔에서 A 61m 약 16초, B 81m 약 22초 (지구력 포함)")]
+    [Min(3)] public float floor3EscapeSeconds = 30f;
+
     [Tooltip("에디터에서 층 씬을 바로 실행할 때(오프라인) 몇 인 기준으로 할지")]
     [Range(1, 4)] public int offlinePlayers = 1;
     [Tooltip("판 기록 파일 남기기 (persistentDataPath/PlayLogs)")]
@@ -238,6 +244,12 @@ public sealed class GameBalance : ScriptableObject
     public static float HoldoutScale => ByPlayers(Current.holdoutByPlayers, 1f);
     public static float SyncWindow => ByPlayers(Current.syncWindowByPlayers, 10f);
 
+    /// <summary>3층 차단기 제한 시간 (living = 지금 살아 있는 대원 수)</summary>
+    public static float BreakerSeconds(int living)
+    {
+        var table = Current.breakerSecondsByCrew;
+        return table != null && table.Length > 0 ? table[Mathf.Clamp(living - 1, 0, table.Length - 1)] : 45f;
+    }
     /// <summary>n번째(1부터) 탄알집이 놓이려면 필요한 최소 인원 (5 = 놓이지 않음)</summary>
     public static int MinPlayersForAmmo(int n) => MinPlayers(Current.ammoPacksByPlayers, n);
     public static int MinPlayersForSyringe(int n) => MinPlayers(Current.syringesByPlayers, n);

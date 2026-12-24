@@ -16,12 +16,14 @@ using VoidLast.Player;
 ///  2. 함교 문 두 곳(E·N)의 레버를 동시에 6초 당긴다 (대원이 둘로 나뉨). 살아 있는 대원이 한 명이면 한쪽 레버를 1.5초 당겨 고정할 수 있다.
 ///  3. 함교 안에서 함선 상태를 확인한다.
 ///  4. 데이터 보관실(S)에서 항로 데이터 전송을 시작한다 (약 2분, 방을 지킬 필요 없음).
-///     전송 중 차단기 6개 중 하나가 3번 내려간다. 내려간 차단기는 보안실 감시 화면 지도에만 보이고, 25초 안에 F 2초로 올리지 못하면 진행률 −20%.
-///     혼자 살아남았으면 지도를 봐 줄 사람이 없으므로 화면·스캔에 차단기 위치가 바로 나오고 시간도 60초로 늘어난다 (2026-12-24).
-///  5. 중앙 관제실 콘솔에서 최종 전송: 30초 경보 동안 몬스터가 몰려온다.
+///     전송 중 차단기 6개 중 하나가 3번 내려간다. 내려간 차단기는 보안실 감시 화면 지도에만 보이고, 제한 시간 안에 F 2초로 올리지 못하면 진행률 −20%.
+///     제한 시간은 살아 있는 대원 수에 따라 다르다 (GameBalance.breakerSecondsByCrew).
+///     혼자 살아남았으면 지도를 봐 줄 사람이 없으므로 화면·스캔에 차단기 위치가 바로 나온다 (2026-12-24).
+///  5. 중앙 관제실 콘솔에서 최종 전송: 30초 경보 동안 몬스터가 몰려온다. 그동안 계단 문은 잠겨 있다 (안전한 계단실에서 기다리지 못하게, 2026-12-25).
 ///  6. 경보가 끝나면 A·B 계단 문이 모두 열리고 모든 몬스터가 쫓아온다. 첫 대원이 들어간 계단으로 정해지고(exitSide),
 ///     살아 있는 대원이 모두 그 계단실에 들어가거나,
-///     첫 대원이 들어가고 15초가 지나면 문이 쾅 닫히고 2층으로 내려간다 (FloorTransition).
+///     첫 대원이 들어가고 30초(GameBalance.floor3EscapeSeconds)가 지나면 문이 쾅 닫히고 2층으로 내려간다 (FloorTransition).
+///     그때 밖에 남은 대원은 쓰러진 채로 2층에 도착한다 (고치에서 구출, 2026-12-25).
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
 ///
 /// 멀티플레이: 판정은 방장(서버)만 하고 상태는 모든 대원에게 동기화된다 (게임 도중 들어온 대원도 같은 상태를 받는다).
@@ -135,10 +137,9 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     [Min(5f)] public float downloadNoiseRadius = 100f;
     [Tooltip("전송 중 차단기가 내려가는 횟수 (구간마다 한 번)")]
     [Min(0)] public int breakerTrips = 3;
-    [Tooltip("차단기를 올려야 하는 시간(초). 넘기면 진행률이 깎이고 예비 회로로 다시 이어진다")]
-    [Min(5f)] public float breakerRestoreSeconds = 25f;
-    [Tooltip("살아 있는 대원이 한 명일 때 차단기를 올려야 하는 시간(초)")]
-    [Min(5f)] public float breakerSoloRestoreSeconds = 60f;
+    [Tooltip("전송을 시작한 뒤 이 시간(초) 안에는 차단기가 내려가지 않는다 (자리를 잡을 시간)")]
+    [Min(0f)] public float firstTripSeconds = 20f;
+    [Tooltip("차단기를 제한 시간(GameBalance.breakerSecondsByCrew) 안에 못 올리면 깎이는 진행률")]
     [Range(0f, 1f)] public float breakerPenalty = 0.2f;
     [Tooltip("차단기가 내려갈 때 불꽃 소음 반경(m)")]
     [Min(1f)] public float sparkNoiseRadius = 20f;
@@ -148,8 +149,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     [Min(5f)] public float alarmSeconds = 30f;
     [Tooltip("경보 소음 반경(m). 4초마다 콘솔에서 울린다")]
     [Min(5f)] public float alarmNoiseRadius = 60f;
-    [Tooltip("첫 대원이 계단실에 들어간 뒤 문이 닫히기까지(초)")]
-    [Min(3f)] public float escapeWaitSeconds = 15f;
+    float escapeWaitSeconds;   // 첫 대원이 계단실에 들어간 뒤 문이 닫히기까지(초). GameBalance.floor3EscapeSeconds
 
     [Header("감시 화면 지도 (메뉴 6c가 맵 배치 파일에서 채운다)")]
     public MapRoom[] mapRooms;
@@ -179,8 +179,8 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     float _downloadAccum, _serverDeadline, _leverHold, _breakerDeadline, _alarmEnd, _nextPulse, _escapeEnd, _leaveAt;
     readonly float[] _leverSeen = { -99f, -99f }, _latchHold = new float[2];
     float[] _tripAt = Array.Empty<float>();
-    int _trips, _lastBreaker = -1;
-    bool _leaveCalled, _breakerSolo;
+    int _trips, _lastBreaker = -1, _breakerCrew;
+    bool _leaveCalled;
     int _radioShown = -1;
     // 내 화면
     float _nextNoise, _cooldown, _hold, _nextLeverPulse, _nextAlarmSound;
@@ -228,6 +228,8 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             if (d.kind == MissionInteractable.Kind.Breaker && !solo) return false;
             return Available(d, s, out _);
         });
+        // 전송을 시작하기 전에 한 명이 감시 화면에 가 있어야 한다 (단말에서 165m)
+        if (s.statusChecked && s.download == 0 && !solo) FloorMission.AddDevices(this, goals, d => d == monsterMonitor, "감시 화면 (한 명 먼저)");
         if (goals.Count > 0) return;
         // 전송 중에는 단말을 지킬 필요가 없다: 여럿이면 감시 화면, 혼자면 다음에 쓸 최종 전송 콘솔
         if (s.download == 1 && !solo) FloorMission.AddDevices(this, goals, d => d == monsterMonitor, "감시 화면 (차단기 찾기)");
@@ -247,9 +249,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     void Awake()
     {
         Instance = this;
-        // 밸런스 설정: 전송 시간 × 인원 배율, 소음 반경 (GameBalance)
+        // 밸런스 설정: 전송 시간 × 인원 배율, 소음 반경, 탈출 시간 (GameBalance)
         downloadSeconds *= GameBalance.HoldoutScale;
         downloadNoiseRadius = GameBalance.Current.holdoutNoiseRadius;
+        escapeWaitSeconds = GameBalance.Current.floor3EscapeSeconds;
         FloorMission.Register(this);
         RememberClosed(securityDoors);
         RememberClosed(bridgeDoors);
@@ -350,7 +353,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     void Levers(ref MissionState s, int alive, float dt)
     {
         int held = 0;
-        for (int i = 0; i < 2; i++) if (Time.time - _leverSeen[i] < 0.35f) held |= 1 << i;
+        for (int i = 0; i < 2; i++) if (Time.time - _leverSeen[i] < 0.7f) held |= 1 << i;   // 신호는 0.15초마다 온다. 네트워크가 잠깐 끊겨도 처음부터 다시 하지 않게 여유를 둔다
         int latched = (s.levers >> 2) & 3;
         if (alive <= 1 && latched == 0)
             for (int i = 0; i < 2; i++)
@@ -369,7 +372,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (_downloadAccum < s.downloadProgress) _downloadAccum = s.downloadProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
         if (s.breaker != 0)
         {
-            if (alive <= 1 && !_breakerSolo) { _breakerSolo = true; _breakerDeadline += Mathf.Max(0f, breakerSoloRestoreSeconds - breakerRestoreSeconds); }   // 도중에 혼자 남음
+            if (alive < _breakerCrew) { _breakerDeadline += GameBalance.BreakerSeconds(alive) - GameBalance.BreakerSeconds(_breakerCrew); _breakerCrew = alive; }   // 도중에 대원이 쓰러짐
             float left = _breakerDeadline - Time.time;
             if (left <= 0f)
             {
@@ -405,8 +408,8 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             if (pick-- > 0) continue;
             _lastBreaker = i;
             s.breaker = (byte)(i + 1);
-            _breakerSolo = alive <= 1;
-            float seconds = _breakerSolo ? Mathf.Max(breakerRestoreSeconds, breakerSoloRestoreSeconds) : breakerRestoreSeconds;
+            _breakerCrew = alive;
+            float seconds = GameBalance.BreakerSeconds(alive);
             _breakerDeadline = Time.time + seconds;
             s.breakerClock = Seconds(seconds);
             MissionNoise(breakers[i], sparkNoiseRadius);
@@ -469,11 +472,15 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             }
         }
         if (Time.time >= _nextPulse) _nextPulse = Time.time + 3f;
+        // 시간이 끝났는데 계단실이 비어 있으면(도로 나옴·접속 끊김) 계단을 다시 고른다. 잠깐 나갔다 들어오는 것으로는 시간이 늘지 않는다
+        if (inside == 0 && _escapeEnd > 0f && Time.time >= _escapeEnd) { s.exitSide = 0; _escapeEnd = 0f; }
         if (inside > 0 && _escapeEnd <= 0f) _escapeEnd = Time.time + escapeWaitSeconds;
         s.clock = _escapeEnd > 0f ? Seconds(Mathf.Max(0f, _escapeEnd - Time.time)) : (byte)0;
         if (alive > 0 && (inside >= alive || (_escapeEnd > 0f && Time.time >= _escapeEnd)))
         {
             s.transmit = 3; s.clock = 0;
+            // 밖에 남은 대원은 쓰러진다 (쓰러진 채로 2층에 도착해 고치에서 구출을 기다림)
+            foreach (var p in _players) if (Alive(p) && StairAt(p.transform.position) != ExitSide(s)) p.TakeDamage(p.Maximum);
             _leaveAt = Time.time + 1.1f;   // 문이 쾅 닫히는 걸 보고 나서 어두워진다
         }
     }
@@ -483,7 +490,20 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     /// <summary>이 위치가 어느 계단실 안인지 (밖이면 '-')</summary>
     static char StairAt(Vector3 at) => !StairSafeZone.Contains(at) ? '-' : at.x < 0f ? 'A' : 'B';
 
-    /// <summary>상태에 맞춰 탈출용 계단 문 열기·닫기 (계단이 정해지기 전에는 A·B 모두 열어 둠), 추격 제한 풀기 (모든 화면. 문은 방장 값만 쓰인다)</summary>
+    /// <summary>살아 있는 대원이 계단실 안이나 문이 저절로 열리는 거리에 있는지. 있으면 최종 전송을 못 한다 (안전한 계단실에서 경보를 넘기지 못하게)</summary>
+    bool CrewAtStairs()
+    {
+        CollectPlayers();
+        foreach (var p in _players)
+        {
+            if (!Alive(p)) continue;
+            Vector3 at = p.transform.position;
+            if (StairAt(at) != '-' || new Vector2(Mathf.Abs(at.x) - StairSafeZone.DoorU, at.z).magnitude < 3f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>상태에 맞춰 계단 문 열기·닫기 (경보 중에는 A·B 모두 잠금, 끝나면 계단이 정해지기 전까지 모두 열어 둠), 추격 제한 풀기 (모든 화면. 문은 방장 값만 쓰인다)</summary>
     void ApplyEscape(MissionState s)
     {
         bool rush = s.phase == (byte)Phase.Exit && s.transmit == 2;
@@ -494,7 +514,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         int a = DoorBit(doors, 'A'), b = DoorBit(doors, 'B');
         int chosen = s.exitSide == 0 ? a | b : s.exitSide == 1 ? a : b;
         doors.forceOpenMask = rush ? chosen : 0;
-        doors.forceClosedMask = s.transmit == 3 ? chosen : 0;
+        doors.forceClosedMask = s.transmit == 1 || s.transmit == 3 ? chosen : 0;
     }
 
     static int DoorBit(StairDoorController doors, char side)
@@ -600,7 +620,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 // 차단기는 구간마다 한 번씩 (전송 시작 직후·끝나기 직전은 피함)
                 int trips = BreakerCount > 0 ? breakerTrips : 0;
                 _tripAt = new float[trips]; _trips = 0; _lastBreaker = -1;
-                for (int k = 0; k < trips; k++) _tripAt[k] = UnityEngine.Random.Range((k + 0.15f) / trips, (k + 0.85f) / trips);
+                for (int k = 0; k < trips; k++) _tripAt[k] = Mathf.Max(firstTripSeconds / downloadSeconds, UnityEngine.Random.Range((k + 0.15f) / trips, (k + 0.85f) / trips));
                 _nextNoise = Time.time + GameBalance.NextHoldoutNoise(downloadSeconds);
                 MissionNoise(routeDownload, downloadNoiseRadius);
                 break;
@@ -612,7 +632,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case MissionInteractable.Kind.FinalTransmit:
                 // 최종 전송 콘솔이 따로 있으면 감시 화면은 지도만 보여 준다
                 if (kind == MissionInteractable.Kind.MonsterMonitor && transmitConsole != null) return;
-                if (s.download != 2 || s.transmit != 0) return;
+                if (s.download != 2 || s.transmit != 0 || CrewAtStairs()) return;
                 s.transmit = 1; _alarmEnd = Time.time + alarmSeconds; _nextPulse = 0f;
                 s.clock = Seconds(alarmSeconds);
                 break;
@@ -679,9 +699,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 return true;   // 지도 보기 (최종 전송 콘솔이 따로 없으면 최종 전송도)
             case MissionInteractable.Kind.FinalTransmit:
                 if (!allOn) { reason = Need + "콘솔이 꺼져 있습니다</color> · 서버 관리실의 서버를 먼저 켜십시오"; return false; }
-                if (s.transmit == 1) { reason = Need + "최종 전송 중 · 경보 " + s.clock + "초</color> · 버티십시오"; return false; }
+                if (s.transmit == 1) { reason = Need + "최종 전송 중 · 경보 " + s.clock + "초</color> · 피하거나 숨어서 버티십시오"; return false; }
                 if (s.sent || !objectives) { reason = "전송 완료 · 계단으로!"; return false; }
                 if (s.download != 2) { reason = "최종 전송 콘솔 · " + Need + "항로 데이터 전송이 끝나야 쓸 수 있습니다</color>"; return false; }
+                if (CrewAtStairs()) { reason = "최종 전송 콘솔 · " + Need + "계단실이나 계단 문 앞에 있는 대원이 나와야 합니다</color> (경보 동안 계단 문이 잠깁니다)"; return false; }
                 return true;
         }
         reason = "";
@@ -1058,7 +1079,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (!_shown.statusChecked && s.statusChecked)
         {
             if (!_statusShownOnce) ShowStatus();
-            _hud.Toast("함선 상태 확인 · <b>데이터 보관실</b>에서 항로 데이터 전송을 시작하십시오");
+            _hud.Toast("함선 상태 확인 · <b>데이터 보관실</b>에서 항로 데이터 전송을 시작하십시오" + (FloorMission.LivingPlayers() <= 1 ? "" : " · 한 명은 먼저 <b>보안실 감시 화면</b>으로"));
         }
         if (_shown.download == 0 && s.download == 1)
             _hud.Toast("항로 데이터 전송 시작 · <color=#FCA5A5>소음이 퍼집니다!</color> · 차단기가 내려가면 <b>보안실 감시 화면</b>에서 찾아 무전으로 알려 주십시오");
@@ -1075,15 +1096,20 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (_shown.download == 1 && s.download == 2)
             _hud.Toast("항로 데이터 준비 완료 · <b>중앙 관제실 콘솔</b>에서 최종 전송하십시오 · <color=#FCA5A5>경보가 울립니다</color>");
         if (_shown.transmit == 0 && s.transmit == 1)
-            _hud.Banner("최종 전송 중", "경보! 몬스터가 몰려옵니다 · " + alarmSeconds.ToString("0") + "초 버티십시오", MissionHud.Red);
+            _hud.Banner("최종 전송 중", "경보! 몬스터가 콘솔로 몰려옵니다 · 계단 문이 열릴 때까지 " + alarmSeconds.ToString("0") + "초 버티십시오", MissionHud.Red);
         if (_shown.transmit < 2 && s.transmit == 2)
         {
             _hud.Banner("계단으로!", "전송 완료 · A·B 계단 문이 열렸습니다 · 한 곳으로 함께 뛰십시오!", MissionHud.Amber);
             PlayAt(StairDoorPosition('A'), _clankClip); PlayAt(StairDoorPosition('B'), _clankClip);
         }
         if (_shown.transmit == 2 && s.clock > 0 && _shown.clock == 0)
-            _hud.Toast("<b>" + ExitSide(s) + " 계단</b>으로 모이십시오 · <color=#FCA5A5>" + escapeWaitSeconds.ToString("0") + "초 뒤 문이 닫힙니다!</color>");
-        if (_shown.transmit < 3 && s.transmit == 3) PlayAt(StairDoorPosition(ExitSide(s)), _clankClip);
+            _hud.Toast("<b>" + ExitSide(s) + " 계단</b>으로 모이십시오 · <color=#FCA5A5>" + escapeWaitSeconds.ToString("0") + "초 뒤 문이 닫힙니다! 밖에 남으면 쓰러집니다</color>");
+        if (_shown.transmit < 3 && s.transmit == 3)
+        {
+            PlayAt(StairDoorPosition(ExitSide(s)), _clankClip);
+            var me = LocalPlayer();
+            if (me != null && StairAt(me.transform.position) != ExitSide(s)) _hud.Banner("문이 닫혔습니다", "계단 밖에 남겨졌습니다 · 2층 고치에서 동료의 구출을 기다리십시오", MissionHud.Red);
+        }
         if (_shown.phase != s.phase && s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
         RecordProgress(_shown, s);
         _shown = s;
@@ -1114,10 +1140,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             else _hud.Line(true, "항로 데이터 전송 완료");
         }
         if (s.download == 2)
-            _hud.Line(s.sent, "중앙 관제실 콘솔에서 최종 전송" + (s.transmit == 1 ? "  <color=#FCA5A5>경보 " + s.clock + "초 · 버티십시오</color>" : ""));
+            _hud.Line(s.sent, "중앙 관제실 콘솔에서 최종 전송" + (s.transmit == 1 ? "  <color=#FCA5A5>경보 " + s.clock + "초 · 계단 문 잠김</color>" : ""));
         if (allOn && s.phase == (byte)Phase.Objectives) _hud.Raw("<color=#7FA7B8>◇</color> <color=#9FB3C2>보안실 감시 화면에서 몬스터·대원·차단기 위치 확인 가능" + (solo ? "" : " (무전으로 지시)") + "</color>");
         if (s.phase == (byte)Phase.Exit)
-            _hud.Raw("<color=#FCD34D>▶</color> <b>" + (s.exitSide == 0 ? "A 또는 B 계단으로 뛰어 들어가기" : ExitSide(s) + " 계단으로 뛰어 들어가기") + "</b>" + (s.clock > 0 ? "  <color=#FCA5A5>문 닫히기까지 " + s.clock + "초</color>" : "  · 첫 대원이 들어간 계단으로 모두 모여야 합니다"));
+            _hud.Raw("<color=#FCD34D>▶</color> <b>" + (s.exitSide == 0 ? "A 또는 B 계단으로 뛰어 들어가기" : ExitSide(s) + " 계단으로 뛰어 들어가기") + "</b>" + (s.clock > 0 ? "  <color=#FCA5A5>문 닫히기까지 " + s.clock + "초 · 밖에 남으면 쓰러집니다</color>" : "  · 첫 대원이 들어간 계단으로 모두 모여야 합니다"));
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#FCA5A5>■ 임무 실패</color>");
         _hud.EndObjectives();
         _radioShown = RadioStep(s);
@@ -1162,14 +1188,14 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case 1: return solo ? "서버가 살아났어. 이제 함교야. 동쪽과 북쪽 문에 레버가 있는데, 혼자면 하나를 당겨서 고정하고 반대쪽을 당기면 돼."
                                 : "서버가 살아났어. 보안실 감시 화면도 켜졌으니 한 명은 거기서 길을 봐 줘. 나머지는 함교의 동쪽, 북쪽 레버를 같이 당기자.";
             case 2: return "함교가 열렸어. 안에서 함선 상태를 확인하자.";
-            case 3: return "격납고가 잠겨 있네. 항로 데이터를 1층으로 보내면 풀릴 거야. 데이터 보관실 단말에서 전송을 시작하자.";
+            case 3: return "격납고가 잠겨 있네. 항로 데이터를 1층으로 보내면 풀릴 거야. 데이터 보관실 단말에서 전송을 시작하자." + (solo ? "" : " 차단기가 말썽일 수 있으니 한 명은 먼저 보안실 화면 앞에 가 있어 줘.");
             case 4: return "전송이 시작됐어. 단말은 지키지 않아도 돼. 대신 중간에 차단기가 내려갈 수 있어. " + (solo ? "내려가면 어느 방인지 알려 줄게." : "한 명은 보안실 화면을 보고 있어 줘.");
             case 5: return solo ? "차단기가 내려갔어! " + BreakerPlace(State.breaker - 1) + " 쪽이야. 가서 다시 올려."
                                 : "차단기가 내려갔어! 보안실 화면에 위치가 떠. 어느 방인지 불러 주면 가까운 사람이 갈게.";
             case 6: return "전송이 다시 이어지고 있어. 또 내려갈 수 있으니 방심하지 마.";
             case 7: return "데이터가 준비됐어. 중앙 관제실 콘솔에서 최종 전송만 하면 돼. 경보가 울릴 테니 A든 B든 어느 계단으로 뛸지 먼저 정하자.";
-            case 8: return "경보다! 전송이 끝날 때까지만 버텨. 끝나면 바로 계단으로 뛰는 거야.";
-            default: return solo ? "전송 끝! 가까운 계단으로 뛰어!" : "전송 끝! 계단으로 뛰어! 첫 사람이 들어간 쪽으로 다 모여야 해. 곧 문이 닫혀.";
+            case 8: return "경보다! 놈들이 콘솔로 몰려올 거야. 계단 문은 전송이 끝나야 열려. 그때까지 피하거나 숨어서 버텨.";
+            default: return solo ? "전송 끝! 가까운 계단으로 뛰어!" : "전송 끝! 계단으로 뛰어! 첫 사람이 들어간 쪽으로 다 모여야 해. " + escapeWaitSeconds.ToString("0") + "초 뒤엔 문이 닫혀. 밖에 남으면 끝이야.";
         }
     }
 
