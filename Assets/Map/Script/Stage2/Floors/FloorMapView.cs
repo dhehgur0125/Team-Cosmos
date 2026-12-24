@@ -219,8 +219,9 @@ public sealed class FloorMapView : MonoBehaviour
         _scale = Mathf.Min(MapWidth / Mathf.Max(1f, x1 - x0), MapHeight / Mathf.Max(1f, z1 - z0));
     }
 
-    /// <summary>월드 (x, z) → 지도 위 좌표. 북쪽(-z)이 위 (3층 감시 화면과 같음)</summary>
-    Vector2 ToMap(float x, float z) => new Vector2((x - _center.x) * _scale, -(z - _center.y) * _scale);
+    /// <summary>월드 (x, z) → 지도 위 좌표. 위 = +z(북쪽), 오른쪽 = +x(동쪽) (3층 감시 화면과 같음).
+    /// 예전엔 -z를 위로 그려 실제 맵과 좌우가 거울처럼 뒤집혀 보였다 (2026-12-24). 한 축의 부호만 바꾸면 다시 뒤집히니 주의.</summary>
+    Vector2 ToMap(float x, float z) => new Vector2((x - _center.x) * _scale, (z - _center.y) * _scale);
 
     Image Area(Rect world, Color color, string label, bool edge)
     {
@@ -251,7 +252,7 @@ public sealed class FloorMapView : MonoBehaviour
             HudStyle.Place(step.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -h * 0.5f + h * i / 6f), new Vector2(img.rectTransform.sizeDelta.x - 10, 1));
         }
         var name = HudStyle.Text(_mapRoot, side + " Stair", side + " 계단", 15, HudStyle.Ink, TextAlignmentOptions.Center);
-        HudStyle.Place(name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), ToMap(world.center.x, world.yMin) + new Vector2(0, 4), new Vector2(160, 22));
+        HudStyle.Place(name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), ToMap(world.center.x, world.yMax) + new Vector2(0, 4), new Vector2(160, 22));
         // 12-09: "내려가는 계단" 안내 글씨는 뺐다 (요청). 계단 이름(A·B 계단)만 남긴다
     }
 

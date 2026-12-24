@@ -8,7 +8,7 @@ using VoidLast.Player;
 /// <summary>
 /// 3층 보안실의 감시 화면: 층 지도 위에 몬스터·대원·차단기 위치를 보여 준다 (2026-12-04 중앙 관제실 → 보안실).
 /// 화면을 보고 F를 누르고 있는 대원의 화면에만 뜬다 (F3MissionDirector가 켜고 끈다).
-/// 지도는 위쪽이 북쪽(-z). 방·복도 모양은 맵 배치 파일에서 가져온 값을 쓴다.
+/// 지도는 위쪽이 북쪽(+z), 오른쪽이 동쪽(+x). TAB 층 지도와 같다. 방·복도 모양은 맵 배치 파일에서 가져온 값을 쓴다.
 /// </summary>
 public sealed class F3MonitorMap
 {
@@ -103,8 +103,8 @@ public sealed class F3MonitorMap
         _scale = Mathf.Min(MapWidth / Mathf.Max(1f, x1 - x0), MapHeight / Mathf.Max(1f, z1 - z0));
     }
 
-    /// <summary>월드 (x, z) → 지도 위 좌표. 북쪽(-z)이 위</summary>
-    Vector2 ToMap(float x, float z) => new Vector2((x - _center.x) * _scale, -(z - _center.y) * _scale);
+    /// <summary>월드 (x, z) → 지도 위 좌표. 위 = +z(북쪽), 오른쪽 = +x(동쪽) (FloorMapView.ToMap과 같게, 2026-12-24 좌우 뒤집힘 고침)</summary>
+    Vector2 ToMap(float x, float z) => new Vector2((x - _center.x) * _scale, (z - _center.y) * _scale);
 
     void Area(Rect world, Color color, string label)
     {

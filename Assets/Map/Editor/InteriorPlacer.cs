@@ -234,6 +234,10 @@ namespace VoidLast.MapTools
             return splats.Count + growths;
         }
 
+        /// <summary>
+        /// 1층 천장 등(벽 위쪽 흰 등)의 발광 색. 원래 1.05라 빛은 안 내면서 어두운 방에서 하얀 막대만 떠 보였다 → 꺼진 등처럼 (2026-12-24).
+        /// </summary>
+        static readonly Color F1DeadLampEmission = new Color(0.035f, 0.024f, 0.022f, 1.05f);
         const string InfestedDir = "Assets/Map/Stage2_Ship/Interior/Materials/Infested";
 
         /// <summary>
@@ -285,6 +289,7 @@ namespace VoidLast.MapTools
                             dst.EnableKeyword("_DETAIL_MULX2");
                         }
                         dst.SetFloat("_Smoothness", Mathf.Lerp(dst.GetFloat("_Smoothness"), 0.75f, grime * 0.5f));   // 젖은 듯 번들거리게
+                        if (floor == 1 && baseName == "Wall_Atlas_01_ID_White") dst.SetColor("_EmissionColor", F1DeadLampEmission);
                         EditorUtility.SetDirty(dst);
                         map[m] = dst;
                     }
