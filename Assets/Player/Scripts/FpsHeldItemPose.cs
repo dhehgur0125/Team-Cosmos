@@ -253,6 +253,15 @@ namespace VoidLast.Player
             return pose;
         }
 
+        /// <summary>절단기 (12-24, 사용자 선택 3안): 예전에는 날이 아래로 30°라 손목이 새끼손가락 쪽으로 67° 꺾였다.
+        /// 날을 위로 들어 손잡이가 팔뚝과 거의 직각이 되게 하면 손목이 약 29°만 꺾인다. 팔꿈치는 몸 뒤쪽을 향한다</summary>
+        static HoldPose CutterPose()
+        {
+            var pose = Pose(HoldStyle.OneHand, new Vector3(0.235f, -0.394f, 0.36f), new Vector3(0, -90, 25), new Vector3(-0.16f, 0.2f, -0.015f), Vector3.down, Vector3.forward, 1.4f);
+            pose.elbow = new Vector3(0.38f, -0.25f, -0.15f);
+            return pose;
+        }
+
         /// <summary>물건마다 드는 자세. 새 물건은 여기에 한 줄 더한다. 모델 원점은 바닥 가운데, 위가 +y.</summary>
         public static bool TryHold(FarmingItemKind kind, out HoldPose pose)
         {
@@ -263,8 +272,8 @@ namespace VoidLast.Player
                 // 집기: 엄지 끝·검지 끝으로 세로 카드 귀퉁이를 집어 가슴 위 앞에 든다 (CardPose)
                 case FarmingItemKind.QuarantineCard:
                 case FarmingItemKind.AdminCard: pose = CardPose(); return true;
-                // 한 손 쥐기: 위 손잡이를 쥐고 허리 옆, 날(+x)이 앞·아래 30°
-                case FarmingItemKind.Cutter: pose = Pose(HoldStyle.OneHand, new Vector3(0.25f, -0.55f, 0.12f), new Vector3(0, -90, -30), new Vector3(-0.16f, 0.2f, -0.015f), Vector3.down, Vector3.forward, 1.4f); return true;
+                // 한 손 쥐기: 팔꿈치를 굽혀 손잡이를 허리 앞에 쥐고 날(+x)이 앞·위 25° (CutterPose)
+                case FarmingItemKind.Cutter: pose = CutterPose(); return true;
                 // 한 손 쥐기: 관 가운데를 쥐고 허리 옆, 긴 쪽이 앞뒤 (파이프 들고 다니듯)
                 case FarmingItemKind.FuelCoupler: pose = Pose(HoldStyle.OneHand, new Vector3(0.29f, -0.55f, 0.1f), new Vector3(0, -90, 0), new Vector3(0, 0.15f, -0.06f), Vector3.down, Vector3.forward, 1.3f); return true;
                 // 늘어뜨리기: 위 손잡이를 쥐고 팔을 내려 오른쪽 허벅지 바깥 (서류 가방 들듯)
@@ -282,7 +291,7 @@ namespace VoidLast.Player
             switch (kind)
             {
                 case FarmingItemKind.Battery: return new Vector3(0.03f, 0.16f, 0.06f);
-                case FarmingItemKind.Cutter: return new Vector3(0.13f, 0.14f, 0);
+                case FarmingItemKind.Cutter: return new Vector3(0.08f, 0.01f, 0.08f);
                 case FarmingItemKind.FuelCoupler: return new Vector3(0.12f, 0.08f, 0);
                 case FarmingItemKind.ToolKit: return new Vector3(0.12f, 0, 0);
                 case FarmingItemKind.PowerModule: return new Vector3(0.05f, 0.3f, 0.06f);
