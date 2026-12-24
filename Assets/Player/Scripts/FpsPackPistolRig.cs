@@ -27,6 +27,8 @@ namespace VoidLast.Player
         [Tooltip("권총 해제 재생 속도. 해제가 끝나야 다음 장비가 올라온다.")]
         [SerializeField, Range(0.5f, 3f)] float holsterSpeed = 1.2f;
         [SerializeField, Min(0)] float blendTime = 0.04f;
+        [Tooltip("발사 클립 위에 더하는 반동의 손목 회전 중심 (카메라 기준). 세기는 FpsWeaponView의 반동 값")]
+        [SerializeField] Vector3 recoilPivot = new Vector3(0, -0.14f, 0.27f);
         FpsPistol pistol;
         FpsEquipment equipment;
         FpsMotor motor;
@@ -138,6 +140,9 @@ namespace VoidLast.Player
         {
             UpdateCasingVisibility();
             if (!shown) return;
+            Quaternion kick = view.RecoilRotation;
+            rigRoot.transform.localRotation = kick;
+            rigRoot.transform.localPosition = view.RecoilOffset + recoilPivot - kick * recoilPivot;
             foreach (var follower in followers)
             {
                 if (follower == null || follower.target == null || follower.bone == null) continue;

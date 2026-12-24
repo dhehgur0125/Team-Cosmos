@@ -178,3 +178,6 @@ Assets/Map/Props/**/*.png !filter !diff !merge text=auto
 Assets/Map/Props/**/*.fbx !filter !diff !merge text=auto
 Assets/Player/Models/HeadLamp/*.fbx !filter !diff !merge text=auto
 ArtSource/**/*.blend !filter !diff !merge text=auto
+
+# 작은 자체 제작 효과음은 LFS 없이 올린다 (LFS 용량 한도 초과, 2026-12-25)
+/Assets/Map/Sound/StunCharge.wav -filter -diff -merge -text

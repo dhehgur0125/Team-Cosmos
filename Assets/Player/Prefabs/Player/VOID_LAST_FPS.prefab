@@ -16370,6 +16370,7 @@ MonoBehaviour:
   standingEyeHeight: 1.67
   crouchingEyeHeight: 1.02
   heightSmoothTime: 0.06
+  recoilAngle: 4.2
 --- !u!114 &7615003083495666003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16497,11 +16498,11 @@ MonoBehaviour:
   equipOffset: {x: 0, y: -0.35, z: -0.08}
   reloadOffset: {x: 0.04, y: -0.045, z: -0.02}
   reloadEulerAngles: {x: 8, y: 0, z: 20}
-  recoilPosition: {x: 0, y: 0.01, z: -0.032}
-  recoilEuler: {x: -6, y: 0, z: 0.35}
+  recoilPosition: {x: 0, y: 0.01, z: -0.05}
+  recoilEuler: {x: -14, y: 0, z: 0.35}
   recoilPivot: {x: 0, y: -0.045, z: -0.065}
-  recoilReturnSpeed: 16
-  aimedRecoilMultiplier: 0.6
+  recoilReturnSpeed: 6.5
+  aimedRecoilMultiplier: 0.85
   motions: {fileID: 0}
   holsterDuration: 0.2
   motionScale: 1
@@ -16644,11 +16645,11 @@ MonoBehaviour:
   damage: 30
   reloadDuration: 1.5
   noiseRadius: 18
-  jumpSpread: 6
-  moveSpread: 3
-  standSpread: 1.2
-  crouchMoveSpread: 0.7
-  crouchSpread: 0.25
+  jumpSpread: 10
+  moveSpread: 7
+  standSpread: 4.5
+  crouchMoveSpread: 3.5
+  crouchSpread: 2.5
   aimSpreadMultiplier: 0.35
 --- !u!114 &5009736756988602245
 MonoBehaviour:
@@ -16901,6 +16902,7 @@ MonoBehaviour:
   holsterClipLength: 0.333
   holsterSpeed: 1.2
   blendTime: 0.04
+  recoilPivot: {x: 0, y: -0.14, z: 0.27}
 --- !u!114 &7753970981622223455
 MonoBehaviour:
   m_ObjectHideFlags: 0

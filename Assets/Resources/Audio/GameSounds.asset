@@ -206,6 +206,17 @@ MonoBehaviour:
     far: 45
     seconds: 0
     stream: 0
+  - name: StunCharge
+    sound: 57
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 6952c5cc68e8ab34ca2ffcf764f8d73d, type: 3}
+    volume: 0.3
+    pitchRandom: 0
+    near: 1.5
+    far: 10
+    seconds: 0
+    stream: 0
   - name: Scanner
     sound: 54
     on: 1

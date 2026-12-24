@@ -23,7 +23,12 @@ public sealed class PlayerSounds : MonoBehaviour
     void OnEnable() { if (_health != null) _health.Died += OnDied; if (_pistol != null) _pistol.Shot += OnShot; }
     void OnDisable() { if (_health != null) _health.Died -= OnDied; if (_pistol != null) _pistol.Shot -= OnShot; }
 
-    void OnShot() => GameSounds.PlayAt(GameSound.StunGun, transform.position + Vector3.up * 1.4f, 1f, null);
+    void OnShot()
+    {
+        GameSounds.PlayAt(GameSound.StunGun, transform.position + Vector3.up * 1.4f, 1f, null);
+        // 다음 발을 충전하는 소리 (GameBalance.stunShotInterval 동안 못 쏜다). 내 마지막 탄이면 충전할 것이 없어 나지 않는다
+        if (_motor.IsNetworkProxy || _pistol.Magazine > 0) GameSounds.PlayAt(GameSound.StunCharge, transform.position + Vector3.up * 1.4f, 1f, transform);
+    }
 
     void OnDied()
     {

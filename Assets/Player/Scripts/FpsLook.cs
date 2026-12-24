@@ -13,6 +13,10 @@ namespace VoidLast.Player
         [SerializeField] float standingEyeHeight = 1.67f;
         [SerializeField] float crouchingEyeHeight = 1.02f;
         [SerializeField, Min(0.01f)] float heightSmoothTime = 0.06f;
+        [Tooltip("총을 쏠 때 화면이 들리는 세기(도). 부드럽게 올라가서 실제로는 이 값의 65% 정도 들렸다가 제자리로 돌아온다")]
+        [SerializeField, Min(0)] float recoilAngle = 4.2f;
+        FpsWeaponView view;
+        float recoil;
         FpsInput input;
         FpsMotor motor;
         float pitch, heightVelocity;
@@ -21,7 +25,7 @@ namespace VoidLast.Player
         float limitYaw, limitYawRange, limitPitchMin, limitPitchMax;
         public float Pitch => pitch;
 
-        void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); }
+        void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); view = GetComponent<FpsWeaponView>(); }
         void OnEnable() => SetCursor(true);
         void OnDisable() => SetCursor(false);
         void OnApplicationFocus(bool focused) { if (!focused) SetCursor(false); }
@@ -70,6 +74,12 @@ namespace VoidLast.Player
             float target = Mathf.Lerp(standingEyeHeight, crouchingEyeHeight, motor.CrouchFraction);
             position.y = Mathf.SmoothDamp(position.y, target, ref heightVelocity, heightSmoothTime);
             cameraPivot.localPosition = position;
+            // 쏜 반동으로 화면이 잠깐 들린다. 보는 방향(pitch)은 바꾸지 않아 저절로 제자리로 돌아온다
+            float kick = view != null ? recoilAngle * view.RecoilKick : 0;
+            if (recoil == 0 && kick == 0) return;
+            recoil = Mathf.Lerp(recoil, kick, 1 - Mathf.Exp(-30 * Time.deltaTime));
+            if (kick == 0 && recoil < 0.01f) recoil = 0;
+            cameraPivot.localRotation = Quaternion.Euler(pitch - recoil, 0, 0);
         }
 
         static void SetCursor(bool locked)

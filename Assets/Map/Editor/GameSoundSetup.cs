@@ -8,7 +8,7 @@ using UnityEngine;
 public static class GameSoundSetup
 {
     const string AssetPath = "Assets/Resources/Audio/GameSounds.asset";
-    static readonly string[] Folders = { "Assets/Ultimate Sci-Fi SFX and Music Pack", "Assets/Creepy_Cat/3D Scifi Kit Vol 4/Sound", "Assets/BefourStudios" };
+    static readonly string[] Folders = { "Assets/Ultimate Sci-Fi SFX and Music Pack", "Assets/Creepy_Cat/3D Scifi Kit Vol 4/Sound", "Assets/BefourStudios", "Assets/Map/Sound" };
 
     static GameSoundLibrary.Entry E(GameSound s, float volume, float near, float far, float pitch, float seconds, params string[] clips)
         => new GameSoundLibrary.Entry { sound = s, name = s.ToString(), volume = volume, near = near, far = far, pitchRandom = pitch, seconds = seconds, clips = Load(clips) };
@@ -36,6 +36,7 @@ public static class GameSoundSetup
         E(GameSound.Jump,              0.25f, 1.5f, 10, 0.06f, 0, "Jump"),
         E(GameSound.Landing,           0.45f, 1.5f, 16, 0.08f, 0, "Landing"),
         E(GameSound.StunGun,           0.70f, 3, 45, 0.04f, 0, "HightFrequencyBlast117", "HightFrequencyBlast120"),
+        E(GameSound.StunCharge,        0.30f, 1.5f, 10, 0, 0, "StunCharge"),   // 직접 만든 소리 (2초 동안 음이 올라감, 2026-12-25)
         E(GameSound.Scanner,           0.45f, 2, 20, 0, 0, "HighTech07"),
         E(GameSound.BatteryCharge,     0.40f, 2, 10, 0, 0, "HighTech30"),
         E(GameSound.CrateOpen,         0.50f, 2, 14, 0.06f, 0, "Crate_Open"),

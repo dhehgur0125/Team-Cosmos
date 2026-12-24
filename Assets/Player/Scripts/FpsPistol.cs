@@ -1,6 +1,6 @@
 /* [ 코드 설명 ] 권총의 반자동 히트스캔·탄약을 관리합니다. 실제 명중한 피해 수신 대상에만 피해와 공격자를 전달하며 네트워크 처리는 하지 않습니다.
    개편(2026-12-03): 전투 직업의 스턴 총. 탄은 GameBalance(시작 6·최대 없음, 배터리 1개 +6. 12-07), 재장전 없음(R = 배터리 충전, FpsBatteryCharge),
-   발사 간격 0.6초·사거리 25m·조준하면 퍼짐 없음, 동료(대원)는 맞지 않고 통과. 몬스터는 맞으면 스턴(MonsterHealth). */
+   한 발 쏘면 2초 충전(소리가 나는 동안 못 쏨, 2026-12-25)·사거리 25m·조준(우클릭)을 마치면 퍼짐 없음, 조준하지 않으면 5m 밖에서 빗나가기 시작(2026-12-25), 동료(대원)는 맞지 않고 통과. 몬스터는 맞으면 스턴(MonsterHealth). */
 using System;
 using UnityEngine;
 
@@ -21,11 +21,11 @@ namespace VoidLast.Player
         [Tooltip("사격 소리가 몬스터에게 들리는 반경(m, 같은 층만)")]
         [SerializeField, Min(0)] float noiseRadius = 18;
         [Header("탄 퍼짐(도, 원뿔 반각). 점프 > 이동 > 서있기 > 앉아 이동 > 앉기")]
-        [SerializeField, Min(0)] float jumpSpread = 6f;
-        [SerializeField, Min(0)] float moveSpread = 3f;
-        [SerializeField, Min(0)] float standSpread = 1.2f;
-        [SerializeField, Min(0)] float crouchMoveSpread = 0.7f;
-        [SerializeField, Min(0)] float crouchSpread = 0.25f;
+        [SerializeField, Min(0)] float jumpSpread = 10f;
+        [SerializeField, Min(0)] float moveSpread = 7f;
+        [SerializeField, Min(0)] float standSpread = 4.5f;
+        [SerializeField, Min(0)] float crouchMoveSpread = 3.5f;
+        [SerializeField, Min(0)] float crouchSpread = 2.5f;
         [Tooltip("조준(ADS) 시 퍼짐 배율")]
         [SerializeField, Range(0, 1)] float aimSpreadMultiplier = 0.35f;
         FpsInput input;
@@ -58,7 +58,7 @@ namespace VoidLast.Player
             {
                 bool moving = motor.LocalVelocity.sqrMagnitude > 0.04f;
                 float spread = motor.IsAirborne ? jumpSpread : motor.IsCrouching ? (moving ? crouchMoveSpread : crouchSpread) : moving ? moveSpread : standSpread;
-                return equipment.IsAiming ? spread * aimSpreadMultiplier : spread;
+                return Mathf.Lerp(spread, spread * aimSpreadMultiplier, view.AimBlend);   // 총이 눈앞으로 올라온 만큼 모인다 (우클릭과 동시에 쏘면 아직 퍼짐)
             }
         }
         void Awake()

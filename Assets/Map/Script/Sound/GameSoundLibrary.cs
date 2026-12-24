@@ -13,7 +13,7 @@ public enum GameSound
     EyedLargeStep = 20, EyedLargeAlert = 21, EyedLargeAttack = 22,
     FrogBreath = 30, FrogWarn = 31, FrogAttack = 32,
     MonsterStunned = 40,
-    Footstep = 50, Jump = 51, Landing = 52, StunGun = 53, Scanner = 54, BatteryCharge = 55, CrateOpen = 56,
+    Footstep = 50, Jump = 51, Landing = 52, StunGun = 53, Scanner = 54, BatteryCharge = 55, CrateOpen = 56, StunCharge = 57,
     Ambience5F = 70, Ambience4F = 71, Ambience3F = 72, Ambience2F = 73, Ambience1F = 74, DistantCry = 75, Generator = 76,
     TeammateDown = 90, PulledFromCabinet = 91, PowerOn = 92, PowerDown = 93, HangarDoor = 94, ShipEngine = 95,
     MusicEscape = 100, MusicVictory = 101, MusicDefeat = 102,

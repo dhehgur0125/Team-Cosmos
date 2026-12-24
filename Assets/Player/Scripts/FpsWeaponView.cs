@@ -23,12 +23,12 @@ namespace VoidLast.Player
         [SerializeField] Vector3 equipOffset = new Vector3(0, -0.35f, -0.08f);
         [SerializeField] Vector3 reloadOffset = new Vector3(0, -0.4f, -0.08f);
         [SerializeField] Vector3 reloadEulerAngles;
-        [SerializeField] Vector3 recoilPosition = new Vector3(0, 0.01f, -0.032f);
-        [SerializeField] Vector3 recoilEuler = new Vector3(-6, 0, 0.35f);
+        [SerializeField] Vector3 recoilPosition = new Vector3(0, 0.01f, -0.05f);
+        [SerializeField] Vector3 recoilEuler = new Vector3(-14, 0, 0.35f);
         [Tooltip("WeaponRoot 로컬 좌표의 손목 회전 중심. 총과 장갑 전체에 함께 적용됩니다.")]
         [SerializeField] Vector3 recoilPivot = new Vector3(0, -0.045f, -0.065f);
-        [SerializeField, Min(1)] float recoilReturnSpeed = 16;
-        [SerializeField, Range(0, 1)] float aimedRecoilMultiplier = 0.6f;
+        [SerializeField, Min(1)] float recoilReturnSpeed = 6.5f;
+        [SerializeField, Range(0, 1)] float aimedRecoilMultiplier = 0.85f;
         [Header("권총 애니메이션 (Fps Weapons Pack 클립 베이크 데이터. 비어 있으면 기존 코드 반동만 사용)")]
         [SerializeField] FpsPistolMotions motions;
         [SerializeField, Range(0.1f, 0.4f)] float holsterDuration = 0.2f;
@@ -46,6 +46,10 @@ namespace VoidLast.Player
         public float EquipDuration => equipDuration;
         public float AimBlend => aimBlend;
         public float RecoilAmount => recoil;
+        /// <summary>지금 반동의 세기·밀림·들림 (조준하면 aimedRecoilMultiplier만큼). 화면에 보이는 팩 권총(FpsPackPistolRig)도 이 값으로 튄다.</summary>
+        public float RecoilKick => recoil * Mathf.Lerp(1, aimedRecoilMultiplier, aimBlend);
+        public Vector3 RecoilOffset => recoilPosition * RecoilKick;
+        public Quaternion RecoilRotation => Quaternion.Euler(recoilEuler * RecoilKick);
         public bool IsVisible => weaponRoot != null && weaponRoot.gameObject.activeSelf && holsterTime < 0; // The holster animation keeps the root alive briefly, but the pistol no longer counts as visible.
         public bool IsEquipped => IsVisible && equip.IsReady && equipment.SelectedSlot == FpsEquipment.EquipmentSlot.Pistol && !motor.IsDead;
 
@@ -118,14 +122,13 @@ namespace VoidLast.Player
                 float progress = pistol.ReloadProgress;
                 reload = progress < 0.2f ? Mathf.SmoothStep(0, 1, progress / 0.2f) : progress < 0.8f ? 1 : Mathf.SmoothStep(1, 0, (progress - 0.8f) / 0.2f);
             }
-            float kick = recoil * Mathf.Lerp(1, aimedRecoilMultiplier, aimBlend);
             Quaternion pose = Quaternion.Slerp(Quaternion.Euler(hipEulerAngles), Quaternion.Euler(aimEulerAngles), aimBlend);
             if (!animated) pose *= Quaternion.Euler(reloadEulerAngles * reload);
-            Quaternion rotation = animated ? AnimationRotation() : Quaternion.Euler(recoilEuler * kick);
+            Quaternion rotation = animated ? AnimationRotation() : RecoilRotation;
             float equipBlend = holstering ? 1 - Mathf.SmoothStep(0, 1, holsterTime / holsterDuration) : equip.Blend;
             Vector3 pivotOffset = (recoilPivot - rotation * recoilPivot) * modelScale;
             weaponRoot.localPosition = Vector3.Lerp(hipPosition, aimPosition, aimBlend) + equipOffset * (1 - equipBlend) + reloadOffset * reload
-                + pose * (recoilPosition * kick + pivotOffset);
+                + pose * (RecoilOffset + pivotOffset);
             weaponRoot.localRotation = pose * rotation;
             weaponRoot.localScale = Vector3.one * modelScale;
             if (handGrip != null && handGrip.parent == weaponRoot)
