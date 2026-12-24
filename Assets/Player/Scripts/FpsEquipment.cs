@@ -35,7 +35,7 @@ namespace VoidLast.Player
         public event Action SlotChanged;
         public event Action<int> SlotSelected;
         FpsUniqueItem unique;
-        void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); pistol = GetComponent<FpsPistol>(); pistolRig = GetComponent<FpsPackPistolRig>(); lowerings = GetComponents<IFpsEquipLowering>(); unique = FpsUniqueItem.For(gameObject); }
+        void Awake() { input = GetComponent<FpsInput>(); motor = GetComponent<FpsMotor>(); pistol = GetComponent<FpsPistol>(); pistolRig = GetComponent<FpsPackPistolRig>(); unique = FpsUniqueItem.For(gameObject); }
         void Update()
         {
             if (pendingSlot != 0 && (Time.time >= pendingUntil || motor != null && motor.IsDead)) Select(pendingSlot);
@@ -53,7 +53,8 @@ namespace VoidLast.Player
         public static int SlotToKey(EquipmentSlot slot) => slot == EquipmentSlot.Pistol || slot == EquipmentSlot.Item ? 1 : (int)slot >= 4 ? (int)slot - 2 : 0;
         bool ShowingItem()
         {
-            if (lowerings != null) foreach (var lowering in lowerings) if (lowering != null && ((Behaviour)lowering).isActiveAndEnabled && lowering.IsShowingEquipment) return true;
+            if (lowerings == null) lowerings = GetComponents<IFpsEquipLowering>();   // 실행 중에 붙는 것(FpsCarriedItemView)도 찾도록 처음 쓸 때 모은다
+            foreach (var lowering in lowerings) if (lowering != null && ((Behaviour)lowering).isActiveAndEnabled && lowering.IsShowingEquipment) return true;
             return false;
         }
         void Select(int slot)
