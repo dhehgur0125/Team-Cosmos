@@ -51,7 +51,7 @@ namespace VoidLast.Player
         FpsMotor motor;
         FpsUniqueItem unique;
         Transform chest, player, cameraPivot;
-        float rightWeight, leftWeight, aim, rightCurl, leftCurl, rightThumbCurl, rightIndexCurl;
+        float rightWeight, leftWeight, aim, rightCurl, leftCurl, rightThumbCurl, rightIndexCurl, medkitThumb;
         Quaternion rightGoal, leftGoal, rightIkOffset = Quaternion.identity, leftIkOffset = Quaternion.identity;
         bool rightCalibrated, leftCalibrated;
         public Vector3 RightTarget { get; private set; }
@@ -72,7 +72,7 @@ namespace VoidLast.Player
             leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot); rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             HelmetFollowsHead.Apply(animator);   // 12-09: 헬멧이 가슴뼈에 붙어 있어 고개를 숙여도 안 움직이던 것
         }
-        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = rightThumbCurl = rightIndexCurl = lean = 0; carrying = false; }
+        void OnDisable() { RestoreHead(); rightWeight = leftWeight = aim = rightCurl = leftCurl = rightThumbCurl = rightIndexCurl = medkitThumb = lean = 0; carrying = false; }
         // 지난 프레임에 돌린 목·머리를 애니메이션 계산 전에 되돌린다 (애니메이터가 안 덮어쓰는 경우에도 쌓이지 않게)
         void Update() => RestoreHead();
         void RestoreHead()
@@ -137,6 +137,12 @@ namespace VoidLast.Player
             SwingLeftArm();
             LeanBack();
         }
+        // 구급상자를 잡은 엄지 3마디 (12-24): 굽히기만 하면 엄지가 상자 속을 지나 앞면으로 끝이 튀어나왔다 → 상자 바깥 옆면에 세워 붙인다.
+        // 두 손의 엄지 뼈 축이 좌우 대칭이라 같은 값을 쓴다
+        static readonly Quaternion[] MedkitThumb =
+        {
+            new Quaternion(-0.38461f, 0.33176f, -0.49061f, -0.70803f), new Quaternion(0.02876f, 0.22815f, 0.04291f, -0.97226f), new Quaternion(-0.01739f, 0.13729f, -0.01167f, -0.99031f)
+        };
         void CurlFingers()
         {
             if (fingerBones == null || closedFingerRotations == null) return;
@@ -153,6 +159,7 @@ namespace VoidLast.Player
             rightThumbCurl = Mathf.MoveTowards(rightThumbCurl, carry && carryPose.thumbCurl >= 0 ? carryPose.thumbCurl : rightTarget, Time.deltaTime * 8);
             rightIndexCurl = Mathf.MoveTowards(rightIndexCurl, carry && carryPose.indexCurl >= 0 ? carryPose.indexCurl : rightTarget, Time.deltaTime * 8);
             leftCurl = Mathf.MoveTowards(leftCurl, pistol ? supportGrip : medkit ? medkitGrip : carry && carryPose.style == HoldStyle.TwoHand ? carryPose.curl : 0, Time.deltaTime * 8);
+            medkitThumb = Mathf.MoveTowards(medkitThumb, medkit ? 1 : 0, Time.deltaTime * 8);
             for (int i = 0; i < fingerBones.Length && i < closedFingerRotations.Length; i++)
             {
                 var bone = animator.GetBoneTransform(fingerBones[i]); if (bone == null) continue;
@@ -163,6 +170,8 @@ namespace VoidLast.Player
                     : b >= HumanBodyBones.RightIndexProximal && b <= HumanBodyBones.RightIndexDistal ? rightIndexCurl
                     : rightCurl;
                 if (curl > 0.001f) bone.localRotation = Quaternion.SlerpUnclamped(bone.localRotation, closedFingerRotations[i], curl);
+                int thumb = left ? b - HumanBodyBones.LeftThumbProximal : b - HumanBodyBones.RightThumbProximal;
+                if (medkitThumb > 0.001f && thumb >= 0 && thumb < MedkitThumb.Length) bone.localRotation = Quaternion.Slerp(bone.localRotation, MedkitThumb[thumb], medkitThumb);
             }
         }
         void OnAnimatorIK(int layerIndex)
