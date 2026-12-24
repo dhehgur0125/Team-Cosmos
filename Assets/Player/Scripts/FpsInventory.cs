@@ -210,7 +210,7 @@ namespace VoidLast.Player
                 bool accepted;
                 try { accepted=FpsBattery.Recharge(gameObject,request); }
                 catch(System.Exception e) { Debug.LogException(e,this);accepted=false; }
-                if(!online && accepted) { items[completedIndex]=FarmingItemKind.None; PlayLog.ItemUsed(this,FarmingItemKind.Battery); LootFeedback.Show("고유 아이템 사용 횟수를 충전했습니다."); }
+                if(!online && accepted) { items[completedIndex]=FarmingItemKind.None; PlayLog.ItemUsed(this,FarmingItemKind.Battery); LootFeedback.Show("직업 장비를 충전했습니다."); }
                 if(online && !accepted) CompleteBatteryRecharge(false,request);
                 recipient=null; Changed?.Invoke(); ShowHotbar(); return;
             }
@@ -233,7 +233,7 @@ namespace VoidLast.Player
             if(batteryPendingSlot<0 || requestId!=batteryRequestId)return;
             int slot=batteryPendingSlot;batteryPendingSlot=-1; usingIndex=-1;elapsed=0;recipient=null;
             if(success && items[slot]==FarmingItemKind.Battery) { items[slot]=FarmingItemKind.None;PlayLog.ItemUsed(this,FarmingItemKind.Battery); }
-            LootFeedback.Show(success ? "고유 아이템 사용 횟수를 충전했습니다." : "충전하지 못했습니다. 배터리는 소비하지 않았습니다.");
+            LootFeedback.Show(success ? "직업 장비를 충전했습니다." : "충전하지 못했습니다. 배터리는 소비하지 않았습니다.");
             Changed?.Invoke();ShowHotbar();
         }
         public void CancelUse()

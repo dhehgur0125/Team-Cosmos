@@ -42,7 +42,7 @@ namespace VoidLast.Player
         {
             switch (kind)
             {
-                case UniqueItemKind.Scanner: return "스캐너: 근처 몬스터·임무 물건 표시 (스캔 소리에 몬스터가 몰려옴)";
+                case UniqueItemKind.Scanner: return "스캐너: 지도(TAB)에 다음 목표·동료·근처 몬스터 표시 (스캔 소리에 몬스터가 몰려옴)";
                 case UniqueItemKind.Radio: return "";
                 case UniqueItemKind.Healer: return "구급상자: 나와 동료 체력 회복 (유일한 회복 수단)";
                 case UniqueItemKind.Stun: return "스턴 총: 맞은 몬스터가 잠깐 멈춤 (총소리에 몬스터가 몰려옴)";

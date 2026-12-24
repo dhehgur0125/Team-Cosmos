@@ -61,6 +61,9 @@ public sealed class FloorMapView : MonoBehaviour
     RectTransform _mapRoot, _markRoot;
     Vector2 _center;
     float _scale = 6f;
+    // 5층: 조종실로 가는 128m짜리 긴 통로까지 넣으면 방들이 작아져서, 앞부분만 그리고 "← 조종실"로 표시한다 (2026-12-24)
+    const float CockpitCutX = -78f;
+    float _minX = float.NegativeInfinity;   // 이보다 서쪽에 있는 표시(동료·스캔 자리 등)는 지도 왼쪽 끝에 찍는다
 
     class LiveMark
     {
@@ -170,9 +173,15 @@ public sealed class FloorMapView : MonoBehaviour
         var layout = LoadFloor(_floor);
         var stairA = Rect.MinMaxRect(-58f, -8f, -42f, 8f);
         var stairB = Rect.MinMaxRect(42f, -8f, 58f, 8f);
+        if (_floor == 5) layout = CutCockpitCorridor(layout);
         Fit(layout, stairA, stairB);
         if (layout != null && layout.corridors != null)
             foreach (var c in layout.corridors) Area(Rect.MinMaxRect(c.x0, c.z0, c.x1, c.z1), CorridorFill, null, false);
+        if (!float.IsNegativeInfinity(_minX))
+        {
+            var cockpit = HudStyle.Text(_mapRoot, "Cockpit", "← 조종실", 15, HudStyle.Ink, TextAlignmentOptions.Left);
+            HudStyle.Place(cockpit.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), ToMap(CockpitCutX, -1.5f) + new Vector2(0, 4), new Vector2(110, 22));
+        }
         Stair(stairA, 'A');
         Stair(stairB, 'B');
         if (layout != null && layout.rooms != null)
@@ -205,6 +214,23 @@ public sealed class FloorMapView : MonoBehaviour
         foreach (var f in _layoutCache.floors) if (f.n == floor) return f;
         return null;
     }
+
+    /// <summary>조종실로 가는 긴 통로를 CockpitCutX에서 자른 복사본 (불러온 원래 자료는 그대로 둔다)</summary>
+    LayoutFloor CutCockpitCorridor(LayoutFloor source)
+    {
+        if (source == null || source.corridors == null) return source;
+        var cut = new LayoutFloor { n = source.n, rooms = source.rooms, corridors = new List<LayoutRect>() };
+        foreach (var c in source.corridors)
+        {
+            if (c.x0 >= CockpitCutX) { cut.corridors.Add(c); continue; }
+            _minX = CockpitCutX;
+            if (c.x1 > CockpitCutX) cut.corridors.Add(new LayoutRect { x0 = CockpitCutX, z0 = c.z0, x1 = c.x1, z1 = c.z1 });
+        }
+        return cut;
+    }
+
+    /// <summary>표시(점·이름)용: 잘라 낸 곳에 있으면 지도 왼쪽 끝으로</summary>
+    Vector2 MarkToMap(Vector3 world) => ToMap(Mathf.Max(world.x, _minX), world.z);
 
     void Fit(LayoutFloor layout, Rect stairA, Rect stairB)
     {
@@ -368,7 +394,7 @@ public sealed class FloorMapView : MonoBehaviour
         dot.sprite = sprite;
         dot.color = color;
         dot.preserveAspect = true;
-        HudStyle.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), ToMap(world.x, world.z), new Vector2(size, size));
+        HudStyle.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), MarkToMap(world), new Vector2(size, size));
         dot.transform.SetSiblingIndex(index);
     }
 
@@ -384,7 +410,7 @@ public sealed class FloorMapView : MonoBehaviour
         if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
         if (label.text != text) label.text = text;
         label.color = color;
-        HudStyle.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), ToMap(world.x, world.z) + new Vector2(14, 0), new Vector2(260, 20));
+        HudStyle.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), MarkToMap(world) + new Vector2(14, 0), new Vector2(260, 20));
         label.transform.SetAsLastSibling();
     }
 

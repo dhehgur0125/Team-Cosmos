@@ -14,7 +14,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Stage2 멀티플레이 음성 채팅.
 ///  - 근거리 음성: Vivox 3D 채널. 내 카메라 위치를 계속 알려서 가까운 대원끼리만 들린다 (멀어질수록 작아짐).
-///  - 무전기: 무전기 아이템을 가지고 있으면 무전 채널에 들어가 다른 대원의 무전을 듣는다.
+///  - 무전: 모든 대원의 기본 기능 (2026-12-03부터. 아래의 "무전기를 가지고 있으면"은 이제 언제나 참). 무전 채널에 들어가 다른 대원의 무전을 듣는다.
 ///            무전기를 가지고 있으면 손에 무엇을 들었든(총·주사기·맨손) V를 누르고 있는 동안 무전 채널에 말한다.
 ///            (무전기를 손에 들고 있을 때는 좌클릭으로도 송신)
 ///            무전으로 말하는 동안 무전기를 가진 대원에게는 무전으로, 바로 옆(radioVoiceNearDistance) 대원에게는 육성으로 들린다.
@@ -551,11 +551,11 @@ public sealed class InGameVoiceChat : MonoBehaviour
         else if (!_voice.IsInChannel(_voice.NearChannel))
             SetHud("음성 연결 중...", "Vivox 채널에 들어가는 중", new Color(0.99f, 0.88f, 0.28f));
         else if (_transmitting)
-            SetHud("무전 송신 중", "무전기를 가진 대원 + 바로 옆(" + radioVoiceNearDistance.ToString("0.#") + "m) 대원에게 들립니다", new Color(0.99f, 0.65f, 0.65f));
+            SetHud("무전 송신 중", "멀리 있는 대원까지 모두에게 들립니다", new Color(0.99f, 0.65f, 0.65f));
         else if (hasRadio)
-            SetHud("근거리 대화", _voice.IsInChannel(_voice.RadioChannel) ? "무전기 보유 · V를 누르는 동안 무전 (무전기를 가진 대원 + 바로 옆 대원에게 들림)" : "무전 채널에 연결하는 중...", new Color(0.43f, 0.91f, 0.72f));
+            SetHud("근거리 대화", _voice.IsInChannel(_voice.RadioChannel) ? GameKeys.Label(GameAction.Radio) + "를 누르는 동안 무전 (멀리 있는 대원까지 모두에게 들림)" : "무전 채널에 연결하는 중...", new Color(0.43f, 0.91f, 0.72f));
         else
-            SetHud("근거리 대화", "가까이 있는 대원에게만 들립니다 · 무전기를 받으면 멀리서도 대화", new Color(0.43f, 0.91f, 0.72f));
+            SetHud("근거리 대화", "가까이 있는 대원에게만 들립니다", new Color(0.43f, 0.91f, 0.72f));
 
         // 말하는 사람 표시
         var parts = new List<string>();

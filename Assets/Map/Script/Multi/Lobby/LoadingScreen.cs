@@ -95,13 +95,6 @@ public sealed class LoadingScreen : MonoBehaviour
     {
         if (Instance != null && Instance != this && Instance._showing) { Destroy(gameObject); return; }
         Instance = this;
-        // Migrate serialized scene tips as well as newly created defaults.
-        var currentTips = new System.Collections.Generic.List<string>(tips ?? new string[0]);
-        for (int i = 0; i < currentTips.Count; i++)
-            currentTips[i] = (currentTips[i] ?? "").Replace("권총에 달린 손전등", "헬멧 손전등").Replace("무전기를 들고 <b>V</b>", "<b>V</b>");
-        if (!currentTips.Exists(t => t.Contains("목소리 거리"))) currentTips.Add("마이크 막대 옆 목소리 거리는 몬스터에게 들리는 범위입니다. 캐비닛 안에서는 절반입니다.");
-        if (!currentTips.Exists(t => t.Contains("배터리로 충전"))) currentTips.Add("1번 직업 장비를 들고 R을 길게 누르면 배터리로 충전합니다. 2~4번은 물건 칸입니다.");
-        tips = currentTips.ToArray();
     }
 
     void OnDestroy()
@@ -164,7 +157,7 @@ public sealed class LoadingScreen : MonoBehaviour
             _canvasGo.SetActive(true);
             _group.alpha = 0f;
             _group.blocksRaycasts = true;
-            _tip = tips.Length > 0 ? Random.Range(0, tips.Length) : 0;
+            _tip = tips.Length > 0 ? Random.Range(0, tips.Length * 2) : 0;
             ShowTip();
             ApplyBar();
         }
@@ -269,7 +262,7 @@ public sealed class LoadingScreen : MonoBehaviour
         int dots = (int)(now * 2.5f) % 4;
         _loading.text = "Loading" + new string('.', dots) + "<color=#00000000>" + new string('.', 3 - dots) + "</color>";
         if (_stripes != null) { var uv = _stripes.uvRect; uv.x = -now * 0.35f; _stripes.uvRect = uv; }
-        if (now - _tipAt > 5f) { _tip = tips.Length > 0 ? (_tip + 1) % tips.Length : 0; ShowTip(); }
+        if (now - _tipAt > 5f) { _tip = tips.Length > 0 ? (_tip + 1) % (tips.Length * 2) : 0; ShowTip(); }
 
         // 나타나기/사라지기
         if (_stage == Stage.Done && _shown >= 0.999f)
@@ -296,7 +289,8 @@ public sealed class LoadingScreen : MonoBehaviour
     void ShowTip()
     {
         _tipAt = Time.unscaledTime;
-        if (_tipText != null) _tipText.text = "<color=#E0443A>TIP</color>   " + (FloorCarryOver.Pending || (_tip % 2 == 0) ? VoidLast.Monster.AdaptiveChaseDirector.Hint : tips.Length > 0 ? WithKeys(tips[_tip]) : VoidLast.Monster.AdaptiveChaseDirector.Hint);
+        // 짝수 = 몬스터 힌트, 홀수 = 조작 팁을 번갈아 (예전엔 팁 번호와 같이 써서 팁의 절반이 한 번도 안 나왔음)
+        if (_tipText != null) _tipText.text = "<color=#E0443A>TIP</color>   " + (FloorCarryOver.Pending || (_tip % 2 == 0) ? VoidLast.Monster.AdaptiveChaseDirector.Hint : tips.Length > 0 ? WithKeys(tips[_tip / 2]) : VoidLast.Monster.AdaptiveChaseDirector.Hint);
     }
 
     // ------------------------------------------------------------------ UI 만들기
