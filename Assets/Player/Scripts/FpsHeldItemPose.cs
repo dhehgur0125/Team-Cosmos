@@ -203,7 +203,7 @@ namespace VoidLast.Player
         void CarryTargets(Quaternion facing)
         {
             var p = carryPose;
-            Vector3 item = chest.position + facing * p.item;
+            Vector3 item = chest.position + facing * (p.item + CrouchOffset(inventory.ItemAt(inventory.SelectedIndex)) * Mathf.SmoothStep(0, 1, motor.CrouchFraction));
             item.y = Mathf.Max(item.y, player.position.y + FloorClearance);   // 앉아도 물건(바닥 원점)이 바닥에 안 닿게, 팔을 굽혀 들어 올린다
             Quaternion itemRotation = facing * Quaternion.Euler(p.itemEuler);
             Quaternion rightInItem = RightHandInItem(p);
@@ -274,6 +274,20 @@ namespace VoidLast.Player
                 // 두 손 안기: 끌어안듯 세워 가슴~배 앞, 상체를 뒤로 젖혀 무게감
                 case FarmingItemKind.PowerCell: pose = Pose(HoldStyle.TwoHand, new Vector3(0, -0.6f, 0.21f), Vector3.zero, new Vector3(0.138f, 0.33f, 0.02f), Vector3.forward, Vector3.left, 0.9f, 6f); return true;
                 default: pose = default; return false;
+            }
+        }
+        /// <summary>앉았을 때만 더하는 자리 (12-24): 한쪽 무릎을 세우고 앉으면 오른쪽 허벅지가 허리 앞에 와서, 물건을 다리 바깥이나 위로 비켜 든다</summary>
+        static Vector3 CrouchOffset(FarmingItemKind kind)
+        {
+            switch (kind)
+            {
+                case FarmingItemKind.Battery: return new Vector3(0.03f, 0.16f, 0.06f);
+                case FarmingItemKind.Cutter: return new Vector3(0.13f, 0.14f, 0);
+                case FarmingItemKind.FuelCoupler: return new Vector3(0.12f, 0.08f, 0);
+                case FarmingItemKind.ToolKit: return new Vector3(0.12f, 0, 0);
+                case FarmingItemKind.PowerModule: return new Vector3(0.05f, 0.3f, 0.06f);
+                case FarmingItemKind.PowerCell: return new Vector3(0.07f, 0.13f, 0.05f);
+                default: return Vector3.zero;
             }
         }
         const float FloorClearance = 0.08f;   // 발(플레이어 원점)에서 물건 바닥까지 최소 높이 (m)
