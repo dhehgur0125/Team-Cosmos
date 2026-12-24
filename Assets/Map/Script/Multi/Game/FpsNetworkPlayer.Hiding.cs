@@ -33,6 +33,6 @@ public sealed partial class FpsNetworkPlayer
     [Rpc(SendTo.Server)]
     void HideExitRpc() => GetComponent<FpsHiding>()?.ServerExit(false, null);
 
-    [Rpc(SendTo.Owner)]
+    [Rpc(SendTo.ClientsAndHost)]
     void HidePulledRpc(Vector3 monsterPosition) => GetComponent<FpsHiding>()?.OnPulledOut(monsterPosition);
 }

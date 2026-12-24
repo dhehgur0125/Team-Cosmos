@@ -46,6 +46,7 @@ namespace VoidLast.Monster
             if (GetComponent<MonsterHitReaction>() == null) gameObject.AddComponent<MonsterHitReaction>();
             if (GetComponent<MonsterStun>() == null) gameObject.AddComponent<MonsterStun>();
             if (GetComponent<MonsterChase>() == null) gameObject.AddComponent<MonsterChase>();
+            if (GetComponent<MonsterSounds>() == null) gameObject.AddComponent<MonsterSounds>();
         }
 
         /// <summary>개편 규칙: 체력이 줄지 않고 쓰러지지 않는다 (맞으면 MonsterHitReaction이 스턴을 건다)</summary>

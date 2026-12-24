@@ -1,0 +1,410 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72643ec425ae99b499e990b35f410d0f, type: 3}
+  m_Name: GameSounds
+  m_EditorClassIdentifier: Assembly-CSharp::GameSoundLibrary
+  entries:
+  - name: TentacleMove
+    sound: 0
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 6609c477e35dc1242bf8e760b8d63325, type: 3}
+    - {fileID: 8300000, guid: 6b668f27e48c5bf4fa38b8aa2e51de36, type: 3}
+    - {fileID: 8300000, guid: bd81389de19ed104b925c5a423a58a46, type: 3}
+    volume: 0.35
+    pitchRandom: 0.12
+    near: 2
+    far: 16
+    seconds: 0
+    stream: 0
+  - name: TentacleAlert
+    sound: 1
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 65310b70e99e249438fd2671bd3c23b7, type: 3}
+    volume: 0.75
+    pitchRandom: 0.06
+    near: 4
+    far: 38
+    seconds: 0
+    stream: 0
+  - name: TentacleAttack
+    sound: 2
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 36e780f0daa13c04eb55f63b31429ca0, type: 3}
+    volume: 0.85
+    pitchRandom: 0.06
+    near: 3
+    far: 28
+    seconds: 0
+    stream: 0
+  - name: BlindLargeStep
+    sound: 10
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: c23e1596cf61ecd4dbfab638ff783c51, type: 3}
+    - {fileID: 8300000, guid: b8941119b7a51464bbb0e7ab11cf371c, type: 3}
+    volume: 0.7
+    pitchRandom: 0.06
+    near: 4
+    far: 30
+    seconds: 1.1
+    stream: 0
+  - name: BlindLargeAlert
+    sound: 11
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 2e48bb09778faf940a55d8bb62ac5256, type: 3}
+    volume: 0.8
+    pitchRandom: 0.04
+    near: 6
+    far: 50
+    seconds: 0
+    stream: 0
+  - name: BlindLargeAttack
+    sound: 12
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: c79eb5db9544a924fb201adb6f17f786, type: 3}
+    volume: 0.95
+    pitchRandom: 0.04
+    near: 4
+    far: 35
+    seconds: 0
+    stream: 0
+  - name: EyedLargeStep
+    sound: 20
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: cce08e72d9c59e143a6654559cfbd017, type: 3}
+    - {fileID: 8300000, guid: 249a6975255cfce48ba1465143bcc56b, type: 3}
+    volume: 0.55
+    pitchRandom: 0.08
+    near: 3
+    far: 24
+    seconds: 0.7
+    stream: 0
+  - name: EyedLargeAlert
+    sound: 21
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 7c5a6201d784add42a4c55f0c9c77879, type: 3}
+    - {fileID: 8300000, guid: 069a6d1d9443e844396c058cb0805e6d, type: 3}
+    volume: 0.8
+    pitchRandom: 0.05
+    near: 5
+    far: 45
+    seconds: 0
+    stream: 0
+  - name: EyedLargeAttack
+    sound: 22
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: f1cd8aa8e8224374da246ae78a9634b6, type: 3}
+    volume: 0.9
+    pitchRandom: 0.05
+    near: 3
+    far: 30
+    seconds: 0
+    stream: 0
+  - name: FrogBreath
+    sound: 30
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: ce997cb1a0a3d8643a912703b6bd5200, type: 3}
+    volume: 0.12
+    pitchRandom: 0
+    near: 1.5
+    far: 9
+    seconds: 0
+    stream: 0
+  - name: FrogWarn
+    sound: 31
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 185c26aa28597a041a4e5fedb45f1cf0, type: 3}
+    volume: 0.95
+    pitchRandom: 0.02
+    near: 5
+    far: 30
+    seconds: 0.8
+    stream: 0
+  - name: FrogAttack
+    sound: 32
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: eaa6ecee09c446645852666d8d7a1a07, type: 3}
+    volume: 0.8
+    pitchRandom: 0.06
+    near: 3
+    far: 25
+    seconds: 0
+    stream: 0
+  - name: MonsterStunned
+    sound: 40
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: cd02b90285a09534b8903aaa010f76c5, type: 3}
+    volume: 0.35
+    pitchRandom: 0
+    near: 2
+    far: 18
+    seconds: 0
+    stream: 0
+  - name: Footstep
+    sound: 50
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: efb30c21aefc2854baf237a8d235f448, type: 3}
+    volume: 0.35
+    pitchRandom: 0.12
+    near: 1.5
+    far: 18
+    seconds: 0
+    stream: 0
+  - name: Jump
+    sound: 51
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: ece63ddbb9937434a9e0ee95b1296312, type: 3}
+    volume: 0.25
+    pitchRandom: 0.06
+    near: 1.5
+    far: 10
+    seconds: 0
+    stream: 0
+  - name: Landing
+    sound: 52
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 051395e7bf1f1a741be299a2bf129ef2, type: 3}
+    volume: 0.45
+    pitchRandom: 0.08
+    near: 1.5
+    far: 16
+    seconds: 0
+    stream: 0
+  - name: StunGun
+    sound: 53
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 8c84eb73ef58d9547a80fc4e063eac0d, type: 3}
+    - {fileID: 8300000, guid: 8bbb1d3e6c9fd7f4eac0fc2ef6007eeb, type: 3}
+    volume: 0.7
+    pitchRandom: 0.04
+    near: 3
+    far: 45
+    seconds: 0
+    stream: 0
+  - name: Scanner
+    sound: 54
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 52c63059411af324aa3184a6ae6d0eb5, type: 3}
+    volume: 0.45
+    pitchRandom: 0
+    near: 2
+    far: 20
+    seconds: 0
+    stream: 0
+  - name: BatteryCharge
+    sound: 55
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 2794d998348483343b0ad174ea482cef, type: 3}
+    volume: 0.4
+    pitchRandom: 0
+    near: 2
+    far: 10
+    seconds: 0
+    stream: 0
+  - name: CrateOpen
+    sound: 56
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 3d40bd17725455c429e9f63b6f459676, type: 3}
+    volume: 0.5
+    pitchRandom: 0.06
+    near: 2
+    far: 14
+    seconds: 0
+    stream: 0
+  - name: Ambience5F
+    sound: 70
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: f33585ff38d02d74eb9060f895365eb8, type: 3}
+    - {fileID: 8300000, guid: 192aafaa5fbab52409559292b51a57b0, type: 3}
+    volume: 0.4
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: Ambience4F
+    sound: 71
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 8a488197a83d619439946d104395ba72, type: 3}
+    volume: 0.18
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: Ambience3F
+    sound: 72
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: b823e8821d6a62e4482e2b5244477d37, type: 3}
+    volume: 0.42
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: Ambience2F
+    sound: 73
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: a0d28bd9fcd215f4989536c3a79642e1, type: 3}
+    volume: 0.35
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: Ambience1F
+    sound: 74
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 59c567b527e492646b8486c49933a194, type: 3}
+    - {fileID: 8300000, guid: f7b3b7a0a8c5b5444b7e3b9f49e2ffb8, type: 3}
+    volume: 0.3
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: DistantCry
+    sound: 75
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 4971cce9f9071cb41908dc3b64a92db8, type: 3}
+    - {fileID: 8300000, guid: ef10af27132ca414e8f77817a89048b7, type: 3}
+    - {fileID: 8300000, guid: f371c69dc46034b4eb5077c2baf08f6c, type: 3}
+    volume: 0.55
+    pitchRandom: 0.05
+    near: 12
+    far: 60
+    seconds: 0
+    stream: 0
+  - name: Generator
+    sound: 76
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 31580d5ddf9ea3b4c8075899d3fbff36, type: 3}
+    volume: 0.45
+    pitchRandom: 0
+    near: 3
+    far: 22
+    seconds: 0
+    stream: 0
+  - name: TeammateDown
+    sound: 90
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 1529b64075ddcc64eaad272dce8de61e, type: 3}
+    volume: 0.75
+    pitchRandom: 0
+    near: 5
+    far: 60
+    seconds: 0
+    stream: 0
+  - name: PulledFromCabinet
+    sound: 91
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 0e5d702e5d4a3504b9cc32028281406a, type: 3}
+    volume: 0.95
+    pitchRandom: 0
+    near: 3
+    far: 25
+    seconds: 0
+    stream: 0
+  - name: PowerOn
+    sound: 92
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 15b013aaf7206b548afcb1f68f9aa4f3, type: 3}
+    volume: 0.6
+    pitchRandom: 0
+    near: 3
+    far: 30
+    seconds: 0
+    stream: 0
+  - name: PowerDown
+    sound: 93
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: e076255af9938914c9e2b27cf6b28f22, type: 3}
+    volume: 0.7
+    pitchRandom: 0
+    near: 4
+    far: 35
+    seconds: 0
+    stream: 0
+  - name: HangarDoor
+    sound: 94
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 51313451e52ccb344a9787e9f32e60a5, type: 3}
+    volume: 0.7
+    pitchRandom: 0
+    near: 10
+    far: 90
+    seconds: 0
+    stream: 0
+  - name: MusicEscape
+    sound: 100
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 6932371eab991f344b481e4647e23a1c, type: 3}
+    volume: 0.45
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: MusicVictory
+    sound: 101
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 8e4b88ab7ce06074aa37bd65ec1be2e7, type: 3}
+    volume: 0.55
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1
+  - name: MusicDefeat
+    sound: 102
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: 40109f24c9700a648bc66bd377091c5c, type: 3}
+    volume: 0.55
+    pitchRandom: 0
+    near: 2
+    far: 25
+    seconds: 0
+    stream: 1

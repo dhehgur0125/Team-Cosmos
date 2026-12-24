@@ -51,6 +51,13 @@ namespace VoidLast.Player
         /// <summary>몬스터가 문을 열 때 서는 곳 (몸 반지름만큼 더 떨어져서)</summary>
         public Vector3 MonsterPoint(float radius) => transform.TransformPoint(new Vector3(0f, 0f, 1.0f + radius));
 
+        /// <summary>발 위치가 캐비닛 안(문 뒤)인지. 닫힌 문 앞에 붙어 선 것은 아님</summary>
+        public bool IsInside(Vector3 feet)
+        {
+            Vector3 p = transform.InverseTransformPoint(feet);
+            return Mathf.Abs(p.x) < 0.5f && p.z > -0.5f && p.z < 0.45f && p.y > -0.3f && p.y < 1.8f;
+        }
+
         /// <summary>지금 숨어 있는 대원 (없으면 null)</summary>
         public FpsHiding Occupant => FpsHiding.OccupantOf(id);
 

@@ -520,6 +520,8 @@ namespace VoidLast.Monster
 
         void PlayWarn()
         {
+            // 소리 목록(GameSounds)의 경고음. 꺼 두거나 비어 있으면 예전 임시 울음소리
+            if (warnClip == null && GameSounds.Has(GameSound.FrogWarn)) { GameSounds.PlayAt(GameSound.FrogWarn, transform.position, warnVolume, transform); return; }
             var clip = warnClip != null ? warnClip : DefaultWarnClip();
             GameAudio.PlayAt(clip, transform.position, warnVolume);
         }

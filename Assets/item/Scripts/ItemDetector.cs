@@ -354,6 +354,7 @@ private void Update()
         scannerUses = ScannerUsesRemaining - 1;
         // 2026-12-08: 화면에는 파동만 (물건 빛남·이름표·화살표·몬스터 표시 없음), 찾은 정보는 TAB 지도에만
         Scan(GameBalance.Current.scanCooldown, 50f, false);
+        PlayerSounds.Scan(gameObject);
         FloorMapView.ReportScan(this);   // 지도를 열지 않아도 스캔한 대원 자신의 지도에 올린다
         return true;
     }

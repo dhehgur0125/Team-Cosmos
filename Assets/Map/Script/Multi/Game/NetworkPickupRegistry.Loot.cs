@@ -37,5 +37,5 @@ public sealed partial class NetworkPickupRegistry
         searchedContainers.Add(id);ContainerSearchedRpc(id);
     }
     [Rpc(SendTo.ClientsAndHost)]
-    void ContainerSearchedRpc(string id) { foreach(var box in Containers)if(box.containerId==id)box.searched=true; }
+    void ContainerSearchedRpc(string id) { foreach(var box in Containers)if(box.containerId==id) { if(!box.searched)GameSounds.PlayAt(GameSound.CrateOpen,box.transform.position);box.searched=true; } }
 }

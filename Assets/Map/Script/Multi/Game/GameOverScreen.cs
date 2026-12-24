@@ -87,7 +87,7 @@ public sealed class GameOverScreen : MonoBehaviour
                     if (SceneManager.GetActiveScene().name == lobbySceneName)
                     {
                         if (_lobbySince < 0f) _lobbySince = Time.unscaledTime;
-                        if (Time.unscaledTime - _lobbySince > 0.8f) SetStep(Step.FadingOut);   // 대기방 화면이 그려질 시간
+                        if (Time.unscaledTime - _lobbySince > 0.8f) { SetStep(Step.FadingOut); GameSounds.StopMusic(fadeOutSeconds + 2f); }   // 대기방 화면이 그려질 시간
                     }
                     else if (StepAge > 25f) Fallback();   // 방장이 끝내 이동시키지 못함
                 }
@@ -155,6 +155,7 @@ public sealed class GameOverScreen : MonoBehaviour
         _group.alpha = 0f;
         _status.text = "";
         SetStep(Step.FadingIn);
+        GameSounds.PlayMusic(_escape ? GameSound.MusicVictory : GameSound.MusicDefeat, 1.5f);
         Debug.Log(_escape ? "[GameOver] 탈출 성공" : "[GameOver] 모든 대원이 사망 → 게임 오버");
         PlayLog.EndFloor(_escape ? "탈출" : "전멸");
         PlayLog.NewGame();

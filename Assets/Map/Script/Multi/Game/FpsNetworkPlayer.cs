@@ -390,6 +390,12 @@ public sealed partial class FpsNetworkPlayer : NetworkBehaviour
         if (!IsOwner && _equipment != null) _equipment.RaiseNetworkMelee();
     }
 
+    /// <summary>스캐너 소리를 다른 대원 화면에서도 낸다 (PlayerSounds.Scan)</summary>
+    public void SendScanSound() => ScanSoundRpc();
+
+    [Rpc(SendTo.NotMe)]
+    void ScanSoundRpc() { if (!IsOwner) PlayerSounds.Scan(gameObject); }
+
     // ------------------------------------------------------------------ 탐지기 스캔 소리 → 서버 몬스터
     void OnLocalScan(Vector3 origin, float radius, float waveSpeed) => ScanRpc(origin, radius, waveSpeed);
 

@@ -33,6 +33,7 @@ namespace VoidLast.Player
             // 죽으면 1.5초 뒤 몸 숨기기 (고치가 있으니 시체는 남기지 않음, 2026-12-07)
             if (GetComponent<FpsDeadBody>() == null && GetComponent<FpsInventory>() != null) gameObject.AddComponent<FpsDeadBody>();
             if (GetComponent<FpsBatteryCharge>() == null && GetComponent<FpsInventory>() != null) gameObject.AddComponent<FpsBatteryCharge>();
+            if (GetComponent<PlayerSounds>() == null && GetComponent<FpsMotor>() != null) gameObject.AddComponent<PlayerSounds>();
         }
         void Start() { if (IsDead) HandleDeath(); }
         public void TakeDamage(float amount)

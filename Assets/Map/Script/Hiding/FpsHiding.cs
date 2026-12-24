@@ -5,6 +5,7 @@
      (StairSafeZone.Contains(FpsHealth)가 IsConcealed를 함께 본다. 모든 몬스터 AI가 그 판정을 쓴다)
    - 눈 있는 몬스터가 들어가는 모습을 봤으면(들어가기 시작할 때·다 들어갔을 때) 그 캐비닛을 열러 온다.
    - (2026-12-07 삭제) 눈 없는 몬스터가 문 소리를 듣고 열러 오던 규칙은 없앴다. 캐비닛 문 소리도 없음.
+   - 나올 때는 문 앞에서 몬스터·벽과 겹치지 않는 빈자리로 나온다(ExitSpot). 몬스터에 밀려 캐비닛 안에 끼면 저절로 다시 꺼낸다(TickStuck, 2026-12-24).
    - 끌려 나오면 그 몬스터의 피해만큼 입고, 몬스터는 2~3초 멈춘다(그 틈에 도망).
    - 숨어 있는 동안 임무 방을 지키는 것으로 치지 않는다(F2·F3·F4 MissionDirector).
    판정(누가 어느 칸에 들어갔나, 몬스터 반응)은 방장(혼자 시험이면 자기 PC)이 하고, 번호는 FpsNetworkPlayer._hideCabinet로 모두에게 간다.
@@ -48,7 +49,8 @@ namespace VoidLast.Player
         enum Anim { None, Entering, Hidden, Exiting }
         Anim anim;
         float animStart, animLength, yawFrom, pitchFrom;
-        Vector3 animFrom;
+        Vector3 animFrom, exitPoint;
+        float stuckSince = -1f;
         HideCabinet animCabinet;
         bool bodyHidden;
         readonly List<Renderer> hiddenRenderers = new List<Renderer>();
@@ -233,7 +235,7 @@ namespace VoidLast.Player
 
         // ------------------------------------------------------------------ 내 대원 (움직임·시점·안내)
 
-        /// <summary>방장이 알려 줌: 몬스터가 캐비닛을 열어 끌려 나왔다</summary>
+        /// <summary>방장이 알려 줌: 몬스터가 캐비닛을 열어 끌려 나왔다 (소리 때문에 모든 화면에서 불린다)</summary>
         public void OnPulledOut(Vector3 monsterPosition)
         {
             pulledAt = Time.time;
@@ -241,7 +243,10 @@ namespace VoidLast.Player
             {
                 HideCabinetHud.Toast("몬스터가 캐비닛 문을 열었다!");
                 Debug.Log("[Hide] 끌려 나옴 알림 받음 (몬스터 위치 " + monsterPosition.ToString("F1") + ")");
+                GameSounds.Play2D(GameSound.PulledFromCabinet);
             }
+            else GameSounds.PlayAt(GameSound.PulledFromCabinet, transform.position);   // 가까이 있는 동료도 듣는다
+            VoidLast.Monster.MonsterSounds.Nearest(monsterPosition)?.PlayAttack();
         }
 
         void OnMyCabinetChanged(int before, int now)
@@ -260,6 +265,8 @@ namespace VoidLast.Player
             if (cabinet == null) { if (kind == Anim.Exiting) ReleaseLocal(); return; }
             anim = kind; animCabinet = cabinet; animStart = Time.time; animLength = length;
             animFrom = transform.position;
+            if (kind == Anim.Exiting) exitPoint = ExitSpot(cabinet);
+            stuckSince = -1f;
             yawFrom = transform.eulerAngles.y;
             pitchFrom = look != null ? look.Pitch : 0f;
             FpsInput.HideLock = true;
@@ -281,6 +288,9 @@ namespace VoidLast.Player
 
         void TickIdle()
         {
+            // 방장은 숨어 있다고 보는데 내 화면만 풀려 있으면 다시 안으로 (안 그러면 F가 듣지 않는다)
+            if (InCabinet && health != null && !health.IsDead) { Begin(Anim.Entering, HideCabinet.Find(Cabinet), 0.3f); if (anim != Anim.None) return; }
+            if (TickStuck()) return;
             var target = AimedCabinet();
             if (target == null) { HideCabinetHud.Prompt(""); return; }
             var occupant = target.Occupant;
@@ -295,6 +305,7 @@ namespace VoidLast.Player
 
         void TickHidden()
         {
+            if (!InCabinet) { Begin(Anim.Exiting, animCabinet, PulledSeconds); return; }   // 방장은 이미 나온 것으로 본다
             HideCabinetHud.Prompt("[" + GameKeys.Label(GameAction.Interact) + "] 나가기", true);
             // 몸이 밀려 나가지 않게 (중력·밀림)
             if (animCabinet != null && (transform.position - animCabinet.InsidePoint).sqrMagnitude > 0.3f * 0.3f) Teleport(animCabinet.InsidePoint);
@@ -313,7 +324,7 @@ namespace VoidLast.Player
             float t = Mathf.Clamp01((Time.time - animStart) / Mathf.Max(0.05f, animLength));
             // 문이 열리는 동안 조금 기다렸다가 문턱을 지나 들어간다(나온다)
             float u = Smooth(Mathf.InverseLerp(0.15f, 0.8f, t));
-            Vector3 start = entering ? animFrom : c.InsidePoint, mid = c.DoorwayPoint, end = entering ? c.InsidePoint : c.OutsidePoint;
+            Vector3 start = entering ? animFrom : c.InsidePoint, mid = c.DoorwayPoint, end = entering ? c.InsidePoint : exitPoint;
             if (!entering) start = animFrom;
             Teleport(u < 0.5f ? Vector3.Lerp(start, mid, u * 2f) : Vector3.Lerp(mid, end, (u - 0.5f) * 2f));
             if (entering && look != null)
@@ -328,7 +339,74 @@ namespace VoidLast.Player
                 anim = Anim.Hidden;
                 look?.SetLimit(c.Yaw, 35f, -22f, 14f);
             }
-            else ReleaseLocal();
+            else
+            {
+                if (!IsFree(exitPoint)) Teleport(ExitSpot(c));   // 나오는 사이 몬스터가 그 자리로 온 경우
+                ReleaseLocal();
+            }
+        }
+
+        /// <summary>숨은 상태가 아닌데 몸이 캐비닛 안에 있으면(몬스터에 밀려 들어감) 문을 열고 빈자리로 꺼낸다</summary>
+        bool TickStuck()
+        {
+            if (health == null || health.IsDead) { stuckSince = -1f; return false; }
+            HideCabinet inside = null;
+            foreach (var c in HideCabinet.All)
+                if (c != null && c.IsInside(transform.position)) { inside = c; break; }
+            if (inside == null) { stuckSince = -1f; return false; }
+            if (stuckSince < 0f) stuckSince = Time.time;
+            if (Time.time - stuckSince < 0.25f) return false;
+            Debug.Log("[Hide] 캐비닛 " + inside.id + " 안에 끼어 다시 꺼냄");
+            inside.OpenFor(PulledSeconds);
+            Begin(Anim.Exiting, inside, PulledSeconds);
+            return true;
+        }
+
+        // 나올 자리 후보 (캐비닛 기준 옆, 앞). 문 바로 앞이 먼저, 막혀 있으면 몬스터 옆 → 더 먼 곳
+        static readonly Vector2[] exitSpots =
+        {
+            new Vector2(0f, 0.9f), new Vector2(1.05f, 0.9f), new Vector2(-1.05f, 0.9f), new Vector2(1.3f, 1.3f), new Vector2(-1.3f, 1.3f),
+            new Vector2(1.7f, 0.9f), new Vector2(-1.7f, 0.9f), new Vector2(2.2f, 1.2f), new Vector2(-2.2f, 1.2f), new Vector2(1.8f, 2f), new Vector2(-1.8f, 2f),
+            new Vector2(0f, 2.6f), new Vector2(0f, 3.4f), new Vector2(2.8f, 1f), new Vector2(-2.8f, 1f), new Vector2(1.2f, 3.4f), new Vector2(-1.2f, 3.4f),
+        };
+        static readonly Collider[] overlapBuffer = new Collider[32];
+        static readonly RaycastHit[] lineBuffer = new RaycastHit[32];
+
+        Vector3 ExitSpot(HideCabinet c)
+        {
+            Vector3 chest = c.DoorwayPoint + Vector3.up;
+            foreach (var s in exitSpots)
+            {
+                Vector3 p = c.transform.TransformPoint(new Vector3(s.x, 0.02f, s.y));
+                if (IsFree(p) && HasFloor(p) && NoWallBetween(chest, p + Vector3.up, c)) return p;
+            }
+            return c.OutsidePoint;
+        }
+
+        /// <summary>내 몸이 그 자리에 섰을 때 몬스터·벽·소품·다른 대원과 겹치지 않는지</summary>
+        bool IsFree(Vector3 feet)
+        {
+            float r = controller != null ? controller.radius : 0.35f, h = controller != null ? Mathf.Max(controller.height, r * 2f + 0.2f) : 1.8f;
+            int n = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * (r + 0.12f), feet + Vector3.up * (h - r), r, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (!overlapBuffer[i].transform.IsChildOf(transform)) return false;
+            return true;
+        }
+
+        static bool HasFloor(Vector3 feet) => Physics.Raycast(feet + Vector3.up * 0.5f, Vector3.down, 0.8f, ~0, QueryTriggerInteraction.Ignore);
+
+        /// <summary>문에서 그 자리까지 벽·소품이 없는지 (몬스터·대원·이 캐비닛은 빼고 봄)</summary>
+        static bool NoWallBetween(Vector3 from, Vector3 to, HideCabinet c)
+        {
+            Vector3 d = to - from;
+            int n = Physics.RaycastNonAlloc(from, d.normalized, lineBuffer, d.magnitude, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var hit = lineBuffer[i].collider;
+                if (HideCabinet.From(hit) == c || hit.GetComponentInParent<MonsterHealth>() != null || hit.GetComponentInParent<FpsHealth>() != null) continue;
+                return false;
+            }
+            return true;
         }
 
         HideCabinet AimedCabinet()

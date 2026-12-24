@@ -1036,7 +1036,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         {
             int newly = s.servers & ~_shown.servers;
             for (int i = 0; i < ServerCount; i++)
-                if ((newly & (1 << i)) != 0 && servers[i] != null) PlayAt(servers[i].transform.position, _clankClip);
+                if ((newly & (1 << i)) != 0 && servers[i] != null) { PlayAt(servers[i].transform.position, _clankClip); GameSounds.PlayAt(GameSound.PowerOn, servers[i].transform.position); }
             if (AllOn(s, mask) && !AllOn(_shown, mask))
             {
                 _hud.Toast("서버 재시작 완료 · <b>보안실</b> 문이 열리고 감시 화면이 켜졌습니다 · <b>함교 문 레버 두 개</b>를 동시에 당기십시오");
@@ -1066,7 +1066,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         {
             _hud.Toast("<color=#FCA5A5>차단기가 내려갔습니다! 전송 멈춤</color> · " + (FloorMission.LivingPlayers() <= 1 ? "<b>" + BreakerPlace(s.breaker - 1) + "</b>" : "보안실 감시 화면에서 위치 확인") + " · " + s.breakerClock + "초 안에 올리십시오");
             int i = s.breaker - 1;
-            if (i < BreakerCount && breakers[i] != null) PlayAt(breakers[i].transform.position, _sparkClip, 0.9f);
+            if (i < BreakerCount && breakers[i] != null) { PlayAt(breakers[i].transform.position, _sparkClip, 0.9f); GameSounds.PlayAt(GameSound.PowerDown, breakers[i].transform.position); }
         }
         if (s.penalties > _shown.penalties)
             _hud.Toast("<color=#FCA5A5>차단기 복구 실패 · 예비 회로로 전환 · 진행률 −" + Mathf.RoundToInt(breakerPenalty * 100) + "%</color>");

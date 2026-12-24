@@ -185,6 +185,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         var s = State;
         ApplyVisuals(s, false);
         AnnounceChanges(s);
+        GeneratorHum(s);
         LocalInteraction(s);
         UpdateHud(s);
     }
@@ -502,6 +503,15 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         return inventory != null && inventory.HasItem(kind);
     }
 
+    GameSoundLoop _hum;
+    /// <summary>발전기가 돌아가는 동안 웅웅거리는 소리 (고장 나면 멈춤)</summary>
+    void GeneratorHum(MissionState s)
+    {
+        bool on = s.generator != 0 && !s.genBroken;
+        if (on && _hum == null && generator != null) { _hum = GameSounds.Loop(GameSound.Generator, generator.transform); _hum.FadeSeconds = 2.5f; }
+        if (_hum != null) _hum.On = on;
+    }
+
     void AnnounceChanges(MissionState s)
     {
         if (_hud == null) return;
@@ -512,6 +522,8 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             _hud.Toast("냉각 밸브 열림  " + Count(s.valves) + " / " + (valves != null ? valves.Length : 0));
             if (valves != null) for (int i = 0; i < valves.Length; i++) if (((s.valves ^ _shown.valves) & (1 << i)) != 0) PlayAt(valves[i], _clankClip);
         }
+        if (_shown.generator == 0 && s.generator == 1 && generator != null) GameSounds.PlayAt(GameSound.PowerOn, generator.transform.position);
+        if (!_shown.genBroken && s.genBroken && generator != null) GameSounds.PlayAt(GameSound.PowerDown, generator.transform.position);
         if (_shown.generator == 0 && s.generator == 1) _hud.Toast("발전기 가동 · <color=#FCA5A5>소음이 퍼집니다!</color> 방을 비워도 계속 돌아갑니다 · 고장 나면 공구로 고치십시오");
         if (!_shown.genBroken && s.genBroken) { _hud.Toast("<color=#FCA5A5>발전기 고장!</color> 공구를 가진 대원이 발전기를 고칠 때까지 멈춥니다"); PlayAt(generator, _alarmClip); }
         if (_shown.genBroken && !s.genBroken && s.generator == 1) { _hud.Toast("발전기 수리 완료 · 가동을 이어 갑니다"); PlayAt(generator, _clankClip); }

@@ -280,6 +280,8 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         AdaptiveChaseDirector.EscapeRush = Running(s);
         StairSafeZone.ExtraSafe = s.hatchOpen && !Ended(s) ? boardZone : (Bounds?)null;
         AnnounceChanges(s);
+        if (Running(s)) { if (!GameOverScreen.IsShowing && !_endingShown) GameSounds.PlayMusic(GameSound.MusicEscape, 4f); }
+        else GameSounds.StopMusic(GameSound.MusicEscape, 1.5f);
         Sirens();
         LocalInteraction(s);
         UpdateHud(s);
@@ -796,6 +798,8 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             }
             if (s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
         }
+        if (!_shown.hangarOpen && s.hangarOpen && hangarDoors != null && hangarDoors.Length > 0 && hangarDoors[0] != null)
+            GameSounds.PlayAt(GameSound.HangarDoor, hangarDoors[0].closedPos);
         if (Running(s))
         {
             if (_shown.bulkhead == 0 && s.bulkhead != 0 && bulkheadDoors != null)

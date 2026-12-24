@@ -69,7 +69,7 @@ namespace VoidLast.Player
                 LootFeedback.Show(FarmingItems.HudLabel(reward.Item) + " 획득");
             }
             else LootFeedback.Show(searched ? "이미 수색한 빈 상자입니다." : "상자가 비어 있습니다.");
-            if (!searched) { searched = true; Searched?.Invoke(this); }
+            if (!searched) { searched = true; GameSounds.PlayAt(GameSound.CrateOpen, transform.position); Searched?.Invoke(this); }
             return true;
         }
     }
