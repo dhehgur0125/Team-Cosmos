@@ -6318,7 +6318,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   floor: 3
   nextSceneName: Stage2_Ship_2f
-  descentSides: B
+  descentSides: AB
   font: {fileID: 11400000, guid: df85765197922b6488702f4706bc6b6a, type: 2}
   leaveFadeSeconds: 0.5
   arriveFadeSeconds: 0.8
@@ -21616,6 +21616,7 @@ Transform:
   - {fileID: 686349781}
   - {fileID: 1952499193}
   - {fileID: 1125167514}
+  - {fileID: 156596068}
   m_Father: {fileID: 596118276}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &148988434
@@ -22222,6 +22223,103 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1081537108}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &156596067
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 156596068}
+  - component: {fileID: 156596069}
+  m_Layer: 0
+  m_Name: Stair A Exit Light
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &156596068
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 156596067}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -41.2, y: 19.3, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 148653508}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!108 &156596069
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 156596067}
+  m_Enabled: 0
+  serializedVersion: 13
+  m_Type: 2
+  m_Color: {r: 1, g: 0.62, b: 0.12, a: 1}
+  m_Intensity: 2.5
+  m_Range: 7
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize2D: {x: 0.5, y: 0.5}
+  m_Shadows:
+    m_Type: 0
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShapeRadius: 0.025
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
 --- !u!1 &156967332
 GameObject:
   m_ObjectHideFlags: 0
@@ -30114,6 +30212,7 @@ MonoBehaviour:
     m_Center: {x: -1, y: 18.2, z: -50}
     m_Extent: {x: 9.5, y: 2.5, z: 7.5}
   exitLights:
+  - {fileID: 156596069}
   - {fileID: 847993997}
   serverWindowSeconds: 40
   serverNoiseRadius: 20
@@ -30124,6 +30223,7 @@ MonoBehaviour:
   downloadNoiseRadius: 100
   breakerTrips: 3
   breakerRestoreSeconds: 25
+  breakerSoloRestoreSeconds: 60
   breakerPenalty: 0.2
   sparkNoiseRadius: 20
   transmitHoldSeconds: 3

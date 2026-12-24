@@ -104,15 +104,10 @@ namespace VoidLast.MapTools
             var uplink = Wrap(root, "Hangar Uplink Console", "P_Technic_Console_01", 24.9f, 31.7f, new Vector3(24f, Floor, 22f), lamp,
                 MissionInteractable.Kind.HangarUplink, "항로 데이터 전송 · 1층 격납고 잠금 해제", 3f, 0);
 
-            // 7) B 계단 입구 안내등 (임무를 끝내면 켜짐). 3층은 B 계단으로만 내려간다
-            var exitGo = new GameObject("Stair B Exit Light");
-            exitGo.transform.SetParent(root, false);
-            exitGo.transform.position = new Vector3(41.2f, Floor + 3.3f, 0f);
-            var exitLight = exitGo.AddComponent<Light>();
-            exitLight.type = LightType.Point; exitLight.range = 7f; exitLight.intensity = 2.5f; exitLight.color = new Color(1f, 0.62f, 0.12f);
-            exitLight.shadows = LightShadows.None; exitLight.enabled = false;
+            // 7) 계단 입구 안내등 (임무를 끝내면 켜짐). 3층은 A·B 어느 쪽이든 내려간다 (2026-12-24)
+            var exitLights = new[] { ExitLight(root, 'A', Floor), ExitLight(root, 'B', Floor) };
             var floorTransition = Object.FindFirstObjectByType<FloorTransition>(FindObjectsInactive.Include);
-            if (floorTransition != null) { floorTransition.descentSides = "B"; EditorUtility.SetDirty(floorTransition); }
+            if (floorTransition != null) { floorTransition.descentSides = "AB"; EditorUtility.SetDirty(floorTransition); }
 
             // 8) 진행자 (모든 대원 공통 진행 상태)
             var dirGo = new GameObject("F3 Mission Director");
@@ -121,7 +116,7 @@ namespace VoidLast.MapTools
             var dir = dirGo.AddComponent<F3MissionDirector>();
             dir.servers = servers; dir.bridgeStatus = status; dir.routeDownload = download; dir.monsterMonitor = monitor; dir.hangarUplink = uplink;
             dir.securityDoors = securityDoors; dir.bridgeDoors = bridgeDoors;
-            dir.exitLights = new[] { exitLight };
+            dir.exitLights = exitLights;
             dir.securityRoom = new Bounds(new Vector3(-35f, Floor + 2.2f, 28f), new Vector3(16f, 5f, 20f));   // x -43~-27, z 18~38
             dir.bridgeRoom = new Bounds(new Vector3(-6f, Floor + 2.2f, 29f), new Vector3(24f, 5f, 18f));       // x -18~6, z 20~38
             dir.dataRoom = new Bounds(new Vector3(-1f, Floor + 2.2f, -50f), new Vector3(19f, 5f, 15f));        // x -11~9, z -58~-42 (문턱 제외)
@@ -406,6 +401,20 @@ namespace VoidLast.MapTools
         }
 
         /// <summary>임무 물건을 놓는다. onTop이면 그 지점에 있는 소품(책상·상자) 위에, 아니면 바닥에</summary>
+        /// <summary>계단 문 앞 안내등 (임무를 끝내면 임무 진행자가 켠다). 이미 있으면 그대로 쓴다</summary>
+        internal static Light ExitLight(Transform parent, char side, float floorY)
+        {
+            string name = "Stair " + side + " Exit Light";
+            var old = parent.Find(name);
+            if (old != null) return old.GetComponent<Light>();
+            var light = new GameObject(name).AddComponent<Light>();
+            light.transform.SetParent(parent, false);
+            light.transform.position = new Vector3(side == 'A' ? -41.2f : 41.2f, floorY + 3.3f, 0f);
+            light.type = LightType.Point; light.range = 7f; light.intensity = 2.5f; light.color = new Color(1f, 0.62f, 0.12f);
+            light.shadows = LightShadows.None; light.enabled = false;
+            return light;
+        }
+
         internal static FpsWorldPickup Item(Transform parent, FarmingItemKind kind, string name, Vector3 at, bool onTop)
         {
             var prefab = F2MissionItemAssets.Load(kind);

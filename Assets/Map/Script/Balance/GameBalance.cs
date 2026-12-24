@@ -160,6 +160,7 @@ public sealed class GameBalance : ScriptableObject
     [Min(0.1f)] public float voiceReportInterval = 0.5f;
 
     [Header("버티기 임무 소음 (2~4층. 1층 점화 소음은 그대로)")]
+    // 2026-12-24부터 안 씀: 4층 발전기도 방을 비워도 돌아간다 (HoldoutGrace도 같이 안 씀)
     [Min(0)] public float holdoutEmptyGraceSeconds = 10;
     [Min(5)] public float holdoutNoiseRadius = 30;
     [Min(3)] public float holdoutNoiseInterval = 35;

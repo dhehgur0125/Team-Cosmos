@@ -85,15 +85,10 @@ namespace VoidLast.MapTools
                     MissionInteractable.Kind.PowerSwitch, "전력 스위치 올리기", 2f, 1),
             };
 
-            // 6) A 계단 입구 안내등 (임무를 끝내면 켜짐). 4층은 A 계단으로만 내려간다
-            var exitGo = new GameObject("Stair A Exit Light");
-            exitGo.transform.SetParent(root, false);
-            exitGo.transform.position = new Vector3(-41.2f, Floor + 3.3f, 0f);
-            var exitLight = exitGo.AddComponent<Light>();
-            exitLight.type = LightType.Point; exitLight.range = 7f; exitLight.intensity = 2.5f; exitLight.color = new Color(1f, 0.62f, 0.12f);
-            exitLight.shadows = LightShadows.None; exitLight.enabled = false;
+            // 6) A 계단 입구 안내등 (임무를 끝내면 켜짐). 4층은 A·B 어느 쪽이든 내려간다 (2026-12-24)
+            var exitLights = new[] { F3MissionSetup.ExitLight(root, 'A', Floor), F3MissionSetup.ExitLight(root, 'B', Floor) };
             var floorTransition = Object.FindFirstObjectByType<FloorTransition>(FindObjectsInactive.Include);
-            if (floorTransition != null) { floorTransition.descentSides = "A"; EditorUtility.SetDirty(floorTransition); }
+            if (floorTransition != null) { floorTransition.descentSides = "AB"; EditorUtility.SetDirty(floorTransition); }
 
             // 7) 진행자 (모든 대원 공통 진행 상태)
             var dirGo = new GameObject("F4 Mission Director");
@@ -101,7 +96,7 @@ namespace VoidLast.MapTools
             dirGo.AddComponent<NetworkObject>();
             var dir = dirGo.AddComponent<F4MissionDirector>();
             dir.generator = generator; dir.generatorStart = start; dir.valves = valves; dir.switches = switches;
-            dir.exitLights = new[] { exitLight };
+            dir.exitLights = exitLights;
             dir.generatorRoom = new Bounds(new Vector3(7f, Floor + 2.2f, 5f), new Vector3(27f, 5f, 19f));   // x -7~21, z -5~15 (문턱 제외)
             dir.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(MultiplayerSetup.FontAssetPath);
 

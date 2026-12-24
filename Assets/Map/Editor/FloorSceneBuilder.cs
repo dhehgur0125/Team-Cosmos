@@ -139,13 +139,13 @@ namespace VoidLast.MapTools
             ft.nextSceneName = floor > 1 ? SceneName(floor - 1) : "";
             ft.descentSides = "AB";   // 2층도 A·B 어느 쪽이든 내려감 (2026-12-09 변경)
 
-            // 6b) 3층 임무·몬스터 (원본 씬에는 없고 3층 씬에만 만든다. B 계단으로만 내려가게 바뀜)
+            // 6b) 3층 임무·몬스터 (원본 씬에는 없고 3층 씬에만 만든다)
             if (floor == 3) log.Add(F3MissionSetup.BuildInOpenScene());
             // 6c) 1층 임무·몬스터·탈출 (1층 씬에만 만든다)
             if (floor == 1) log.Add(F1MissionSetup.BuildInOpenScene());
             // 6c-2) 1층 탈출선 탑승문 안쪽 정리 (메뉴 Floors/Tidy Escape Ship Entrance와 같음, 원본 씬에 이미 있으면 같은 결과)
             if (floor == 1) log.Add(EscapeShipEntranceSetup.TidyOpenScene());
-            // 6d) 4층 임무·몬스터 (4층 씬에만 만든다. A 계단으로만 내려가게 바뀜)
+            // 6d) 4층 임무·몬스터 (4층 씬에만 만든다)
             if (floor == 4) log.Add(F4MissionSetup.BuildInOpenScene());
             // 6e) 상자 모두 열리게 + 파밍 배터리(메뉴 6f와 같은 자리, 6m 안 상자에 넣음) + 층마다 무작위 상자 배터리 1 (메뉴 Items/Make All Crates Openable)
             log.Add(CrateLootSetup.BuildInOpenScene(floor));

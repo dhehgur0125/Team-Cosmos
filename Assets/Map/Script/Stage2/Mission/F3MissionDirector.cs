@@ -19,7 +19,8 @@ using VoidLast.Player;
 ///     전송 중 차단기 6개 중 하나가 3번 내려간다. 내려간 차단기는 보안실 감시 화면 지도에만 보이고, 25초 안에 F 2초로 올리지 못하면 진행률 −20%.
 ///     혼자 살아남았으면 지도를 봐 줄 사람이 없으므로 화면·스캔에 차단기 위치가 바로 나오고 시간도 60초로 늘어난다 (2026-12-24).
 ///  5. 중앙 관제실 콘솔에서 최종 전송: 30초 경보 동안 몬스터가 몰려온다.
-///  6. 경보가 끝나면 B 계단 문이 열리고 모든 몬스터가 쫓아온다. 살아 있는 대원이 모두 B 계단실에 들어가거나,
+///  6. 경보가 끝나면 A·B 계단 문이 모두 열리고 모든 몬스터가 쫓아온다. 첫 대원이 들어간 계단으로 정해지고(exitSide),
+///     살아 있는 대원이 모두 그 계단실에 들어가거나,
 ///     첫 대원이 들어가고 15초가 지나면 문이 쾅 닫히고 2층으로 내려간다 (FloorTransition).
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
 ///
@@ -47,9 +48,10 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         public byte breaker;            // 내려간 차단기 번호 + 1 (0 = 없음)
         public byte breakerClock;       // 복구 남은 초
         public byte penalties;          // 복구 못 해서 진행률이 깎인 횟수
-        public byte transmit;           // 0 대기, 1 경보, 2 탈출(B 문 열림), 3 문 닫힘(이동)
+        public byte transmit;           // 0 대기, 1 경보, 2 탈출(계단 문 열림), 3 문 닫힘(이동)
         public byte clock;              // 경보 남은 초 / 탈출: 문 닫히기까지 남은 초 (0 = 아직 아무도 안 들어감)
         public bool sent;               // 최종 전송 완료
+        public byte exitSide;           // 탈출 계단: 0 아직 안 정해짐, 1 A, 2 B (첫 대원이 들어간 쪽)
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
@@ -69,13 +71,14 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             s.SerializeValue(ref transmit);
             s.SerializeValue(ref clock);
             s.SerializeValue(ref sent);
+            s.SerializeValue(ref exitSide);
         }
 
         public bool Equals(MissionState o) =>
             phase == o.phase && servers == o.servers && serverClock == o.serverClock && levers == o.levers && leverProgress == o.leverProgress &&
             bridgeOpen == o.bridgeOpen && statusChecked == o.statusChecked && download == o.download &&
             Mathf.Approximately(downloadProgress, o.downloadProgress) && downloadPaused == o.downloadPaused &&
-            breaker == o.breaker && breakerClock == o.breakerClock && penalties == o.penalties && transmit == o.transmit && clock == o.clock && sent == o.sent;
+            breaker == o.breaker && breakerClock == o.breakerClock && penalties == o.penalties && transmit == o.transmit && clock == o.clock && sent == o.sent && exitSide == o.exitSide;
     }
 
     /// <summary>감시 화면 지도에 그리는 방 (area = 월드 x, z 범위)</summary>
@@ -110,7 +113,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     public Bounds bridgeRoom = new Bounds(new Vector3(-6f, 18f, 29f), new Vector3(24f, 6f, 18f));
     [Tooltip("항로 데이터 단말이 있는 데이터 보관실 (캐비닛 배치 기준)")]
     public Bounds dataRoom = new Bounds(new Vector3(-1f, 18f, -50f), new Vector3(20f, 6f, 16f));
-    [Tooltip("임무를 끝내면 켜지는 B 계단 입구 안내등")]
+    [Tooltip("임무를 끝내면 켜지는 계단 입구 안내등 (A·B)")]
     public Light[] exitLights;
 
     [Header("규칙 · 서버")]
@@ -145,7 +148,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     [Min(5f)] public float alarmSeconds = 30f;
     [Tooltip("경보 소음 반경(m). 4초마다 콘솔에서 울린다")]
     [Min(5f)] public float alarmNoiseRadius = 60f;
-    [Tooltip("첫 대원이 B 계단실에 들어간 뒤 문이 닫히기까지(초)")]
+    [Tooltip("첫 대원이 계단실에 들어간 뒤 문이 닫히기까지(초)")]
     [Min(3f)] public float escapeWaitSeconds = 15f;
 
     [Header("감시 화면 지도 (메뉴 6c가 맵 배치 파일에서 채운다)")]
@@ -433,17 +436,31 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     {
         if (s.transmit == 3)
         {
-            if (!_leaveCalled && Time.time >= _leaveAt && FloorTransition.Instance != null) _leaveCalled = FloorTransition.Instance.BeginMove('B', false);
+            if (!_leaveCalled && Time.time >= _leaveAt && FloorTransition.Instance != null) _leaveCalled = FloorTransition.Instance.BeginMove(ExitSide(s), false);
             return;
         }
         if (s.transmit != 2) return;
         int alive = 0, inside = 0;
+        // 첫 대원이 들어간 계단으로 정한다. 나머지도 그 계단으로 와야 한다
+        if (s.exitSide == 0)
+            foreach (var p in _players)
+            {
+                char side = Alive(p) ? StairAt(p.transform.position) : '-';
+                if (side == '-' || (FloorTransition.Instance != null && !FloorTransition.Instance.AllowsSide(side))) continue;
+                s.exitSide = side == 'A' ? (byte)1 : (byte)2;
+                break;
+            }
         foreach (var p in _players)
         {
             if (!Alive(p)) continue;
             alive++;
             Vector3 at = p.transform.position;
-            if (at.x > 0f && StairSafeZone.Contains(at)) { inside++; continue; }
+            char side = StairAt(at);
+            if (side != '-')
+            {
+                if (s.exitSide != 0 && side == ExitSide(s)) inside++;
+                continue;   // 어느 계단실이든 안에 있으면 몬스터를 부르지 않는다
+            }
             if (Time.time >= _nextPulse)
             {
                 // 계단 밖에 남은 대원 쪽으로 몬스터를 부른다 (청각형은 소리, 눈 있는 몬스터는 위치)
@@ -461,7 +478,12 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         }
     }
 
-    /// <summary>상태에 맞춰 탈출용 B 문 열기·닫기, 추격 제한 풀기 (모든 화면. 문은 방장 값만 쓰인다)</summary>
+    /// <summary>정해진 탈출 계단 (아직이면 B)</summary>
+    static char ExitSide(MissionState s) => s.exitSide == 1 ? 'A' : 'B';
+    /// <summary>이 위치가 어느 계단실 안인지 (밖이면 '-')</summary>
+    static char StairAt(Vector3 at) => !StairSafeZone.Contains(at) ? '-' : at.x < 0f ? 'A' : 'B';
+
+    /// <summary>상태에 맞춰 탈출용 계단 문 열기·닫기 (계단이 정해지기 전에는 A·B 모두 열어 둠), 추격 제한 풀기 (모든 화면. 문은 방장 값만 쓰인다)</summary>
     void ApplyEscape(MissionState s)
     {
         bool rush = s.phase == (byte)Phase.Exit && s.transmit == 2;
@@ -469,11 +491,17 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (s.transmit >= 2) FloorCarryOver.ChasedArrival = true;
         var doors = StairDoorController.Instance;
         if (!Judges || doors == null) return;
-        int door = doors.FindDoor('B');
-        if (door < 0) return;
-        int bit = 1 << door;
-        doors.forceOpenMask = rush ? bit : 0;
-        doors.forceClosedMask = s.transmit == 3 ? bit : 0;
+        int a = DoorBit(doors, 'A'), b = DoorBit(doors, 'B');
+        int chosen = s.exitSide == 0 ? a | b : s.exitSide == 1 ? a : b;
+        doors.forceOpenMask = rush ? chosen : 0;
+        doors.forceClosedMask = s.transmit == 3 ? chosen : 0;
+    }
+
+    static int DoorBit(StairDoorController doors, char side)
+    {
+        int door = doors.FindDoor(side);
+        bool allowed = FloorTransition.Instance == null || FloorTransition.Instance.AllowsSide(side);
+        return door >= 0 && allowed ? 1 << door : 0;
     }
 
     /// <summary>현재 청각형 몬스터에게 임무 소음을 전달한다.</summary>
@@ -652,7 +680,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case MissionInteractable.Kind.FinalTransmit:
                 if (!allOn) { reason = Need + "콘솔이 꺼져 있습니다</color> · 서버 관리실의 서버를 먼저 켜십시오"; return false; }
                 if (s.transmit == 1) { reason = Need + "최종 전송 중 · 경보 " + s.clock + "초</color> · 버티십시오"; return false; }
-                if (s.sent || !objectives) { reason = "전송 완료 · B 계단으로!"; return false; }
+                if (s.sent || !objectives) { reason = "전송 완료 · 계단으로!"; return false; }
                 if (s.download != 2) { reason = "최종 전송 콘솔 · " + Need + "항로 데이터 전송이 끝나야 쓸 수 있습니다</color>"; return false; }
                 return true;
         }
@@ -991,11 +1019,11 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (clip != null) GameAudio.PlayAt(clip, position, volume);
     }
 
-    Vector3 StairDoorPosition()
+    Vector3 StairDoorPosition(char side)
     {
         var doors = StairDoorController.Instance;
-        int i = doors != null ? doors.FindDoor('B') : -1;
-        return i >= 0 && doors.doors[i].root != null ? doors.doors[i].root.position : new Vector3(42f, 16f, 0f);
+        int i = doors != null ? doors.FindDoor(side) : -1;
+        return i >= 0 && doors.doors[i].root != null ? doors.doors[i].root.position : new Vector3(side == 'A' ? -42f : 42f, 16f, 0f);
     }
 
     void AnnounceChanges(MissionState s)
@@ -1050,12 +1078,12 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             _hud.Banner("최종 전송 중", "경보! 몬스터가 몰려옵니다 · " + alarmSeconds.ToString("0") + "초 버티십시오", MissionHud.Red);
         if (_shown.transmit < 2 && s.transmit == 2)
         {
-            _hud.Banner("B 계단으로!", "전송 완료 · B 계단 문이 열렸습니다 · 뛰십시오!", MissionHud.Amber);
-            PlayAt(StairDoorPosition(), _clankClip);
+            _hud.Banner("계단으로!", "전송 완료 · A·B 계단 문이 열렸습니다 · 한 곳으로 함께 뛰십시오!", MissionHud.Amber);
+            PlayAt(StairDoorPosition('A'), _clankClip); PlayAt(StairDoorPosition('B'), _clankClip);
         }
         if (_shown.transmit == 2 && s.clock > 0 && _shown.clock == 0)
-            _hud.Toast("<color=#FCA5A5>" + escapeWaitSeconds.ToString("0") + "초 뒤 B 계단 문이 닫힙니다!</color>");
-        if (_shown.transmit < 3 && s.transmit == 3) PlayAt(StairDoorPosition(), _clankClip);
+            _hud.Toast("<b>" + ExitSide(s) + " 계단</b>으로 모이십시오 · <color=#FCA5A5>" + escapeWaitSeconds.ToString("0") + "초 뒤 문이 닫힙니다!</color>");
+        if (_shown.transmit < 3 && s.transmit == 3) PlayAt(StairDoorPosition(ExitSide(s)), _clankClip);
         if (_shown.phase != s.phase && s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
         RecordProgress(_shown, s);
         _shown = s;
@@ -1089,7 +1117,7 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             _hud.Line(s.sent, "중앙 관제실 콘솔에서 최종 전송" + (s.transmit == 1 ? "  <color=#FCA5A5>경보 " + s.clock + "초 · 버티십시오</color>" : ""));
         if (allOn && s.phase == (byte)Phase.Objectives) _hud.Raw("<color=#7FA7B8>◇</color> <color=#9FB3C2>보안실 감시 화면에서 몬스터·대원·차단기 위치 확인 가능" + (solo ? "" : " (무전으로 지시)") + "</color>");
         if (s.phase == (byte)Phase.Exit)
-            _hud.Raw("<color=#FCD34D>▶</color> <b>B 계단으로 뛰어 들어가기</b>" + (s.clock > 0 ? "  <color=#FCA5A5>문 닫히기까지 " + s.clock + "초</color>" : "  · 모두 들어가면 문이 닫힙니다"));
+            _hud.Raw("<color=#FCD34D>▶</color> <b>" + (s.exitSide == 0 ? "A 또는 B 계단으로 뛰어 들어가기" : ExitSide(s) + " 계단으로 뛰어 들어가기") + "</b>" + (s.clock > 0 ? "  <color=#FCA5A5>문 닫히기까지 " + s.clock + "초</color>" : "  · 첫 대원이 들어간 계단으로 모두 모여야 합니다"));
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#FCA5A5>■ 임무 실패</color>");
         _hud.EndObjectives();
         _radioShown = RadioStep(s);
@@ -1139,9 +1167,9 @@ public sealed class F3MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case 5: return solo ? "차단기가 내려갔어! " + BreakerPlace(State.breaker - 1) + " 쪽이야. 가서 다시 올려."
                                 : "차단기가 내려갔어! 보안실 화면에 위치가 떠. 어느 방인지 불러 주면 가까운 사람이 갈게.";
             case 6: return "전송이 다시 이어지고 있어. 또 내려갈 수 있으니 방심하지 마.";
-            case 7: return "데이터가 준비됐어. 중앙 관제실 콘솔에서 최종 전송만 하면 돼. 경보가 울릴 테니 B 계단으로 가는 길부터 봐 둬.";
-            case 8: return "경보다! 전송이 끝날 때까지만 버텨. 끝나면 바로 B 계단으로 뛰는 거야.";
-            default: return "전송 끝! B 계단으로 뛰어! 첫 사람이 들어가면 곧 문이 닫혀.";
+            case 7: return "데이터가 준비됐어. 중앙 관제실 콘솔에서 최종 전송만 하면 돼. 경보가 울릴 테니 A든 B든 어느 계단으로 뛸지 먼저 정하자.";
+            case 8: return "경보다! 전송이 끝날 때까지만 버텨. 끝나면 바로 계단으로 뛰는 거야.";
+            default: return solo ? "전송 끝! 가까운 계단으로 뛰어!" : "전송 끝! 계단으로 뛰어! 첫 사람이 들어간 쪽으로 다 모여야 해. 곧 문이 닫혀.";
         }
     }
 
