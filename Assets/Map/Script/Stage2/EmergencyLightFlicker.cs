@@ -99,7 +99,7 @@ public class EmergencyLightFlicker : MonoBehaviour
         rate = Mathf.Max(1f, rate);
         nextSampleTime = (System.Math.Floor(now * rate) + 1.0) / rate;
         // Distant lamps retain their authored emissive surface without a realtime light.
-        float factor = visibility > 0f ? Evaluate(now) : 0f;
+        float factor = visibility > 0f && Time.time >= _darkUntil ? Evaluate(now) : 0f;
         float intensity = baseIntensity * factor * visibility;
         if (!Mathf.Approximately(lastIntensity, intensity))
         {
@@ -114,6 +114,18 @@ public class EmergencyLightFlicker : MonoBehaviour
             lastEmissionFactor = factor;
         }
     }
+
+    /// <summary>전기가 돌아왔을 때: delay초 동안 꺼졌다가 이 색의 조명으로 켜진다. 고장 난 등(Broken)은 색만 바뀌고 계속 깜빡인다. 내 화면 연출용</summary>
+    public void RestorePower(Color color, float intensityScale, float delay)
+    {
+        GetComponent<Light>().color = color;
+        lampEmission = color * lampEmission.maxColorComponent;
+        baseIntensity *= intensityScale;
+        if (mode != FlickerMode.Broken) { mode = FlickerMode.Flicker; eventChance = 0.05f; }
+        _darkUntil = Time.time + delay;
+        nextSampleTime = double.NegativeInfinity;
+    }
+    float _darkUntil;
 
     float Evaluate(double t)
     {

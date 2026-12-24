@@ -16,8 +16,9 @@ using VoidLast.Player;
 ///     전력 셀은 무거워서 한 대원이 하나만 들 수 있고, 드는 동안 달리기·사격을 할 수 없다 (FpsInventory, FpsInput).
 ///   · 냉각 설비실(SW)과 배관 구역(S)의 냉각 밸브 2개를 연다.
 ///  1. 발전기실 콘솔에서 발전기를 가동해 90초 돌린다. 발전기실을 비워도 계속 돌아간다 (2026-12-24 변경, 2층 연료 충전과 같음).
-///     중간에 한 번 고장 나면 공구를 가진 대원이 발전기를 고쳐야 이어진다. 가동하는 동안 일정한 간격으로 소음이 청각형 몬스터를 부른다 (GameBalance).
+///     중간에 한 번 고장 나면 공구를 가진 대원이 발전기를 고쳐야 이어진다. 늦게 고치면 진행률이 조금씩 떨어진다 (2026-12-25). 가동하는 동안 일정한 간격으로 소음이 청각형 몬스터를 부른다 (GameBalance).
 ///  2. 배전실(NW)과 전력 제어실(N)의 스위치를 제한 시간(GameBalance.SyncWindow) 안에 둘 다 올린다 (늦으면 다시 내려감). 살아 있는 대원이 한 명뿐이면 시간 제한이 없다.
+///     둘 다 올리면 전기가 돌아와 붉은 비상등이 흰 조명으로 바뀌고, 마지막에 올린 스위치에서 잠시 큰 소리가 나 몬스터가 몰려온다 (2026-12-25).
 ///  3. A 또는 B 계단 한 곳에 모두 모여 내려간다 (StairDoorController, FloorTransition, descentSides = "AB").
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
 ///
@@ -84,6 +85,17 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     [Min(5f)] public float noiseRadius = 100f;
     [Tooltip("스위치 한쪽을 올린 뒤 다른 쪽을 올려야 하는 시간(초). 대원이 한 명뿐이면 적용하지 않는다")]
     [Min(1f)] public float switchWindow = 10f;
+    [Tooltip("고장 난 뒤 이 시간(초)이 지나도록 고치지 않으면 진행률이 떨어지기 시작한다")]
+    [Min(0f)] public float breakGraceSeconds = 20f;
+    [Tooltip("고치지 않는 동안 1초에 떨어지는 진행률 (0.005 = 0.5%)")]
+    [Min(0f)] public float breakLossPerSecond = 0.005f;
+    [Tooltip("고장으로는 진행률이 이 아래로 떨어지지 않는다")]
+    [Range(0f, 1f)] public float breakLossFloor = 0.2f;
+    [Tooltip("전기가 돌아올 때 마지막 스위치에서 나는 큰 소리: 횟수(4초 간격)와 들리는 반경(m)")]
+    [Min(0)] public int surgePulses = 3;
+    [Min(5f)] public float surgeNoiseRadius = 80f;
+    [Tooltip("불이 켜진 뒤 큰 소리가 나기까지(초). 스위치를 올린 대원이 가까운 캐비닛(약 10m)에 숨거나 빠져나갈 시간")]
+    [Min(0f)] public float surgeDelaySeconds = 4f;
 
     [Header("UI")]
     public TMP_FontAsset font;
@@ -93,11 +105,13 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     readonly NetworkVariable<MissionState> _net = new NetworkVariable<MissionState>();
     readonly List<FpsHealth> _players = new List<FpsHealth>();
     MissionState _offline, _shown;
-    bool _shownInit, _brokeOnce;
-    float _genAccum, _breakAt, _nextNoise, _switchTimer, _cooldown, _hold;
+    bool _shownInit, _brokeOnce, _lossTold;
+    int _lastSwitch, _surgeLeft;
+    float _genAccum, _breakAt, _brokenAt, _nextSurge, _nextNoise, _switchTimer, _cooldown, _hold;
     string _lastVisualKey;
     MissionHud _hud;
-    AudioClip _clankClip, _alarmClip;
+    AudioClip _clankClip, _alarmClip, _sirenClip;
+    const float SurgeSeconds = 4f;   // 사이렌 한 번 길이 = 소리 간격
 
     public MissionState State => IsSpawned ? _net.Value : _offline;
     /// <summary>판정을 맡는 쪽인지 (방장 또는 오프라인)</summary>
@@ -150,6 +164,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         FloorMission.Register(this);
         _clankClip = F2MissionDirector.MakeClank();
         _alarmClip = F2MissionDirector.MakeAlarm();
+        _sirenClip = F3MissionDirector.MakeSiren();
     }
 
     public override void OnDestroy()
@@ -226,10 +241,12 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 s.genPaused = false;
                 if (_genAccum < s.genProgress) _genAccum = s.genProgress;   // 방장이 바뀌는 등으로 값이 어긋났을 때 보정
                 // 가동 중간에 한 번 고장 난다: 공구로 고칠 때까지 멈춘다
-                if (!_brokeOnce && _genAccum >= _breakAt) { _brokeOnce = true; s.genBroken = true; }
+                if (!_brokeOnce && _genAccum >= _breakAt) { _brokeOnce = true; s.genBroken = true; _brokenAt = Time.time; }
                 if (!s.genBroken) _genAccum = Mathf.Min(1f, _genAccum + dt / generatorSeconds);
+                else if (Time.time - _brokenAt > breakGraceSeconds && _genAccum > breakLossFloor)
+                    _genAccum = Mathf.Max(breakLossFloor, _genAccum - breakLossPerSecond * dt);
                 s.genProgress = _genAccum >= 1f ? 1f : Mathf.Floor(_genAccum * 200f) / 200f;   // 화면/네트워크용 값은 0.5% 단위
-                if (Time.time >= _nextNoise) { _nextNoise = Time.time + GameBalance.NextHoldoutNoise((1f - _genAccum) * generatorSeconds); MissionNoise(generator); }
+                if (Time.time >= _nextNoise) { _nextNoise = Time.time + GameBalance.NextHoldoutNoise((1f - _genAccum) * generatorSeconds); MissionNoise(generatorStart); }
                 if (_genAccum >= 1f) { s.generator = 2; s.genPaused = false; }
             }
 
@@ -247,12 +264,20 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             }
             else s.switchSeconds = 0;
 
-            if (s.generator == 2 && All(s.switches, mask)) s.phase = (byte)Phase.Exit;
+            if (s.generator == 2 && All(s.switches, mask)) { s.phase = (byte)Phase.Exit; _surgeLeft = surgePulses; _nextSurge = Time.time + surgeDelaySeconds; }
+        }
+        if (_surgeLeft > 0 && Time.time >= _nextSurge)
+        {
+            // 전기가 돌아온 소리: 마지막 스위치로 몬스터를 부른다 (눈 있는 몬스터는 소리를 듣지 않으므로 위치를 알려 준다). 대원을 따라가지는 않는다
+            _surgeLeft--; _nextSurge = Time.time + SurgeSeconds;
+            Vector3 at = switches[_lastSwitch].transform.position;
+            GunNoise.Emit(at, surgeNoiseRadius);
+            foreach (var eyed in FindObjectsByType<EyedMonsterAI>(FindObjectsSortMode.None)) eyed.Alert(at);
         }
         SetState(s);
     }
 
-    /// <summary>현재 청각형 몬스터에게 임무 소음을 전달한다.</summary>
+    /// <summary>현재 청각형 몬스터에게 임무 소음을 전달한다. 발전기 자리는 몬스터가 걸어서 닿을 수 없어 콘솔에서 낸다.</summary>
     void MissionNoise(MissionInteractable source)
     {
         if (source == null) return;
@@ -325,12 +350,13 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 s.generator = 1; s.genProgress = 0f; s.genPaused = false; s.genBroken = false; _genAccum = 0f; _brokeOnce = false;
                 _breakAt = UnityEngine.Random.Range(breakRange.x, breakRange.y);
                 _nextNoise = Time.time + GameBalance.NextHoldoutNoise(generatorSeconds);
-                MissionNoise(generator);
+                MissionNoise(generatorStart);
                 break;
             case MissionInteractable.Kind.PowerSwitch:
                 if (s.generator != 2 || (s.switches & (1 << index)) != 0) return;
                 if (s.switches == 0) _switchTimer = switchWindow;   // 첫 번째를 올린 순간부터 시간을 잰다
                 s.switches |= (byte)(1 << index);
+                _lastSwitch = index;
                 break;
             default:
                 return;
@@ -483,6 +509,19 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 l.enabled = s.phase == (byte)Phase.Exit;
                 l.color = MissionHud.Amber;
             }
+        if (s.phase == (byte)Phase.Exit && !_lit) RestoreLights(force);
+    }
+
+    bool _lit;
+    /// <summary>전기가 돌아온 연출: 이 층의 붉은 비상등이 잠깐 꺼졌다가 발전기에서 가까운 곳부터 흰 조명으로 켜진다. 고장 난 등(Broken)은 계속 깜빡인다</summary>
+    void RestoreLights(bool instant)
+    {
+        _lit = true;
+        var lights = GameObject.Find("VOID_LAST_Ship/F4_Power/Lights");
+        if (lights == null) return;
+        Vector3 from = generatorRoom.center;
+        foreach (var lamp in lights.GetComponentsInChildren<EmergencyLightFlicker>())
+            lamp.RestorePower(new Color(0.8f, 0.9f, 1f), 1.5f, instant ? 0f : 1.2f + Vector3.Distance(from, lamp.transform.position) / 25f);
     }
 
     void PlayAt(MissionInteractable device, AudioClip clip)
@@ -525,7 +564,8 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (_shown.generator == 0 && s.generator == 1 && generator != null) GameSounds.PlayAt(GameSound.PowerOn, generator.transform.position);
         if (!_shown.genBroken && s.genBroken && generator != null) GameSounds.PlayAt(GameSound.PowerDown, generator.transform.position);
         if (_shown.generator == 0 && s.generator == 1) _hud.Toast("발전기 가동 · <color=#FCA5A5>소음이 퍼집니다!</color> 방을 비워도 계속 돌아갑니다 · 고장 나면 공구로 고치십시오");
-        if (!_shown.genBroken && s.genBroken) { _hud.Toast("<color=#FCA5A5>발전기 고장!</color> 공구를 가진 대원이 발전기를 고칠 때까지 멈춥니다"); PlayAt(generator, _alarmClip); }
+        if (!_shown.genBroken && s.genBroken) { _lossTold = false; _hud.Toast("<color=#FCA5A5>발전기 고장!</color> 공구로 빨리 고치십시오 · 늦으면 진행률이 떨어집니다"); PlayAt(generator, _alarmClip); }
+        if (s.genBroken && !_lossTold && s.genProgress < _shown.genProgress) { _lossTold = true; _hud.Toast("<color=#FCA5A5>발전기 진행률이 떨어지고 있습니다!</color> 서둘러 공구로 고치십시오"); PlayAt(generator, _alarmClip); }
         if (_shown.genBroken && !s.genBroken && s.generator == 1) { _hud.Toast("발전기 수리 완료 · 가동을 이어 갑니다"); PlayAt(generator, _clankClip); }
         if (_shown.generator == 1 && s.generator == 2) _hud.Toast("발전기 가동 완료 · <b>배전실</b>과 <b>전력 제어실</b>의 스위치를 올리십시오");
         if (s.switches != _shown.switches)
@@ -537,10 +577,23 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         }
         if (_shown.phase != s.phase)
         {
-            if (s.phase == (byte)Phase.Exit) _hud.Toast("전력 연결 완료 · <b>A 또는 B 계단 한 곳에 모두 모여 3층으로 내려가십시오</b> (계단 반쯤에서 " + GameKeys.Label(GameAction.Interact) + ")");
+            if (s.phase == (byte)Phase.Exit)
+            {
+                _hud.Banner("전력 복구", "곧 큰 소리가 나고 몬스터가 스위치 쪽으로 몰려옵니다 · 피하거나 숨으십시오", MissionHud.Red);
+                _hud.Toast("<b>A 또는 B 계단 한 곳에 모두 모여 3층으로 내려가십시오</b> (계단 반쯤에서 " + GameKeys.Label(GameAction.Interact) + ")");
+                for (int i = 0; i < switches.Length; i++) if (((s.switches ^ _shown.switches) & (1 << i)) != 0) _lastSwitch = i;
+                GameSounds.Play2D(GameSound.PowerOn);
+                StartCoroutine(SurgeSiren());
+            }
             if (s.phase == (byte)Phase.Failed) _hud.Banner("임무 실패", "살아남은 대원이 없습니다", MissionHud.Red);
         }
         _shown = s;
+    }
+
+    System.Collections.IEnumerator SurgeSiren()
+    {
+        yield return new WaitForSeconds(surgeDelaySeconds);
+        for (int i = 0; i < surgePulses; i++) { PlayAt(switches[_lastSwitch], _sirenClip); yield return new WaitForSeconds(SurgeSeconds); }
     }
 
     // ================================================================== 목표 목록
@@ -557,7 +610,7 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             if (s.generator == 0) _hud.Line(false, "발전기실 콘솔에서 발전기 가동");
             else if (s.generator == 1)
             {
-                string note = s.genBroken ? "  <color=#FCA5A5>고장 · 공구로 수리 필요</color>"
+                string note = s.genBroken ? "  <color=#FCA5A5>고장 · 늦게 고치면 떨어집니다</color>"
                     : "  <color=#FCA5A5>소음 주의</color>";
                 _hud.Line(false, "발전기 가동 중  <b>" + Mathf.RoundToInt(s.genProgress * 100) + "%</b>" + note);
             }
@@ -596,13 +649,13 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case 0: return "여긴 동력 구역이야. 전기가 끊겨서 아래로 가는 길이 막혔어. 전력 셀 3개를 보조 발전기실로 옮기고 냉각 밸브 2개를 열자. 셀은 무거워서 한 번에 하나씩만 들 수 있어.";
             case 1: return "셀은 다 끼웠어. 냉각 밸브가 남았어. 냉각 설비실과 배관 구역을 확인하자.";
             case 2: return "냉각 밸브는 다 열었어. 이제 전력 셀이야. 전력 셀 보관실에서 발전기실까지 옮기자.";
-            case 3: return "이제 발전기를 켤 수 있어. 그런데 낡아서 돌다가 멈출지도 몰라. 켜기 전에 정비 작업장에서 수리 공구를 챙겨 두자.";
+            case 3: return "이제 발전기를 켤 수 있어. 그런데 낡아서 돌다가 멈출지도 몰라. 멈춘 채로 두면 출력이 떨어지니까, 켜기 전에 정비 작업장에서 수리 공구를 챙겨 두자.";
             case 4: return "공구도 있으니 준비 끝이야. 발전기실 콘솔에서 발전기를 켜자. 소리가 꽤 클 거야.";
             case 5: return "발전기가 돌아간다! 자리를 비워도 계속 돌아가. 소리를 듣고 놈들이 올 테니 조심하고, 중간에 멈추면 공구로 고치자.";
-            case 6: return "발전기가 멈췄어! 공구로 발전기를 고치자. 고치면 이어서 돌아가.";
-            case 7: return "발전기가 멈췄어! 고치려면 공구가 필요해. 정비 작업장에 있을 거야.";
-            case 8: return "전기가 들어왔어. 배전실과 전력 제어실의 스위치만 올리면 돼. " + (solo ? "하나씩 차례로 올려." : "둘로 나뉘어서 신호를 맞추고 같이 올리자.");
-            default: return "이 층은 끝났어. A든 B든 한 계단에 다 같이 모이자. 아래는 중앙 통제 구역이야. 거기서 탈출선에 넣을 항로 데이터를 구해야 해.";
+            case 6: return "발전기가 멈췄어! 오래 두면 출력이 떨어져. 공구를 가진 사람이 빨리 가서 고치자.";
+            case 7: return "발전기가 멈췄어! 고치려면 공구가 필요해. 정비 작업장에 있을 거야. 오래 두면 출력이 떨어지니까 서두르자.";
+            case 8: return "발전기가 다 돌았어. 이제 배전실과 전력 제어실의 스위치를 올리자. 전기가 돌아오면 큰 소리가 날 테니 도망갈 길부터 봐 둬. " + (solo ? "하나씩 차례로 올려." : "둘로 나뉘어서 신호를 맞추고 같이 올리자.");
+            default: return "불이 들어왔어! 그런데 곧 큰 소리가 날 거야. 놈들이 스위치 쪽으로 몰려올 테니 어서 피하거나 숨자. A든 B든 한 계단에 다 같이 모이자. 아래는 중앙 통제 구역이야. 거기서 탈출선에 넣을 항로 데이터를 구해야 해.";
         }
     }
 
