@@ -71,9 +71,9 @@ namespace VoidLast.MapTools
             var levers = new[]
             {
                 F3MissionSetup.Place(root, "Bulkhead Lever (Control Side)", "P_Technic_Console_01", new Vector3(39.75f, Floor, BulkheadZ + 3.4f), 90f, new Vector3(37f, Floor, BulkheadZ + 3.4f), lamp,
-                    MissionInteractable.Kind.BulkheadLever, "격벽 1 열기", 0.2f),
+                    MissionInteractable.Kind.BulkheadLever, "격벽 열기", 0.2f),
                 F3MissionSetup.Place(root, "Bulkhead Lever (Stairs Side)", "P_Technic_Console_01", new Vector3(36.25f, Floor, BulkheadZ - 3.4f), -90f, new Vector3(39f, Floor, BulkheadZ - 3.4f), lamp,
-                    MissionInteractable.Kind.BulkheadLever, "격벽 1 열기", 0.2f),
+                    MissionInteractable.Kind.BulkheadLever, "격벽 열기", 0.2f),
             };
             levers[1].index = 1;
             // 문짝 무늬가 관제실 쪽(+z, 대원이 다가오는 쪽)을 보게 돌린다 (기본은 뒷판이 +z)

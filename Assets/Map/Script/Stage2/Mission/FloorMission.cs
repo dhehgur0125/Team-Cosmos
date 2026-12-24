@@ -65,10 +65,20 @@ public static class FloorMission
     public static int AddPickups(Component owner, System.Collections.Generic.List<MissionGoal> goals, VoidLast.Player.FarmingItemKind kind, string label)
     {
         int n = 0;
+        VoidLast.Player.LootContainer[] boxes = null;
         foreach (var p in Object.FindObjectsByType<VoidLast.Player.FpsWorldPickup>(FindObjectsSortMode.None))
         {
             if (p == null || !p.isActiveAndEnabled || p.IsClaimed || p.Item != kind || p.gameObject.scene != owner.gameObject.scene) continue;
-            goals.Add(new MissionGoal { target = p.transform, label = label + (p.storedInContainer ? " (상자 안)" : "") });
+            Transform at = p.transform;
+            if (p.storedInContainer)
+            {
+                // 상자 속 물건은 물건 자리가 아니라 실제로 들어 있는 상자를 가리킨다 (무작위 배터리는 물건 자리가 상자와 멀리 떨어져 있음)
+                boxes ??= Object.FindObjectsByType<VoidLast.Player.LootContainer>(FindObjectsSortMode.None);
+                at = null;
+                foreach (var b in boxes) if (b.gameObject.scene == owner.gameObject.scene && b.Holds(p)) { at = b.transform; break; }
+                if (at == null) continue;
+            }
+            goals.Add(new MissionGoal { target = at, label = label + (p.storedInContainer ? " (상자 안)" : "") });
             n++;
         }
         return n;
@@ -83,6 +93,22 @@ public static class FloorMission
             goals.Add(new MissionGoal { target = inv.transform, label = label + " (동료가 가지고 있음)" });
         }
     }
+
+    /// <summary>살아 있는 대원 수 (온라인 = 모든 대원, 혼자 실행 = 씬의 대원). 화면 문구와 '혼자 남았을 때' 규칙에 쓴다</summary>
+    public static int LivingPlayers()
+    {
+        int n = 0;
+        if (Stage2NetworkBootstrap.IsOnline)
+        {
+            foreach (var p in FpsNetworkPlayer.All) if (p != null && p.Health != null && !p.Health.IsDead) n++;
+            return n;
+        }
+        foreach (var h in Object.FindObjectsByType<VoidLast.Player.FpsHealth>(FindObjectsSortMode.None)) if (h.isActiveAndEnabled && !h.IsDead) n++;
+        return n;
+    }
+
+    /// <summary>두 곳을 함께 작동하는 장치의 안내: 여럿이면 실제 제한 시간, 혼자면 제한이 없다</summary>
+    public static string SyncHint(float window) => LivingPlayers() >= 2 ? Mathf.RoundToInt(window) + "초 안에 둘 다" : "둘 다, 시간 제한 없음";
 
     public static IFloorMission Current { get; private set; }
 

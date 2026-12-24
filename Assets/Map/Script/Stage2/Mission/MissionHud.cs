@@ -28,6 +28,12 @@ public sealed class MissionHud
     int _lineCount, _undone;
     string _lastObjectives;
     float _toastUntil, _bannerUntil, _noteUntil;
+    // 동료 무전 대사 (2층 F2MissionGuidance와 같은 모양). 4·3·1층이 Radio로 띄운다
+    const float RadioSeconds = 10f;
+    Image _radioCard, _backing;
+    TMP_Text _radioText;
+    int _radioStep = -1;
+    float _radioLeft;
 
     public MissionHud(Transform parent, TMP_FontAsset font, string title)
     {
@@ -36,6 +42,7 @@ public sealed class MissionHud
         Root = canvas.transform;
 
         // 목표 (왼쪽 위)
+        BuildBacking();
         _title = Txt(Root, "Floor", title, 15, HudStyle.Dim, TextAlignmentOptions.TopLeft);
         _title.characterSpacing = 6;
         Anchor(_title.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(HudStyle.Margin, -48), new Vector2(700, 24));
@@ -84,6 +91,59 @@ public sealed class MissionHud
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { _openNote = null; }
 
+    // ------------------------------------------------------------------ 동료 무전 대사
+    /// <summary>지금 단계의 무전 대사. 단계 번호가 바뀔 때만 새로 띄우고, 놓치면 J로 다시 본다. step이 음수면 치운다</summary>
+    public void Radio(int step, string line)
+    {
+        if (step == _radioStep) return;
+        _radioStep = step;
+        if (step < 0 || string.IsNullOrEmpty(line)) { _radioLeft = 0f; return; }
+        if (_radioCard == null) BuildRadio();
+        _radioText.text = "<color=#F3F1EC><b>대원 · 무전</b></color>  <size=14><color=#E9E6DF80>J · 다시 보기</color></size>\n" + line;
+        _radioCard.rectTransform.sizeDelta = new Vector2(470, Mathf.Min(220f, _radioText.GetPreferredValues(_radioText.text, 430, 0).y + 30f));   // 글 길이에 맞춘 높이
+        _radioLeft = RadioSeconds;
+    }
+
+    void BuildRadio()
+    {
+        _radioCard = Img(Root, "Radio Card", new Color(0f, 0f, 0f, 0.5f));
+        // 온라인 음성 표시와 위쪽 알림 글자(높이 190~230)보다 아래
+        Anchor(_radioCard.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-HudStyle.Margin, -244), new Vector2(470, 176));
+        var edge = Img(_radioCard.transform, "Edge", new Color(HudStyle.Ink.r, HudStyle.Ink.g, HudStyle.Ink.b, 0.45f));
+        edge.rectTransform.anchorMin = Vector2.zero; edge.rectTransform.anchorMax = new Vector2(0, 1); edge.rectTransform.pivot = new Vector2(0, 0.5f);
+        edge.rectTransform.anchoredPosition = Vector2.zero; edge.rectTransform.sizeDelta = new Vector2(2, 0);
+        _radioText = Txt(_radioCard.transform, "Dialogue", "", 19, HudStyle.Soft, TextAlignmentOptions.TopLeft);
+        Stretch(_radioText.rectTransform);
+        _radioText.rectTransform.offsetMin = new Vector2(20, 14); _radioText.rectTransform.offsetMax = new Vector2(-20, -14);
+        _radioText.textWrappingMode = TextWrappingModes.Normal;
+        _radioText.overflowMode = TextOverflowModes.Ellipsis;
+    }
+
+    void TickRadio()
+    {
+        if (_radioCard == null) return;
+        bool visible = !LoadingScreen.IsShowing && !FpsInput.Blocked;   // 못 보는 동안에는 시간이 줄지 않는다
+        if (visible)
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.jKey.wasPressedThisFrame && _radioStep >= 0) _radioLeft = RadioSeconds;
+        }
+        bool show = visible && _radioLeft > 0f;
+        if (_radioCard.gameObject.activeSelf != show) _radioCard.gameObject.SetActive(show);
+        if (show) _radioLeft -= Time.unscaledDeltaTime;
+    }
+
+    /// <summary>목표 글자 뒤에 오른쪽으로 옅어지는 어두운 바탕을 깐다. 밝은 천장 등이 글자와 겹쳐 안 읽히던 것 (2026-12-24)</summary>
+    void BuildBacking()
+    {
+        var tex = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+        for (int x = 0; x < 64; x++) tex.SetPixel(x, 0, new Color(1, 1, 1, 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(38f, 63f, x))));
+        tex.Apply();
+        _backing = HudStyle.Img(Root, "Objectives Backing", new Color(0f, 0f, 0f, 0.87f), Sprite.Create(tex, new Rect(0, 0, 64, 1), new Vector2(0.5f, 0.5f)));
+        _backing.transform.SetAsFirstSibling();
+        Anchor(_backing.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -34), new Vector2(860, 120));
+    }
+
     // ------------------------------------------------------------------ 목표 목록 (매 프레임: Begin → Line… → End)
     public void BeginObjectives() { _lines.Clear(); _done.Clear(); _lineCount = 0; _undone = 0; }
 
@@ -116,7 +176,11 @@ public sealed class MissionHud
             _lines.Append("<size=14><color=" + HudStyle.DimHex + ">완료 — ").Append(string.Join(" · ", _done)).Append("</color></size>");
         }
         string text = _lines.ToString();
-        if (text != _lastObjectives) { _lastObjectives = text; _objectives.text = text; }
+        if (text != _lastObjectives)
+        {
+            _lastObjectives = text; _objectives.text = text;
+            if (_backing != null) _backing.rectTransform.sizeDelta = new Vector2(860, 44 + _objectives.GetPreferredValues(text, 640, 0).y + 22);
+        }
     }
 
     // ------------------------------------------------------------------ 안내 / 알림
@@ -157,6 +221,7 @@ public sealed class MissionHud
     /// <summary>매 프레임: 알림·배너가 서서히 나타났다 사라지게</summary>
     public void Tick()
     {
+        TickRadio();
         float t = Time.unscaledTime;
         _toastGroup.alpha = Mathf.MoveTowards(_toastGroup.alpha, t < _toastUntil ? 1 : 0, Time.unscaledDeltaTime * 3f);
         _bannerGroup.alpha = Mathf.MoveTowards(_bannerGroup.alpha, t < _bannerUntil ? 1 : 0, Time.unscaledDeltaTime * 1.5f);

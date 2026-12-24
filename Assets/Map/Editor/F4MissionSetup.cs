@@ -2,6 +2,7 @@
 // 메뉴: Tools/VOID LAST/Multiplayer/6e Build F4 Mission (4층 씬에만 적용. 다시 실행하면 지우고 다시 만든다)
 // 층 씬을 메뉴 9로 다시 나눌 때도 4층에 함께 실행된다 (FloorSceneBuilder).
 // 장치를 놓는 도우미는 F3MissionSetup의 것을 같이 쓴다.
+// 임무 물건 크기·조명만 다시 맞출 땐 6e3 Highlight F4 Items (Keep Mission).
 // 몬스터만 바꿀 땐 6e2 Update F4 Monsters (임무 장치·팀원 수정은 그대로 둠).
 #if UNITY_EDITOR
 using System;
@@ -58,6 +59,8 @@ namespace VoidLast.MapTools
             foreach (var x in new[] { 33f, 35f, 37f })
                 F3MissionSetup.Item(root, FarmingItemKind.PowerCell, "Power Cell " + (x - 31f) / 2f, new Vector3(x, 0, -52f), false);
 
+            HighlightItems(root);
+
             // 3) 보조 발전기실 (x -7~21, z -5~15): 발전기(전력 셀 끼우기·수리) + 가동 콘솔. 둘 다 방에 있던 소품을 쓴다
             var generator = F3MissionSetup.Wrap(root, "Aux Generator", "F4_C_AuxGenerator", 7f, 5f, new Vector3(7f, Floor, -3f), lamp,
                 MissionInteractable.Kind.Generator, "전력 셀 끼우기", 2.5f, 0);
@@ -107,6 +110,48 @@ namespace VoidLast.MapTools
 
             foreach (var d in new[] { generator, start, valves[0], valves[1], switches[0], switches[1] }) log.Add(d.name + " @" + d.transform.position.ToString("F1"));
             return "F4 mission: " + string.Join(" | ", log);
+        }
+
+        const string GlowName = "Quest Glow";
+
+        /// <summary>
+        /// 전력 셀·수리 공구를 2층 임무 물건처럼 찾기 쉽게: 크기를 키우고 작은 조명을 붙인다 (2026-12-24).
+        /// 놓여 있는 물건만 바꾼다. 줍고 나면(손에 든 모습·다시 버린 것) 원래 크기.
+        /// </summary>
+        [MenuItem("Tools/VOID LAST/Multiplayer/6e3 Highlight F4 Items (Keep Mission)")]
+        public static string Highlight()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return "play 중에는 실행할 수 없음";
+            var scene = EditorSceneManager.OpenScene(FloorSceneBuilder.ScenePath(4), OpenSceneMode.Single);
+            var multi = GameObject.Find(MultiplayerSetup.MultiRootName);
+            var root = multi != null ? multi.transform.Find(RootName) : null;
+            if (root == null) throw new InvalidOperationException("4층 임무(F4 Mission)가 없음 → 먼저 6e Build F4 Mission");
+            string s = scene.name + ": " + HighlightItems(root);
+            StairDoorSetup.SaveWithNetworkHashes(scene);
+            Debug.Log("[F4MissionSetup] " + s);
+            return s;
+        }
+
+        static string HighlightItems(Transform root)
+        {
+            int n = 0;
+            foreach (var p in root.GetComponentsInChildren<FpsWorldPickup>(true))
+            {
+                float size = p.Item == FarmingItemKind.PowerCell ? 1.4f : p.Item == FarmingItemKind.ToolKit ? 1.5f : 0f;
+                if (size <= 0f) continue;
+                p.transform.localScale = Vector3.one * size;
+                var old = p.transform.Find(GlowName);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+                // 2층 임무 물건의 조명과 같은 값
+                var light = new GameObject(GlowName).AddComponent<Light>();
+                light.transform.SetParent(p.transform, false);
+                light.transform.localPosition = new Vector3(0f, p.Item == FarmingItemKind.PowerCell ? 0.6f : 0.35f, 0f);
+                light.type = LightType.Point; light.range = 2.2f; light.intensity = 2.5f; light.color = new Color(1f, 0.85f, 0.45f);
+                light.shadows = LightShadows.None; light.renderMode = LightRenderMode.ForcePixel;
+                EditorUtility.SetDirty(p.gameObject);
+                n++;
+            }
+            return "임무 물건 " + n + "개 크기·조명";
         }
 
         /// <summary>

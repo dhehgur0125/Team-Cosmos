@@ -51,6 +51,11 @@ namespace VoidLast.Player
                 if (input.Reload) LootFeedback.Show("배터리가 없습니다. 맵에서 배터리를 찾아 주십시오.");
                 elapsed = 0f; return;
             }
+            if (F1MissionDirector.MustKeepBattery)
+            {
+                if (input.Reload) LootFeedback.Show("팀에 남은 마지막 배터리입니다. 탈출선 해치를 열 때 써야 합니다.");
+                elapsed = 0f; return;
+            }
             if (!FpsBattery.CanRecharge(gameObject))
             {
                 if (input.Reload) LootFeedback.Show("장비가 이미 가득 충전돼 있습니다.");

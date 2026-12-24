@@ -54,6 +54,8 @@ namespace VoidLast.Player
                     !randomReward.IsClaimed && FarmingItems.IsMissionItem(randomReward.Item) ? randomReward : null;
             }
         }
+        /// <summary>이 물건이 실제로 이 상자에 들어 있는지 (무작위 보상은 seed로 뽑힌 상자만). 길 안내가 상자 위치를 가리킬 때 씀</summary>
+        public bool Holds(FpsWorldPickup p) => p!=null && (rewards.Contains(p) || seedReady && randomAllowed && randomReward==p);
         public bool CanScan => seedReady && MissionReward != null;
         public bool TrySearch(FpsInventory inventory)
         {

@@ -94,7 +94,7 @@ namespace VoidLast.MapTools
 
             // 4) 데이터 보관실 (x -11~9, z -58~-42): 항로 데이터 단말. 서버 랙 줄의 빈자리에 새로 놓는다
             var download = Place(root, "Route Data Terminal", "P_Info_Terminal_01", new Vector3(1.2f, Floor, -45.9f), 0f, new Vector3(-1f, Floor, -48f), lamp,
-                MissionInteractable.Kind.RouteDownload, "항로 데이터 내려받기 시작", 2f);
+                MissionInteractable.Kind.RouteDownload, "항로 데이터 전송 시작", 2f);
 
             // 5) 중앙 관제실 (x -7~21, z -22~-2): 감시 화면 (누르고 있는 동안 몬스터 위치 지도)
             var monitor = Wrap(root, "Monster Monitor", "P_Holo_Display_03", -6.5f, -7.9f, new Vector3(7f, Floor, -12f), lamp,

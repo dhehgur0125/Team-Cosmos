@@ -16,8 +16,8 @@ using VoidLast.Player;
 ///     전력 셀은 무거워서 한 대원이 하나만 들 수 있고, 드는 동안 달리기·사격을 할 수 없다 (FpsInventory, FpsInput).
 ///   · 냉각 설비실(SW)과 배관 구역(S)의 냉각 밸브 2개를 연다.
 ///  1. 발전기실 콘솔에서 발전기를 가동해 90초 지킨다. 살아 있는 대원이 발전기실 안에 있어야 진행되고, 비운 뒤 유예 시간이 지나면 멈춘다.
-///     중간에 한 번 고장 나면 공구를 가진 대원이 발전기를 고쳐야 이어진다. 15초마다 소음이 청각형 몬스터를 부른다.
-///  2. 배전실(NW)과 전력 제어실(N)의 스위치를 10초 안에 둘 다 올린다 (늦으면 다시 내려감). 살아 있는 대원이 한 명뿐이면 시간 제한이 없다.
+///     중간에 한 번 고장 나면 공구를 가진 대원이 발전기를 고쳐야 이어진다. 가동하는 동안 일정한 간격으로 소음이 청각형 몬스터를 부른다 (GameBalance).
+///  2. 배전실(NW)과 전력 제어실(N)의 스위치를 제한 시간(GameBalance.SyncWindow) 안에 둘 다 올린다 (늦으면 다시 내려감). 살아 있는 대원이 한 명뿐이면 시간 제한이 없다.
 ///  3. A 계단으로 내려간다 (StairDoorController, FloorTransition).
 ///  살아 있는 대원이 한 명도 없으면 임무 실패.
 ///
@@ -554,13 +554,45 @@ public sealed class F4MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         }
         if (s.generator == 2)
         {
-            string note = All(s.switches, SwitchMask) ? "" : s.switchSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.switchSeconds + "초</color>" : "  <color=#9FB3C2>(배전실 · 전력 제어실, 10초 안에 둘 다)</color>";
+            string note = All(s.switches, SwitchMask) ? "" : s.switchSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.switchSeconds + "초</color>" : "  <color=#9FB3C2>(배전실 · 전력 제어실, " + FloorMission.SyncHint(switchWindow) + ")</color>";
             _hud.Line(All(s.switches, SwitchMask), "전력 스위치 올리기  <b>" + Count(s.switches) + " / " + switchCount + "</b>" + note);
         }
         if (s.phase == (byte)Phase.Exit) _hud.Raw("<color=#FCD34D>▶</color> <b>A 계단 안에서 3층으로 내려가기</b>");
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#FCA5A5>■ 임무 실패</color>");
         _hud.EndObjectives();
+        int step = RadioStep(s);
+        _hud.Radio(step, step >= 0 ? RadioLine(step) : null);
         _hud.Tick();
+    }
+
+    // ================================================================== 동료 무전 대사 (2층과 같은 방식: 지금 상태에 맞는 한 줄)
+    int RadioStep(MissionState s)
+    {
+        if (s.phase == (byte)Phase.Failed) return -1;
+        if (s.phase == (byte)Phase.Exit) return 9;
+        if (s.generator == 2) return 8;
+        bool tool = TeamHas(FarmingItemKind.ToolKit);
+        if (s.generator == 1) return !s.genBroken ? 5 : tool ? 6 : 7;
+        if (Fueled(s)) return tool ? 4 : 3;
+        return s.cells >= cellsNeeded ? 1 : All(s.valves, ValveMask) ? 2 : 0;
+    }
+
+    string RadioLine(int step)
+    {
+        bool solo = FloorMission.LivingPlayers() <= 1;
+        switch (step)
+        {
+            case 0: return "여긴 동력 구역이야. 전기가 끊겨서 아래로 가는 길이 막혔어. 전력 셀 3개를 보조 발전기실로 옮기고 냉각 밸브 2개를 열자. 셀은 무거워서 한 번에 하나씩만 들 수 있어.";
+            case 1: return "셀은 다 끼웠어. 냉각 밸브가 남았어. 냉각 설비실과 배관 구역을 확인하자.";
+            case 2: return "냉각 밸브는 다 열었어. 이제 전력 셀이야. 전력 셀 보관실에서 발전기실까지 옮기자.";
+            case 3: return "이제 발전기를 켤 수 있어. 그런데 낡아서 돌다가 멈출지도 몰라. 켜기 전에 정비 작업장에서 수리 공구를 챙겨 두자.";
+            case 4: return "공구도 있으니 준비 끝이야. 발전기실 콘솔에서 발전기를 켜자. 소리가 꽤 클 거야.";
+            case 5: return "발전기가 돌아간다! 소리를 듣고 놈들이 올 거야. 방을 비우면 멈추니까 " + (solo ? "안에서 버텨." : "누군가는 꼭 남아 있어.");
+            case 6: return "발전기가 멈췄어! 공구로 발전기를 고치자. 고치면 이어서 돌아가.";
+            case 7: return "발전기가 멈췄어! 고치려면 공구가 필요해. 정비 작업장에 있을 거야.";
+            case 8: return "전기가 들어왔어. 배전실과 전력 제어실의 스위치만 올리면 돼. " + (solo ? "하나씩 차례로 올려." : "둘로 나뉘어서 신호를 맞추고 같이 올리자.");
+            default: return "이 층은 끝났어. A 계단에 다 같이 모이자. 아래는 중앙 통제 구역이야. 거기서 탈출선에 넣을 항로 데이터를 구해야 해.";
+        }
     }
 
     static int Count(byte mask)

@@ -13,13 +13,15 @@ using VoidLast.Player;
 /// 1. 준비 (짧게, 순서 없음)
 ///    · 연료 접속실에서 연료 라인을 연결한다.
 ///    · 화물 적재실(SW)과 지상 정비 구역(S)의 고정 장치 2개를 푼다. 한쪽을 풀고 10초 안에 다른 쪽도 (혼자 살아 있으면 시간 제한 없음).
+///    · 해치에 쓸 배터리 1개를 팀이 들고 있어야 발사 시퀀스를 시작할 수 있다. 팀의 마지막 배터리로는 장비를 충전할 수 없고(MustKeepBattery),
+///      그래도 1층에 배터리가 하나도 없으면 관제실 콘솔(발사 뒤엔 해치) 옆에 하나 놓인다(EnsureBatteryExists). (2026-12-24)
 /// 2. 발사 시퀀스: 발사 관제실(NE) 콘솔 → 경보(관제실에서 소음·눈 있는 대형도 옴), 격납고 문 열림, 잠들어 있던 눈 없는 대형이 깨어남,
 ///    탈출선 출발 카운트다운(launchSeconds). 그동안 동시 추격 수 제한이 풀린다(EscapeRush).
 /// 3. 질주: 관제실 → 베이 복도 → 계단 → 격납 베이 → 탈출선 발판
 ///    · 격벽 1 (베이 복도): 옆 레버를 F로 누르고 있는 동안만 열린다. 손을 떼면 3초 뒤 닫힌다 (마지막 대원은 손을 떼고 그 사이 통과).
 ///    · 격벽 2 (계단 중간 매복 구간): 길은 하나. 발사 순간 학습 AI가 팀 성향을 보고 촉수형 매복 자리를 고른다
 ///      (달려서 돌파하는 팀 → 계단 중간, 숨고 조심하는 팀 → 탈출선 해치 앞). 개구리는 계단참에 늘 매복.
-///    · 격벽 3 (탈출선 해치): 전원이 끊겨 있어 배터리 1개를 꽂아야 열린다.
+///    · 탈출선 해치 (격벽 3): 전원이 끊겨 있어 배터리 1개를 꽂아야 열린다.
 /// 4. 탑승: 해치 안(탑승 구역)은 몬스터가 노리지 못한다. 살아 있는 대원이 모두 타면 F로 바로 출발.
 ///    카운트다운이 끝나면 해치가 닫히고 출발한다 — 밖의 대원은 남겨진다. 1명 이상 탔으면 탈출 성공, 아무도 못 탔으면 게임 오버.
 ///
@@ -129,6 +131,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
     MissionState _offline, _shown;
     bool _shownInit, _endingShown, _departRequested, _monstersSlept;
     float _clampTimer, _launchLeft, _alarmEnd, _nextPulse, _graceEnd, _cooldown, _hold, _nextLeverPulse, _sirenUntil, _nextSiren;
+    float _batteryCheck, _batteryMissing;
     float _tLaunch = -1f, _tBulkhead = -1f, _tHatch = -1f;
     string _lastVisualKey, _ambushReason = "";
     Vector3 _hatchLClosed, _hatchRClosed;
@@ -164,6 +167,66 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         }
         if (s.phase != (byte)Phase.Prepare) return;
         FloorMission.AddDevices(this, goals, d => Available(d, s, me, out _));
+        if (TeamBatteries() == 0) FloorMission.AddPickups(this, goals, FarmingItemKind.Battery, "배터리 (해치용)");
+    }
+
+    /// <summary>1층에서 해치를 열기 전, 팀에 배터리가 하나만 남았는지 → 그 배터리로는 장비를 충전하지 못한다 (FpsBatteryCharge)</summary>
+    public static bool MustKeepBattery
+    {
+        get
+        {
+            if (Instance == null) return false;
+            var s = Instance.State;
+            return !s.hatchOpen && !Ended(s) && TeamBatteries() <= 1;
+        }
+    }
+
+    /// <summary>우리 팀이 들고 있는 배터리 수</summary>
+    static int TeamBatteries()
+    {
+        int n = 0;
+        if (Stage2NetworkBootstrap.IsOnline)
+        {
+            foreach (var p in FpsNetworkPlayer.All) if (p != null && p.Inventory != null) n += p.Inventory.Batteries;
+            return n;
+        }
+        var me = LocalPlayer();
+        var inventory = me != null ? me.GetComponent<FpsInventory>() : null;
+        return inventory != null ? inventory.Batteries : 0;
+    }
+
+    /// <summary>안전장치: 해치를 열기 전인데 팀에도 1층에도 배터리가 하나도 없으면 콘솔(발사 뒤엔 해치) 옆에 하나 놓는다</summary>
+    void EnsureBatteryExists(MissionState s, float dt)
+    {
+        if (s.hatchOpen || Ended(s)) { _batteryMissing = 0f; return; }
+        _batteryCheck -= dt;
+        if (_batteryCheck > 0f) return;
+        _batteryCheck = 1f;
+        bool exists = TeamBatteries() > 0;
+        if (!exists)
+            foreach (var p in FindObjectsByType<FpsWorldPickup>(FindObjectsSortMode.None))
+                if (p.Item == FarmingItemKind.Battery && !p.IsClaimed && p.isActiveAndEnabled) { exists = true; break; }
+        if (exists) { _batteryMissing = 0f; return; }
+        _batteryMissing += 1f;
+        if (_batteryMissing < 4f) return;   // 떨어뜨리기·줍기가 화면마다 맞춰지는 동안 기다림
+        _batteryMissing = 0f;
+        var device = Running(s) ? shipHatch : hangarConsole;
+        if (device == null) return;
+        // 장치 앞(장치에서 가장 가까운 걸을 수 있는 바닥) 위에서 떨어뜨린다
+        Vector3 at = device.transform.position;
+        if (NavMesh.SamplePosition(at, out var hit, 4f, NavMesh.AllAreas)) at = hit.position;
+        at += Vector3.up * 0.6f;
+        if (IsSpawned)
+        {
+            var registry = FindAnyObjectByType<NetworkPickupRegistry>();
+            if (registry != null) registry.ServerSpawnDrop(FarmingItemKind.Battery, at);
+        }
+        else
+        {
+            var prefab = FarmingItems.PickupPrefab(FarmingItemKind.Battery);
+            if (prefab != null) Instantiate(prefab, at, Quaternion.identity).ConfigureDrop(null);
+        }
+        Debug.Log("[F1Mission] 1층에 배터리가 하나도 없어 다시 놓음: " + device.name + " " + at);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -249,6 +312,8 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
 
         // 실패: 대원이 있었는데 모두 사망 (게임 오버 화면은 GameOverScreen이 띄운다)
         if (_players.Count > 0 && alive == 0) { s.phase = (byte)Phase.Failed; SetState(s); return; }
+
+        EnsureBatteryExists(s, dt);
 
         // 고정 장치: 한쪽만 풀린 상태로 시간이 지나면 다시 잠긴다 (대원이 한 명뿐이면 시간 제한 없음)
         int mask = AllClampsMask;
@@ -423,7 +488,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 s.clamps |= (byte)bit;
                 break;
             case MissionInteractable.Kind.HangarConsole:
-                if (s.phase != (byte)Phase.Prepare || !Prepared(s, mask)) return;
+                if (s.phase != (byte)Phase.Prepare || !Prepared(s, mask) || TeamBatteries() == 0) return;
                 s.phase = (byte)Phase.Launch;
                 s.hangarOpen = true;
                 _launchLeft = launchSeconds;
@@ -515,6 +580,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             case MissionInteractable.Kind.HangarConsole:
                 if (!prepare) { reason = Running(s) ? "발사 시퀀스 진행 중 · 격납 베이의 탈출선으로 달리십시오" : ""; return false; }
                 if (!Prepared(s, mask)) { reason = Need + "발사 준비가 덜 되었습니다</color> · 연료 라인과 고정 장치 2개를 먼저 끝내십시오"; return false; }
+                if (TeamBatteries() == 0) { reason = Need + "탈출선 해치에 쓸 배터리가 없습니다</color> · 배터리 1개를 챙긴 뒤 시작하십시오"; return false; }
                 return true;
             case MissionInteractable.Kind.HangarDoor:
                 reason = s.hangarOpen ? "" : Need + "잠김</color> · 발사 관제실 콘솔에서 발사 시퀀스를 시작해야 열립니다";
@@ -591,7 +657,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             progress = s.bulkhead == 1 ? 1f : s.bulkhead == 2 ? s.bulkheadGrace / (leverGrace * 10f) : 0f;
             prompt = interact
                 ? "격벽 열림 · 동료가 지나갈 때까지 누르고 있기 · <color=#FCD34D>손을 떼면 " + leverGrace.ToString("0") + "초 뒤 닫힙니다</color>"
-                : key + "누르고 있기 · 격벽 1 열기";
+                : key + "누르고 있기 · 격벽 열기";
         }
         else
         {
@@ -718,7 +784,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
                 for (int i = 0; i < clamps.Length; i++)
                     if (((s.clamps ^ _shown.clamps) & (1 << i)) != 0) PlayAt(clamps[i], _clankClip);
         }
-        if (!Prepared(_shown, mask) && Prepared(s, mask)) _hud.Toast("발사 준비 끝 · <b>발사 관제실</b> 콘솔에서 발사 시퀀스를 시작하십시오");
+        if (!Prepared(_shown, mask) && Prepared(s, mask)) _hud.Toast("발사 준비 끝 · " + (TeamBatteries() > 0 ? "" : "<color=#FCA5A5>해치에 쓸 배터리 1개를 챙겨</color> ") + "<b>발사 관제실</b> 콘솔에서 발사 시퀀스를 시작하십시오");
         if (_shown.phase != s.phase)
         {
             if (Running(s))
@@ -781,9 +847,9 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         if (s.phase == (byte)Phase.Prepare)
         {
             _hud.Line(s.fuelLinked, "연료 접속실에서 연료 라인 연결");
-            string clampNote = AllClamps(s, mask) ? "" : s.clampSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.clampSeconds + "초</color>" : "  <color=#9FB3C2>(화물 적재실 · 지상 정비 구역, 10초 안에 둘 다)</color>";
+            string clampNote = AllClamps(s, mask) ? "" : s.clampSeconds > 0 ? "  <color=#FCA5A5>남은 시간 " + s.clampSeconds + "초</color>" : "  <color=#9FB3C2>(화물 적재실 · 지상 정비 구역, " + FloorMission.SyncHint(clampWindow) + ")</color>";
             _hud.Line(AllClamps(s, mask), "고정 장치 풀기  <b>" + Count(s.clamps) + " / " + ClampCount + "</b>" + clampNote);
-            _hud.Line(TeamHas(FarmingItemKind.Battery), "탈출선 해치를 열 배터리 1개 남겨 두기  <color=#9FB3C2>(충전에 다 쓰면 못 탑니다)</color>");
+            _hud.Line(TeamHas(FarmingItemKind.Battery), "탈출선 해치를 열 배터리 1개 챙기기  <color=#9FB3C2>(없으면 발사할 수 없습니다)</color>");
             if (Prepared(s, mask)) _hud.Line(false, "발사 관제실 콘솔에서 발사 시퀀스 시작  <color=#FCA5A5>(시작하면 " + Clock(Mathf.CeilToInt(launchSeconds)) + " 안에 탈출)</color>");
         }
         else if (Running(s))
@@ -791,15 +857,42 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             string color = s.countdown <= 30 ? "#FCA5A5" : "#FCD34D";
             _hud.Raw("<color=" + color + ">▶</color> <b>탈출선 출발까지  <color=" + color + ">" + Clock(s.countdown) + "</color></b>");
             string bulk = s.bulkhead == 1 ? "  <color=#6EE7B7>열림</color>" : s.bulkhead == 2 ? "  <color=#FCD34D>닫히는 중 " + (s.bulkheadGrace / 10f).ToString("0.0") + "</color>" : "  <color=#9FB3C2>닫힘</color>";
-            _hud.Line(false, "격벽 1 · 레버를 누르는 동안 열림" + bulk);
-            _hud.Line(s.hatchOpen, "격벽 3 · 탈출선 해치에 배터리 1개 꽂기" + (s.hatchOpen || TeamHas(FarmingItemKind.Battery) ? "" : "  <color=#FCA5A5>(배터리 없음!)</color>"));
+            _hud.Line(false, "베이 복도 격벽 · 레버를 누르는 동안 열림" + bulk);
+            _hud.Line(s.hatchOpen, "탈출선 해치에 배터리 1개 꽂기" + (s.hatchOpen || TeamHas(FarmingItemKind.Battery) ? "" : "  <color=#FCA5A5>(배터리 없음!)</color>"));
             _hud.Line(false, "탈출선 탑승  <b>" + s.boardIn + " / " + s.boardNeed + "명</b>  <color=#9FB3C2>(모두 타면 F로 출발)</color>");
         }
         else if (s.phase == (byte)Phase.Escaped) _hud.Raw("<color=#6EE7B7>■ 탈출 성공</color>");
         else if (s.phase == (byte)Phase.Missed) _hud.Raw("<color=#FCA5A5>■ 탈출선이 떠났습니다</color>");
         else if (s.phase == (byte)Phase.Failed) _hud.Raw("<color=#FCA5A5>■ 임무 실패</color>");
         _hud.EndObjectives();
+        int step = RadioStep(s);
+        _hud.Radio(step, step >= 0 ? RadioLine(step) : null);
         _hud.Tick();
+    }
+
+    // ================================================================== 동료 무전 대사 (2층과 같은 방식: 지금 상태에 맞는 한 줄)
+    int RadioStep(MissionState s)
+    {
+        if (Ended(s)) return -1;
+        if (Running(s)) return s.hatchOpen ? 6 : 5;
+        bool clampsDone = AllClamps(s, AllClampsMask);
+        if (s.fuelLinked && clampsDone) return TeamHas(FarmingItemKind.Battery) ? 4 : 3;
+        return s.fuelLinked ? 1 : clampsDone ? 2 : 0;
+    }
+
+    string RadioLine(int step)
+    {
+        bool solo = FloorMission.LivingPlayers() <= 1;
+        switch (step)
+        {
+            case 0: return "드디어 격납고야. 위에서 보낸 전력 모듈과 항로 데이터는 탈출선에 들어와 있어. 연료 라인을 연결하고 고정 장치 2개를 풀자. 해치 전원은 끊겨 있으니 배터리 하나는 꼭 챙겨 둬.";
+            case 1: return "연료 라인은 됐어. 이제 고정 장치야. 화물 적재실과 지상 정비 구역에 하나씩 있어. " + (solo ? "하나씩 차례로 풀면 돼." : "둘로 나뉘어서 신호를 맞추고 같이 풀자.");
+            case 2: return "고정 장치는 다 풀렸어. 연료 접속실에서 연료 라인만 연결하면 돼.";
+            case 3: return "준비는 끝났는데 배터리가 없어. 배터리 없이는 해치를 못 열어. 상자를 뒤져서 하나만 찾아보자.";
+            case 4: return "준비 끝이야. 발사 관제실 콘솔을 켜면 경보가 울리고 놈들이 깨어나. 켜는 순간부터 탈출선까지 뛰어야 해. 준비됐어?";
+            case 5: return "경보다, 뛰어! " + (solo ? "복도 격벽은 레버를 놓아도 잠깐 열려 있으니 그 사이에 지나가." : "복도 격벽은 한 명이 레버를 잡아 줘야 열려. 놓으면 곧 닫혀.") + " 탈출선 해치에는 배터리를 꽂아.";
+            default: return "해치가 열렸어! 안으로 들어와, 안은 안전해. " + (solo ? "타면 바로 출발하자." : "다 타면 바로 출발하자.");
+        }
     }
 
     static int Count(byte mask)
