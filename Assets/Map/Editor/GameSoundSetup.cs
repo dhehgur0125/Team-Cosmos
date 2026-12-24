@@ -53,6 +53,7 @@ public static class GameSoundSetup
         E(GameSound.PowerOn,           0.60f, 3, 30, 0, 0, "Bootup20"),
         E(GameSound.PowerDown,         0.70f, 4, 35, 0, 0, "Shutdown03"),
         E(GameSound.HangarDoor,        0.70f, 10, 90, 0, 0, "HugeDoorOpens08"),
+        E(GameSound.ShipEngine,        0.80f, 10, 90, 0, 0, "Engine_A"),
         Long(GameSound.MusicEscape,  0.45f, "SciFIHorrorAmbience08"),
         Long(GameSound.MusicVictory, 0.55f, "Hope"),
         Long(GameSound.MusicDefeat,  0.55f, "DarkVoices"),

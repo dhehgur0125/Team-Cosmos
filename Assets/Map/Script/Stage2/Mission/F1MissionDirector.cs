@@ -821,7 +821,15 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         _shown = s;
     }
 
-    /// <summary>탈출 결과 화면 (탄 대원 / 남겨진 대원) → 대기실로 돌아간다</summary>
+    /// <summary>탑승문이 달린 탈출선 전체 (EscapeShip_Discovery)</summary>
+    Transform EscapeShip()
+    {
+        for (var t = hatchLeafL; t != null; t = t.parent)
+            if (t.name.StartsWith("EscapeShip", StringComparison.Ordinal)) return t;
+        return null;
+    }
+
+    /// <summary>탈출 장면(EscapeCutscene) → 결과 화면 (탄 대원 / 남겨진 대원) → 대기실로 돌아간다. 아무도 못 탔으면 바로 결과 화면</summary>
     void ShowEnding(string escapedText, string leftText, bool missed)
     {
         if (_endingShown) return;
@@ -837,8 +845,11 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
         }
         else
         {
-            if (screen != null) screen.ShowEscape(escaped, left);
-            else if (_hud != null) _hud.Banner("탈출 성공", "탈출선이 출발했습니다", MissionHud.Green);
+            EscapeCutscene.Play(EscapeShip(), shipHatch != null ? shipHatch.transform : null, boardZone, () =>
+            {
+                if (screen != null) screen.ShowEscape(escaped, left);
+                else if (_hud != null) _hud.Banner("탈출 성공", "탈출선이 출발했습니다", MissionHud.Green);
+            });
         }
     }
 
@@ -863,7 +874,7 @@ public sealed class F1MissionDirector : NetworkBehaviour, IFloorMission, IFloorM
             string bulk = s.bulkhead == 1 ? "  <color=#6EE7B7>열림</color>" : s.bulkhead == 2 ? "  <color=#FCD34D>닫히는 중 " + (s.bulkheadGrace / 10f).ToString("0.0") + "</color>" : "  <color=#9FB3C2>닫힘</color>";
             _hud.Line(false, "베이 복도 격벽 · 레버를 누르는 동안 열림" + bulk);
             _hud.Line(s.hatchOpen, "탈출선 해치에 배터리 1개 꽂기" + (s.hatchOpen || TeamHas(FarmingItemKind.Battery) ? "" : "  <color=#FCA5A5>(배터리 없음!)</color>"));
-            _hud.Line(false, "탈출선 탑승  <b>" + s.boardIn + " / " + s.boardNeed + "명</b>  <color=#9FB3C2>(모두 타면 F로 출발)</color>");
+            _hud.Line(false, "탈출선 탑승  <b>" + s.boardIn + " / " + s.boardNeed + "명</b>  <color=#9FB3C2>(모두 타면 " + GameKeys.Label(GameAction.Interact) + " 키로 출발)</color>");
         }
         else if (s.phase == (byte)Phase.Escaped) _hud.Raw("<color=#6EE7B7>■ 탈출 성공</color>");
         else if (s.phase == (byte)Phase.Missed) _hud.Raw("<color=#FCA5A5>■ 탈출선이 떠났습니다</color>");

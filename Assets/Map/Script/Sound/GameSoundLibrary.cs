@@ -15,7 +15,7 @@ public enum GameSound
     MonsterStunned = 40,
     Footstep = 50, Jump = 51, Landing = 52, StunGun = 53, Scanner = 54, BatteryCharge = 55, CrateOpen = 56,
     Ambience5F = 70, Ambience4F = 71, Ambience3F = 72, Ambience2F = 73, Ambience1F = 74, DistantCry = 75, Generator = 76,
-    TeammateDown = 90, PulledFromCabinet = 91, PowerOn = 92, PowerDown = 93, HangarDoor = 94,
+    TeammateDown = 90, PulledFromCabinet = 91, PowerOn = 92, PowerDown = 93, HangarDoor = 94, ShipEngine = 95,
     MusicEscape = 100, MusicVictory = 101, MusicDefeat = 102,
 }
 

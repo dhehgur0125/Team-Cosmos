@@ -85,7 +85,7 @@ public sealed partial class F2MissionDirector
             if (scenarioLines != null && step < scenarioLines.Length && scenarioLines[step] != null && currentGuide != step)
             {
                 currentGuide = step;
-                dialogueText.text = "<color=#F3F1EC><b>대원 · 무전</b></color>  <size=14><color=#E9E6DF80>J · 다시 보기</color></size>\n" + scenarioLines[step].dialogue;
+                dialogueText.text = "<color=#F3F1EC><b>대원 · 무전</b></color>  <size=14><color=#E9E6DF80>J · 다시 보기</color></size>\n" + scenarioLines[step].dialogue.Replace("(TAB)", "(" + GameKeys.Label(GameAction.Map) + ")");
                 dialogueRemaining = dialogueSeconds;
             }
         }

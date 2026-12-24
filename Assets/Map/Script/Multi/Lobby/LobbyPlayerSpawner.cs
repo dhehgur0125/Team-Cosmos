@@ -152,6 +152,29 @@ public class LobbyPlayerSpawner : MonoBehaviour
         Debug.Log($"[Lobby] {sceneName}: 게임 도중 들어온 Client {clientId} 플레이어 스폰 @ {pos}");
     }
 
+    // ------------------------------------------------------------------ 대기실로 옮기기 전 정리 (에디터 전용)
+    /// <summary>
+    /// 에디터 전용: 대기실로 옮기기 직전에 대원들을 먼저 지운다. 지운 대원이 있으면 true → 다음 프레임에 다시 불러 false일 때 씬을 옮긴다.
+    /// NGO는 씬을 옮길 때 대원 삭제와 씬 불러오기를 같은 프레임에 하는데, 에디터에서는 모델(SkinnedMeshRenderer) 삭제와
+    /// 불러오기 작업이 서로를 기다리다 완전히 멈춘다(유니티 AssetChangedNotifier). 빌드에는 그 기능이 없어 아무것도 하지 않는다.
+    /// </summary>
+    public static bool ClearPlayersBeforeLobby(NetworkManager nm)
+    {
+#if UNITY_EDITOR
+        if (nm == null || !nm.IsServer) return false;
+        bool any = false;
+        foreach (var c in new List<NetworkClient>(nm.ConnectedClientsList))
+        {
+            if (c == null || c.PlayerObject == null || !c.PlayerObject.IsSpawned) continue;
+            c.PlayerObject.Despawn(true);
+            any = true;
+        }
+        return any;
+#else
+        return false;
+#endif
+    }
+
     // ------------------------------------------------------------------ 대원끼리 띄우기
     /// <summary>이미 스폰된 대원 위치 (다시 참가한 대원이 남의 자리에 겹치지 않게)</summary>
     List<Vector3> TakenPositions()

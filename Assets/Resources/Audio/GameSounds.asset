@@ -375,6 +375,17 @@ MonoBehaviour:
     far: 90
     seconds: 0
     stream: 0
+  - name: ShipEngine
+    sound: 95
+    on: 1
+    clips:
+    - {fileID: 8300000, guid: bf4fcc17461908b46bda505088442813, type: 3}
+    volume: 0.8
+    pitchRandom: 0
+    near: 10
+    far: 90
+    seconds: 0
+    stream: 0
   - name: MusicEscape
     sound: 100
     on: 1

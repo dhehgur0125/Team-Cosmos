@@ -461,10 +461,12 @@ public sealed class LoadingScreen : MonoBehaviour
         return tex;
     }
 
-    /// <summary>팁 속 기본 키(E·F·M·V)를 설정 창에서 바꾼 키로 바꿔 보여 준다</summary>
+    /// <summary>팁 속 기본 키(E·F·M·V·R)를 설정 창에서 바꾼 키로 바꿔 보여 준다</summary>
     static string WithKeys(string tip) => tip
         .Replace("<b>E</b>", "<b>" + GameKeys.Label(GameAction.Flashlight) + "</b>")
         .Replace("<b>F</b>", "<b>" + GameKeys.Label(GameAction.Interact) + "</b>")
+        .Replace("모두 F를", "모두 " + GameKeys.Label(GameAction.Interact) + " 키를")
+        .Replace("<b>R</b>", "<b>" + GameKeys.Label(GameAction.Reload) + "</b>")
         .Replace("<b>M</b>", "<b>" + GameKeys.Label(GameAction.MicMute) + "</b>")
         .Replace("<b>V</b>", "<b>" + GameKeys.Label(GameAction.Radio) + "</b>");
 }

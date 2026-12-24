@@ -164,6 +164,7 @@ public sealed class PauseMenu : MonoBehaviour
     {
         var status = Unity.Netcode.SceneEventProgressStatus.None;
         float giveUp = Time.unscaledTime + 30f;
+        while (LobbyPlayerSpawner.ClearPlayersBeforeLobby(Unity.Netcode.NetworkManager.Singleton)) yield return null;
         while (true)
         {
             var nm = Unity.Netcode.NetworkManager.Singleton;

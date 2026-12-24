@@ -8,9 +8,6 @@ using UnityEngine.AI;
 using UnityEngine.UI;
 using VoidLast.Monster;
 using VoidLast.Player;
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
 
 /// <summary>
 /// 2층(화물 및 검역 구역) 임무 진행과 클리어 판정. 앞 단계를 해야 다음 단계가 열린다.
@@ -496,14 +493,7 @@ public sealed partial class F2MissionDirector : NetworkBehaviour, IFloorMission,
         return PlayerPrefs.GetString("VL_Nickname", "대원");
     }
 
-    static bool InteractHeld()
-    {
-#if ENABLE_INPUT_SYSTEM
-        return Keyboard.current != null && Keyboard.current.fKey.isPressed;
-#else
-        return GameKeys.Held(GameAction.Interact);
-#endif
-    }
+    static bool InteractHeld() => GameKeys.Held(GameAction.Interact);
 
     bool Available(MissionInteractable d, MissionState s, FpsHealth me, out string reason)
     {

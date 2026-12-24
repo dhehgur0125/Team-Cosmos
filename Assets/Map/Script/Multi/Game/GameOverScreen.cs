@@ -54,7 +54,8 @@ public sealed class GameOverScreen : MonoBehaviour
         switch (_step)
         {
             case Step.Watching:
-                if (AllDead())
+                if (EscapeCutscene.IsPlaying) _allDeadSince = -1f;   // 탈출 장면이 끝나면 결과 화면이 뜬다
+                else if (AllDead())
                 {
                     if (_allDeadSince < 0f) _allDeadSince = Time.unscaledTime;
                     if (Time.unscaledTime - _allDeadSince >= triggerDelay) Show();
@@ -68,7 +69,7 @@ public sealed class GameOverScreen : MonoBehaviour
                     _group.alpha = Mathf.SmoothStep(0, 1, k);
                     _title.characterSpacing = Mathf.Lerp(60f, 14f, 1f - Mathf.Pow(1f - k, 3f));
                     _titleLine.sizeDelta = new Vector2(Mathf.Lerp(0f, 560f, Mathf.SmoothStep(0, 1, Mathf.Clamp01(k * 1.4f - 0.3f))), 3f);
-                    if (k >= 1f) SetStep(Step.Holding);
+                    if (k >= 1f) { SetStep(Step.Holding); ScreenFader.Clear(); }   // 탈출 장면이 남긴 검은 화면
                 }
                 break;
 
@@ -76,7 +77,7 @@ public sealed class GameOverScreen : MonoBehaviour
                 {
                     int left = Mathf.Max(1, Mathf.CeilToInt(holdSeconds - StepAge));
                     _status.text = "잠시 후 대기실로 돌아갑니다  <color=#E0443A>" + left + "</color>";
-                    if (StepAge >= holdSeconds) MoveToLobby();
+                    if (StepAge >= holdSeconds && !LobbyPlayerSpawner.ClearPlayersBeforeLobby(NetworkManager.Singleton)) MoveToLobby();
                 }
                 break;
 

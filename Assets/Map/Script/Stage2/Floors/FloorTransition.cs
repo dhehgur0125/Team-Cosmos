@@ -357,7 +357,7 @@ public sealed class FloorTransition : NetworkBehaviour
         else if (_myReady)
             SetPrompt("<color=#F3F1EC>준비 완료</color> · 살아 있는 동료가 모두 " + exit.side + " 계단 이곳에 모이길 기다리는 중 " + ready + "/" + living + "   <color=#E9E6DF80>" + key + "취소</color>");
         else
-            SetPrompt(key + target + "으로 내려가기" + (living > 1 ? "   <color=#E9E6DF80>준비 " + ready + "/" + living + " · 모두 " + exit.side + " 계단 이곳에 모여 F를 눌러야 이동</color>" : ""));
+            SetPrompt(key + target + "으로 내려가기" + (living > 1 ? "   <color=#E9E6DF80>준비 " + ready + "/" + living + " · 모두 " + exit.side + " 계단 이곳에 모여 " + GameKeys.Label(GameAction.Interact) + " 키를 눌러야 이동</color>" : ""));
 
         if (!allowed || Cursor.lockState != CursorLockMode.Locked || !GameKeys.Down(GameAction.Interact)) return;
         if (!IsSpawned) { BeginMove(exit.side, exit.up); return; }   // 오프라인: 혼자이므로 바로 이동
@@ -600,7 +600,7 @@ public sealed class FloorTransition : NetworkBehaviour
     }
 
     // ------------------------------------------------------------------ 공용
-    static void SetCutscene(bool on)
+    internal static void SetCutscene(bool on)
     {
         InCutscene = on;
         FpsInput.Blocked = on;

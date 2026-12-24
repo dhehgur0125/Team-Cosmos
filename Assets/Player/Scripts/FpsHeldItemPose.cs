@@ -287,8 +287,8 @@ namespace VoidLast.Player
                 case FarmingItemKind.FuelCoupler: pose = Pose(HoldStyle.OneHand, new Vector3(0.29f, -0.55f, 0.1f), new Vector3(0, -90, 0), new Vector3(0, 0.15f, -0.06f), Vector3.down, Vector3.forward, 1.3f); return true;
                 // 늘어뜨리기: 위 손잡이를 쥐고 팔을 내려 오른쪽 허벅지 바깥 (서류 가방 들듯)
                 case FarmingItemKind.ToolKit: pose = Pose(HoldStyle.Hang, new Vector3(0.33f, -0.95f, 0), new Vector3(0, -90, 0), new Vector3(0, 0.225f, -0.012f), Vector3.down, Vector3.forward, 1.4f); return true;
-                // 두 손 안기: 두 손바닥으로 양옆 아래쪽을 받쳐 배 앞
-                case FarmingItemKind.PowerModule: pose = Pose(HoldStyle.TwoHand, new Vector3(0, -0.62f, 0.25f), Vector3.zero, new Vector3(0.205f, 0.08f, 0.05f), new Vector3(0, -0.3f, 1).normalized, Vector3.left, 0.7f); return true;
+                // 두 손 안기: 팔꿈치를 굽혀 양옆 뒤쪽을 잡고 배 앞 (12-24: 낮게 들면 팔이 다 펴져 뒤쪽이 배에 묻힘)
+                case FarmingItemKind.PowerModule: pose = Pose(HoldStyle.TwoHand, new Vector3(0, -0.37f, 0.37f), Vector3.zero, new Vector3(0.205f, 0.13f, -0.06f), new Vector3(0, -0.2f, 1).normalized, Vector3.left, 0.7f); return true;
                 // 두 손 안기: 끌어안듯 세워 가슴~배 앞, 상체를 뒤로 젖혀 무게감
                 case FarmingItemKind.PowerCell: pose = Pose(HoldStyle.TwoHand, new Vector3(0, -0.6f, 0.21f), Vector3.zero, new Vector3(0.138f, 0.33f, 0.02f), Vector3.forward, Vector3.left, 0.9f, 6f); return true;
                 default: pose = default; return false;
@@ -303,7 +303,7 @@ namespace VoidLast.Player
                 case FarmingItemKind.Cutter: return new Vector3(0.08f, 0.01f, 0.08f);
                 case FarmingItemKind.FuelCoupler: return new Vector3(0.12f, 0.08f, 0);
                 case FarmingItemKind.ToolKit: return new Vector3(0.12f, 0, 0);
-                case FarmingItemKind.PowerModule: return new Vector3(0.05f, 0.3f, 0.06f);
+                case FarmingItemKind.PowerModule: return new Vector3(0.09f, 0.05f, 0);
                 case FarmingItemKind.PowerCell: return new Vector3(0.07f, 0.13f, 0.05f);
                 default: return Vector3.zero;
             }
